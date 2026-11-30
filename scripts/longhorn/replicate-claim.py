@@ -84,16 +84,16 @@ def main():
     selector = f"longhornvolume={name}"
     engines = get("engines.longhorn.io", namespace=NS, selector=selector)["items"]
     active = [e for e in engines if e["status"]["currentState"] == "running" and e["spec"]["active"]]
-    require(len(active) == 1, "expected one running active engine")
-    modes = active[0]["status"].get("replicaModeMap") or {}
+    modes = (active[0]["status"].get("replicaModeMap") or {}) if len(active) == 1 else {}
     reps = get("replicas.longhorn.io", namespace=NS, selector=selector)["items"]
     copies = {r["metadata"]["name"]: [r["spec"]["nodeID"], r["spec"]["diskPath"]] for r in reps
               if modes.get(r["metadata"]["name"]) == "RW" and r["status"]["currentState"] == "running"}
     count = vol["spec"]["numberOfReplicas"]
     if args.action == "inspect":
         print(json.dumps({"volume": name, "state": status["state"], "health": status["robustness"],
-                          "desired": count, "connectedCopies": copies}, indent=2))
+                          "desired": count, "activeEngines": len(active), "connectedCopies": copies}, indent=2))
         return
+    require(len(active) == 1, "expected one running active engine")
     require(status["state"] == "attached" and status["robustness"] == "healthy", "volume not healthy")
     hosts = {host for host, _ in copies.values()}
     if args.action == "verify":
