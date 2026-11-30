@@ -1,8 +1,8 @@
 # Chart config: kubernetes/argocd/applications/storage/longhorn/app.yaml
-# Phase 1: m4neo only, replica=1, /opt/longhorn (root 同居)
+# Default disk: m4neo, /opt/longhorn (root 同居). sense の専用 HDD は sense/ で管理。
 # Reference: projects/kensan-lab/storage-plan.md §4 Phase 1
 
-# Phase 1: replica は m4neo のみに置く (Pi5 microSD は寿命懸念で除外)。
+# Pi5 の microSD はレプリカ配置対象外。sense は専用 HDD を個別に登録する。
 # ただし DaemonSet (manager / csi-plugin / engine-image / instance-manager) は
 # **全 node に展開する必要がある**。csi-plugin が居ない node の pod は
 # longhorn PVC を attach できないため。

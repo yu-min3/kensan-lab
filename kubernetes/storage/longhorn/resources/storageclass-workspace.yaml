@@ -3,7 +3,7 @@
 # 単一 replica はノード喪失に耐えないため日記・ノートの SSoT には不足
 #（PV 喪失の教訓: local-path reclaim=Delete 事故）。
 #
-# - replica 2: m4neo (NVMe) + Pi worker のクロスノード複製。m4neo 凍結歴 2 回への備え
+# - replica 2: m4neo (NVMe) + sense (専用 HDD 登録後) のクロスノード複製。m4neo 凍結歴 2 回への備え
 # - Retain: PVC を誤削除しても PV/データは残る
 # - RWX 前提（share-manager 経由で app pod と Mac が同時マウント）
 apiVersion: storage.k8s.io/v1

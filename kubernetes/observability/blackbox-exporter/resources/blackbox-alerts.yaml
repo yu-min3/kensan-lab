@@ -12,17 +12,17 @@ spec:
   groups:
     - name: node-liveness
       rules:
-        # 有線 + WiFi 両系統とも ICMP 不通 = ノードが物理的に死んでいる
+        # ノードに設定した全経路で ICMP 不通（有線のみのノードも対象）
         - alert: NodeICMPUnreachable
           expr: max by(nodename) (probe_success{job=~"icmp-(wired|wifi)"}) == 0
           for: 5m
           labels:
             severity: critical
           annotations:
-            summary: "ノード {{ $labels.nodename }} が有線・WiFi 両系統で ICMP 不通"
+            summary: "ノード {{ $labels.nodename }} の監視対象経路がすべて ICMP 不通"
             description: >-
-              5 分間どちらの系統からも応答なし。ノード本体の停止
-              (電源 / カーネル凍結) の可能性が高い。
+              5 分間、監視対象のどの IP からも応答なし。ネットワーク経路の障害またはノード本体の停止
+              (電源 / カーネル凍結) を確認。
               m4neo の場合は監視スタックも巻き添えのため Grafana Cloud 側で確認を。
 
         # 有線断 + WiFi 生存 = fallback 縮退運転中
