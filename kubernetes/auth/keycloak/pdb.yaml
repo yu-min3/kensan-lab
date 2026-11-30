@@ -4,7 +4,7 @@ metadata:
   name: keycloak-pdb
   namespace: platform-auth-prod
 spec:
-  maxUnavailable: 1
+  minAvailable: 1
   selector:
     matchLabels:
       app: keycloak
