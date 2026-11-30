@@ -1,0 +1,13 @@
+**
+!packages/
+!packages/design-tokens/
+!packages/design-tokens/**
+!apps/
+!apps/kensan/
+!apps/kensan/backend/
+!apps/kensan/backend/**
+!apps/kensan/frontend/
+!apps/kensan/frontend/**
+apps/kensan/frontend/node_modules
+apps/kensan/frontend/dist
+apps/kensan/frontend/*.tsbuildinfo
