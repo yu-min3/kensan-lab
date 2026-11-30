@@ -30,24 +30,38 @@ type TrendPoint = { period: string; count: number };
 function Trend({ points, label }: { points?: TrendPoint[]; label: string }) {
   if (!points || points.length < 2) return null;
   const maximum = Math.max(...points.map((point) => point.count), 1);
+  const shortDate = (period: string) =>
+    period
+      .slice(0, 10)
+      .replace(/^\d{4}-/, "")
+      .replace("-", "/");
   return (
-    <div
-      title={label}
-      className="flex items-end gap-1 h-7"
-      role="img"
-      aria-label={
-        label + " " + points.map((p) => p.period + " " + p.count).join("、")
-      }
-    >
-      {points.map((p) => (
-        <span
-          key={p.period}
-          title={p.period + " · " + p.count}
-          className="flex-1 bg-brand/55 rounded-t-sm"
-          style={{ height: Math.max(2, (p.count / maximum) * 26) }}
-        />
-      ))}
-    </div>
+    <figure className="space-y-1">
+      <div
+        title={label}
+        className="flex items-end gap-1 h-7"
+        role="img"
+        aria-label={
+          label + " " + points.map((p) => p.period + " " + p.count).join("、")
+        }
+      >
+        {points.map((p) => (
+          <span
+            key={p.period}
+            title={p.period + " · " + p.count}
+            className="flex-1 bg-chart-1 rounded-t-sm"
+            style={{ height: Math.max(2, (p.count / maximum) * 26) }}
+          />
+        ))}
+      </div>
+      <figcaption className="flex justify-between text-xs text-muted-foreground">
+        <span>{label}</span>
+        <span className="font-mono">
+          {shortDate(points[0].period)}–
+          {shortDate(points[points.length - 1].period)}
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
