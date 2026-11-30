@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: longhorn-sense-disk
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  project: platform-project
+  source:
+    repoURL: https://github.com/yu-min3/kensan-lab
+    targetRevision: main
+    path: kubernetes/storage/longhorn/sense/resources
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: longhorn-system
+  # Register this existing Longhorn Node only on a full, operator-initiated sync.
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

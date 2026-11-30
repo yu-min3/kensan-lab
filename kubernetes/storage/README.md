@@ -20,7 +20,7 @@ flowchart LR
     PVC["PVC (any app)"] --> SC["SC: longhorn (default)<br/>replica ×1 on NVMe ｜ Retain"]
     WPVC["PVC: kensan workspace<br/>(life-data SSoT)"] --> WSC["SC: longhorn-workspace<br/>replica ×2 cross-node ｜ Retain ｜ RWX"]
 
-    SC --> DISK["Longhorn disks — m4neo NVMe only<br/>(Pi5 microSD: no disks, DaemonSet only)"]
+    SC --> DISK["Longhorn disks — m4neo NVMe<br/>+ sense HDD after guarded registration"]
     WSC --> DISK
 
     DISK -->|"all volumes auto-join<br/>the 'default' group"| RJ["RecurringJobs<br/>snapshot-daily ×14<br/>backup-weekly ×8 / backup-monthly ×12"]
@@ -37,7 +37,7 @@ flowchart LR
 
 | StorageClass | replicas | reclaim | use |
 |---|---|---|---|
-| `longhorn` (default) | 1 (on the NVMe node) | Retain | every ordinary workload — Prometheus, Loki, Tempo, Postgres, … |
+| `longhorn` (default) | 1 | Retain | every ordinary workload — Prometheus, Loki, Tempo, Postgres, … |
 | `longhorn-workspace` | 2 (cross-node) | Retain | the kensan workspace PVC — diaries and notes, the one dataset that must survive a node loss (RWX via share-manager) |
 
 ## Design rationale
@@ -50,8 +50,8 @@ flowchart LR
 
 Concrete choices:
 
-- **Replicas only on real disks.** Longhorn's DaemonSets (manager / csi-plugin / instance-manager) run on all nodes — a pod on a Pi5 can attach a volume whose replica lives on m4neo via iSCSI — but disks are created only on the NVMe node (`create-default-disk` annotation), keeping microSD wear at zero.
-- **Phased HA, honestly labeled.** Current phase runs `replica=1` on a single NVMe node — a deliberate cost/complexity trade, with R2 as the real disaster floor. The workspace SC already runs the target pattern (replica 2, cross-node) for the data that can't wait for Phase 3.
+- **Replicas only on real disks.** Longhorn's DaemonSets (manager / csi-plugin / instance-manager) run on all nodes — a pod on a Pi5 can attach a volume whose replica lives on m4neo via iSCSI — and the Pi disks exclude new replicas. The second physical replica target is the dedicated HDD on sense. [Prepare the mount, register the disk and exercise RWO/RWX failover](longhorn/sense/README.md).
+- **Check replicas per volume.** The default class requests one copy. The workspace class requests two for new volumes. For existing claims, verify the volume spec and the two healthy replicas on distinct physical nodes after migration.
 - **Capacity guards for co-located disks:** over-provisioning capped at 50%, minimal available 25%, because the Longhorn disk currently shares the node's root filesystem.
 - **Observability is wired in:** ServiceMonitor exposes `longhorn_volume_actual_size`, `longhorn_backup_state` etc. to Prometheus; backup freshness is part of cluster health, not a thing you check manually.
 

@@ -1,0 +1,108 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: register-sense-longhorn-disk
+  namespace: longhorn-system
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 120
+  template:
+    spec:
+      serviceAccountName: sense-longhorn-disk
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: sense
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: verify
+          image: busybox:1.37.0
+          command:
+            - sh
+            - -ec
+            - |
+              uuid=$(cat /expected-uuid)
+              # Compare the actual device of the bind-mounted proof file with
+              # the host block device named by the operator-approved UUID.
+              test "$(cat /proof)" = "$uuid"
+              test -L "/disk-ids/$uuid"
+              dev=$(awk '$5 == "/proof" {print $3}' /proc/self/mountinfo)
+              test -L "/sys/dev/block/$dev"
+              expected=$(readlink "/disk-ids/$uuid")
+              actual=$(readlink "/sys/dev/block/$dev")
+              test "${expected##*/}" = "${actual##*/}"
+              echo "Verified dedicated filesystem on sense"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          volumeMounts:
+            - {name: proof, mountPath: /proof, readOnly: true}
+            - {name: uuid, mountPath: /expected-uuid, readOnly: true}
+            - {name: disk-ids, mountPath: /disk-ids, readOnly: true}
+      containers:
+        - name: register
+          image: registry.k8s.io/kubectl:v1.33.8
+          args:
+            - patch
+            - nodes.longhorn.io
+            - sense
+            - --namespace=longhorn-system
+            - --type=merge
+            - --patch-file=/config/disk.yaml
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - name: api-identity
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: sense-longhorn-disk
+        - name: api-identity
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 600
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - {key: ca.crt, path: ca.crt}
+        - name: proof
+          hostPath:
+            path: /data/longhorn/.sense-prepared
+            type: File
+        - name: uuid
+          hostPath:
+            path: /etc/kensan-storage/sense-data.uuid
+            type: File
+        - name: disk-ids
+          hostPath:
+            path: /dev/disk/by-uuid
+            type: Directory
