@@ -6,7 +6,12 @@ metadata:
   labels:
     app: cloudflared
 spec:
-  replicas: 1
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: cloudflared
@@ -15,6 +20,15 @@ spec:
       labels:
         app: cloudflared
     spec:
+      nodeSelector:
+        hardware-class: raspberry-pi
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: cloudflared
       containers:
         - name: cloudflared
           image: cloudflare/cloudflared:2026.10.4
@@ -50,3 +64,14 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 10
       restartPolicy: Always
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cloudflared
+  namespace: cloudflare-tunnel
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: cloudflared

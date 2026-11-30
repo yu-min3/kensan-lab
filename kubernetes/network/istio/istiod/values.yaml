@@ -3,13 +3,22 @@
 #
 # Gateway API support enabled for Kubernetes Gateway API integration
 
-# Disable default PDB (minAvailable: 1 blocks drain on single replica)
-# Re-enable when scaling to 2+ replicas
 global:
   defaultPodDisruptionBudget:
-    enabled: false
+    enabled: true
 
 pilot:
+  autoscaleMin: 2
+  rollingMaxUnavailable: 1
+  rollingMaxSurge: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      minDomains: 2
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          istio: pilot
   # meshConfig.extensionProviders is loaded by the istiod process. Bump this
   # annotation when adding a provider so Argo CD rolls the long-lived pod and
   # Gateway config does not fall back to "bad CUSTOM action" deny rules.
