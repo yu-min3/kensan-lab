@@ -305,6 +305,7 @@ export const api = {
   today: () => request<TodayView>("/today"),
   portfolio: () => request<PortfolioView>("/portfolio"),
   watch: () => request<WatchView>("/watch"),
+  shelf: () => request<{ items: ShelfEntry[] }>("/shelf"),
   watchMetrics: () => request<WatchMetrics>("/watch/metrics"),
   decideProposal: (p: PortfolioProposal, accept: boolean) =>
     request<{ proposal: PortfolioProposal }>(`/portfolio/proposals/${accept ? "accept" : "reject"}`, {
@@ -508,6 +509,14 @@ updated: ${date}
 `;
 }
 
+export interface ShelfEntry {
+  title: string;
+  target: string;
+  kind: "サイト" | "書評" | "記事";
+  detail: string;
+  search?: string;
+}
+
 export interface WatchSource { id: string; project: string; path: string; date: string; text: string; hash: string }
 export interface WatchItem { headline?: string; project: string; change: string; meaning: string; decision: string; sourceIds: string[] }
 export interface WatchView {
@@ -520,6 +529,6 @@ export interface WatchView {
 export interface WatchMetricSection<T> { data: T | null; updatedAt: string; checkedAt: string; error?: string; stale: boolean; currentPeriod: boolean }
 export interface WatchMetrics {
  version: number; repo: string; zenn: string;
- publications: WatchMetricSection<{month:string; items:{title:string;url:string;at:string}[]}>;
- development: WatchMetricSection<{week:string;items:{title:string;url:string;createdAt:string;mergedAt:string}[];days:number[];medianHours:number|null}>;
+ publications: WatchMetricSection<{month:string; catalog?:{title:string;url:string;at:string}[]; history?:{period:string;count:number}[]; items:{title:string;url:string;at:string}[]}>;
+ development: WatchMetricSection<{week:string;history?:{period:string;count:number}[];items:{title:string;url:string;createdAt:string;mergedAt:string}[];days:number[];medianHours:number|null}>;
 }

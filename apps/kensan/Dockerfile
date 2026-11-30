@@ -8,6 +8,7 @@ WORKDIR /build
 COPY packages/design-tokens /build/packages/design-tokens
 COPY apps/kensan/frontend /build/apps/kensan/frontend
 WORKDIR /build/apps/kensan/frontend
+ARG VITE_MARKPORT_URL=https://kensan-markport.app.yu-min3.com
 RUN npm ci && npm run build
 
 # ---- backend build（クロスコンパイル: BUILDPLATFORM 上で TARGETARCH 向けに）----

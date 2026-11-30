@@ -28,7 +28,7 @@ export function TodayDiary({className}:{className?:string}={}) {
  function select(next:Tab){if(busy||(next===tab&&date===requested))return;setEditing(false);setTab(next);}
  return <Card className={className}>
   <header className="ds-card flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-border">
-   <div><h3 className="h-serif text-base font-semibold">{label}</h3><p className="font-mono text-xs text-muted-foreground">{date} · JST</p></div>
+   <div><h3 className="h-serif text-lg font-semibold">{label}</h3><p className="font-mono text-xs text-muted-foreground">{date} · JST</p></div>
    <div className="flex items-center gap-3 flex-wrap"><div role="tablist" aria-label="記入する内容" className="flex gap-1 border-b border-border">
     {tabs.map((item,i)=><button key={item.id} id={`${id}-${item.id}`} role="tab" type="button" aria-label={item.name} aria-selected={tab===item.id} aria-controls={`${id}-panel`} tabIndex={tab===item.id?0:-1} disabled={busy}
      onClick={()=>select(item.id)} onKeyDown={e=>{let next:number;if(e.key==="ArrowRight")next=(i+1)%tabs.length;else if(e.key==="ArrowLeft")next=(i+tabs.length-1)%tabs.length;else if(e.key==="Home")next=0;else if(e.key==="End")next=tabs.length-1;else return;e.preventDefault();select(tabs[next].id);(e.currentTarget.parentElement!.querySelectorAll('button[role="tab"]')[next] as HTMLButtonElement).focus();}}
@@ -38,7 +38,7 @@ export function TodayDiary({className}:{className?:string}={}) {
   <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-4"><div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="ds-stack">
    {editing&&date!==requested&&<p className="text-xs text-warning" role="status">日付が変わりました。入力中の {date} に保存します。</p>}
    <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy}/>
-  </div><section aria-label="一行日記を残す" className="ds-stack border-t md:border-t-0 md:border-l border-border pt-4 md:pt-0 md:pl-4">
+  </div><section aria-label="一行日記を残す" className="ds-stack rounded-md bg-accent/40 p-3 min-w-0">
    {diaryEditing&&diaryDate!==today&&<p className="text-xs text-warning" role="status">日付が変わりました。一行日記は入力を始めた {diaryDate} に保存します。</p>}
    <QuickDiary key={`diary-${diaryDate}`} date={diaryDate} onEditing={onDiaryEditing} onBusy={onDiaryBusy}/>
   </section></CardBody>

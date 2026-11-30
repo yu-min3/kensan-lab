@@ -36,7 +36,7 @@ export function QuickDiary({date,onEditing,onBusy}:{date:string;onEditing:(editi
  }
  const busy=save.isPending||recovering;
  return <form className="ds-stack" onSubmit={event=>{event.preventDefault();if(!draft.text.trim()||guard.current)return;guard.current=true;onBusy(true);save.mutate();}}>
-  <label htmlFor={`quick-diary-${date}`} className="text-sm font-medium">{draft.entry?"一行日記を編集":"いまの気持ちを一行で"}</label>
+  <label htmlFor={`quick-diary-${date}`} className="h-serif text-base font-semibold">{draft.entry?"一行日記を編集":"一行日記"}</label>
   <div className="flex items-center gap-2"><input type="text" id={`quick-diary-${date}`} aria-label="一行日記" value={draft.text} maxLength={500} disabled={busy}
    onChange={e=>{save.reset();change({...draft,text:e.target.value});}}
    placeholder="気づいたことをひと言" className="ds-control min-w-0 w-full rounded-md border border-border bg-card px-3 text-base focus-visible:ring-2 focus-visible:ring-ring"/>

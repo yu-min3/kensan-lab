@@ -1,5 +1,8 @@
-import { PortfolioPage } from "./PortfolioPage";
+import { Navigate, useLocation } from "react-router-dom";
+import { WatchPage } from "./WatchPage";
 
 export function HomePage() {
-  return <PortfolioPage />;
+  const { hash, search } = useLocation();
+  if (hash.startsWith("#project-")) return <Navigate replace to={`/portfolio${search}${hash}`} />;
+  return <WatchPage />;
 }
