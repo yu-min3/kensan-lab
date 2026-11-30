@@ -84,7 +84,7 @@ test("保存競合では入力を残し、日付を勝手に切り替えない",
 for (const mode of ["light", "dark"] as const) {
   test(`${mode}: 日記と元のプロジェクトカードはスマホ幅に収まる`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/?date=2026-01-16");
+    await page.goto("/portfolio?date=2026-01-16");
     await page.evaluate(dark => document.documentElement.classList.toggle("dark", dark), mode === "dark");
     await expect(page.getByText("E2E で目指すことを 1 行で見せる", { exact: true }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -139,7 +139,7 @@ test("元のプロジェクトカードがあり、管理機能はロードさ�
   page.on("request", request => {
     if (/\/api\/v1\/(today|tasks|projects)(?:[/?]|$)/.test(request.url())) management.push(request.url());
   });
-  await page.goto("/");
+  await page.goto("/portfolio");
   await expect(page.getByText("E2E で目指すことを 1 行で見せる", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "地図 · どこが埋まっているか" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "技術レーダー · 何を採り、何をやめたか" })).toBeVisible();
@@ -152,7 +152,7 @@ test("旧管理URLから機能が復活せず、プロジェクト概要へ移�
   for (const url of ["/today", "/tasks"]) {
     await page.goto(url);
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText("E2E で目指すことを 1 行で見せる", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", {name:"手帳と記録"})).toBeVisible();
     await expect(page.getByRole("button", { name: "新規", exact: true })).toHaveCount(0);
   }
   await page.goto("/projects?name=today-demo&date=2026-01-16");
@@ -182,12 +182,12 @@ test("カードがないプロジェクトには空のリンクを出さず、�
       allocs: [...view.compass.allocs, { ...view.compass.allocs[0], project: "not-on-dashboard" }],
     } } });
   });
-  await page.goto("/");
+  await page.goto("/portfolio");
   await expect(page.getByText("not-on-dashboard", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "not-on-dashboard", exact: true })).toHaveCount(0);
   await page.goto("/projects?name=not-on-dashboard");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "地図 · どこが埋まっているか" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "手帳と記録" })).toBeVisible();
 });
 
 
@@ -328,7 +328,7 @@ test("ホームの欄はJSTの日付またぎで今日へ移る", async ({ page 
 
 
 for (const mode of ["light", "dark"] as const) {
-  test(`${mode}: 今日の欄と整備枠をPCとスマホで表示する`, async ({ page }) => {
+  test(`${mode}: 手帳と関心フィードをPCとスマホで表示する`, async ({ page }) => {
     await page.route("**/api/v1/files/daily/**", route => route.fulfill({ json: {
       doc: { path: "daily/test.md", mtime: "initial" }, content: "## 今日やりたいこと\n\n- 公園へ行く\n- 作り置きをする\n\n## 日記\n個人的な考えごと",
     } }));
@@ -338,7 +338,7 @@ for (const mode of ["light", "dark"] as const) {
     });
     await page.goto("/");
     await page.evaluate(dark => document.documentElement.classList.toggle("dark", dark), mode === "dark");
-    await expect(page.getByRole("heading", { name: "活動を支える整備" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "関心フィード" })).toBeVisible();
     await expect(page.getByText("個人的な考えごと")).toHaveCount(0);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });

@@ -38,6 +38,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/tasks", s.handleTasks)
 	mux.HandleFunc("GET /api/v1/today", s.handleToday)
 	mux.HandleFunc("GET /api/v1/portfolio", s.handlePortfolio)
+	mux.HandleFunc("GET /api/v1/shelf", s.handleShelf)
 	mux.HandleFunc("GET /api/v1/watch", s.handleWatch)
 	mux.HandleFunc("GET /api/v1/watch/metrics", s.handleWatchMetrics)
 	mux.HandleFunc("POST /api/v1/portfolio/proposals/accept", s.handleProposalAccept)

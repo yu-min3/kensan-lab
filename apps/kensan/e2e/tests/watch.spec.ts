@@ -9,7 +9,7 @@ async function diary(page: Page) {
 async function feed(page: Page) {
  await page.route("**/api/v1/feeds/latest", route => route.fulfill({ json: {
   stale: false, state: null,
-  feed: {date:"2026-10-30", title:"Fixture",path:"feeds/2026/10/30.md",generatedAt:"2026-10-30T08:00:00+09:00",content:"## 確認\n### 確認済みの依頼\n出典: https://example.com/done\n受信日時: v1\n### まだ確認していない依頼\n出典: https://example.com/new\n受信日時: v1\n"},
+  feed: {date:"2026-10-30", title:"Fixture",path:"feeds/2026/10/30.md",generatedAt:"2026-10-30T08:00:00+09:00",content:"## 確認\n### 確認済みの依頼\n出典: https://example.com/done\n受信日時: v1\n### まだ確認していない依頼\n出典: https://example.com/new\n受信日時: v1\n## 今日のニュース\n### 開発ツールの更新\n**結論:** 検索機能が追加された。\n- **Yuへの意味:** 記事の下調べが短くなる。\n- テーマ: 技術発信\n- 出典日: 2026-10-29\n- 出典: https://example.com/tool\n"},
  } }));
  await page.route("**/api/v1/feeds/acknowledgements", route => route.fulfill({ json: {items:[{key:"https://example.com/done",title:"確認済みの依頼",version:"v1"}]} }));
 }
@@ -27,12 +27,17 @@ test("常設は意図だけを表示し、表示で既読や原本を書き換�
  await diary(page);await feed(page);await metrics(page);const writes:string[]=[];
  page.on("request",r=>{if(r.method()!=="GET")writes.push(r.method()+" "+r.url())});
  await page.goto("/watch");
- await expect(page.getByRole("heading",{name:"今日と、最近の変化"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"ダッシュボード"})).toBeVisible();
  await expect(page.getByText("常設画面を実機で試す",{exact:true})).toBeVisible();
  await expect(page.getByText("PRIVATE DIARY MUST STAY HIDDEN")).toHaveCount(0);
  await expect(page.getByText("まだ確認していない依頼",{exact:true})).toBeVisible();
  await expect(page.getByText("確認済みの依頼",{exact:true})).toHaveCount(0);
- await expect(page.getByTestId("app-sidebar")).toHaveCount(0);
+ const interests=page.getByRole("region",{name:"関心フィード"});
+ await expect(interests.getByRole("link",{name:/開発ツールの更新/})).toHaveAttribute("href","https://example.com/tool");
+ await expect(interests.getByText("記事の下調べが短くなる。")).toBeVisible();
+ await expect(interests.getByText("技術発信")).toBeVisible();
+ await expect(page).toHaveURL(/\/$/);
+ await expect(page.getByRole("navigation").getByRole("link",{name:"常設表示"})).toHaveCount(0);
  await expect(page.getByRole("link",{name:"日記を開く"})).toHaveAttribute("href","/daily");
  expect(writes).toEqual([]);
 });
@@ -46,7 +51,7 @@ test("変化は短い見出しで表示し、遷移先で最新記録と古いAI
  await expect(page.getByText("詳しい検証と変更の経緯。",{exact:false})).toBeVisible();
  await expect(page.getByText("前回成功した要約",{exact:true})).toBeVisible();
  await expect(page.getByText("AI要約のあとに記録が変わっています。上の元の記録が最新です。")).toBeVisible();
- await expect(page.getByRole("link",{name:/根拠：sample/})).toHaveAttribute("href","/#project-sample");
+ await expect(page.getByRole("link",{name:/根拠：sample/})).toHaveAttribute("href","/portfolio#project-sample");
 });
 test("公開数・Stars・週次PRから集計の詳細へ遷移する",async({page})=>{
  await diary(page);await feed(page);await metrics(page);await page.goto("/watch");
@@ -71,7 +76,7 @@ for(const mode of ["light","dark"] as const){
   await diary(page);await feed(page);await metrics(page);await changes(page);await page.setViewportSize({width:1069,height:900});await page.goto("/watch");
   await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),mode==="dark");
   const last=page.getByRole("link",{name:/writing.*基盤の更新を完了/});await expect(last).toBeVisible();
-  const bounds=await last.boundingBox();expect(bounds!.y+bounds!.height).toBeLessThan(900);
+  await last.scrollIntoViewIfNeeded();await expect(last).toBeInViewport();
   await page.screenshot({path:info.outputPath(`watch-${mode}.png`),fullPage:true});
   await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.getByText("PRIVATE DIARY MUST STAY HIDDEN")).toHaveCount(0);
@@ -93,7 +98,7 @@ test("スマホで今日・明日の予定と一行日記を保存・編集し�
  await page.clock.install({time:new Date("2030-12-31T13:00:00Z")});await page.setViewportSize({width:390,height:844});await feed(page);await metrics(page);
  const date="2030-12-31",tomorrow="2031-01-01";const before=await seedDashboardDay(page,date,"---\ntype: daily\n---\n## 今日やりたいこと\n\n今日の予定\n\n## 日記\n\nPRIVATE KEEP\n");
  await page.goto("/watch");await expect(page.getByText("今日の予定",{exact:true})).toBeVisible();
- const tabs=await page.getByRole("tablist",{name:"記入する内容"}).boundingBox();const metric=await page.getByRole("link",{name:/今月公開した記事/}).boundingBox();expect(tabs!.y).toBeLessThan(metric!.y);
+ const tabs=await page.getByRole("tablist",{name:"記入する内容"}).boundingBox();const metric=await page.getByRole("link",{name:/今月公開した記事/}).boundingBox();expect(tabs!.y).toBeGreaterThan(metric!.y);
  await page.getByRole("tab",{name:"明日やりたいことを書く"}).click();await page.getByRole("button",{name:"明日やりたいことを書く",exact:true}).click();
  await page.getByLabel("明日やりたいこと（ダッシュボードに表示）").fill("新年は読書する");await page.getByRole("button",{name:"保存する",exact:true}).click();await expect(page.getByRole("button",{name:"明日やりたいことを編集"})).toBeVisible();
  const nextPath=`daily/${tomorrow.replaceAll("-","/")}.md`;expect((await (await page.request.get(`/api/v1/files/${nextPath}`)).json()).content).toContain("新年は読書する");

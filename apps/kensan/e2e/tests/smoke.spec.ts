@@ -3,9 +3,10 @@ import { expect, test } from "@playwright/test";
 // 単一 image（Go が dist を SPA fallback 配信）で主要導線が壊れていないことを確認する
 // smoke E2E。cutover 後に唯一のアプリになった kensan の最低限の安全網。
 
-test("ダッシュボードが表示され、フィクスチャの North Star が出る", async ({ page }) => {
+test("ダッシュボードに指標と手帳が表示される", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("E2E テスト用の North Star")).toBeVisible();
+  await expect(page.getByLabel("成果と開発の指標")).toBeVisible();
+  await expect(page.getByRole("heading",{name:"手帳と記録"})).toBeVisible();
 });
 
 test("ホームには独立したタスク管理の入口がない", async ({ page }) => {

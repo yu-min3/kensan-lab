@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppShell } from "./components/AppShell";
 import { ToastProvider } from "./components/ui/toast";
@@ -9,7 +9,7 @@ import { ReviewsPage } from "./pages/ReviewsPage";
 import { LifeGoalsPage } from "./pages/LifeGoalsPage";
 import { MarkportRedirect } from "./pages/MarkportRedirect";
 import { WatchActivityPage, WatchChangePage } from "./pages/WatchDetailPage";
-import { WatchPage } from "./pages/WatchPage";
+import { PortfolioPage } from "./pages/PortfolioPage";
 import { HomePage } from "./pages/HomePage";
 import { HomeRedirect } from "./pages/HomeRedirect";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -31,7 +31,8 @@ createRoot(document.getElementById("root")!).render(
           <AppShell>
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route path="/watch" element={<WatchPage />} />
+              <Route path="/watch" element={<Navigate replace to="/" />} />
+              <Route path="/portfolio" element={<PortfolioPage />} />
               <Route path="/watch/activity" element={<WatchActivityPage />} />
               <Route path="/watch/changes/:project" element={<WatchChangePage />} />
               <Route path="/today" element={<HomeRedirect panel="activity" />} />

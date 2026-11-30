@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-// ダッシュボード（/）: 地図・羅針盤・年報と、証拠の候補の採用。
+// 活動の履歴（/portfolio）: 地図・羅針盤・年報と、証拠の候補の採用。
 // 契約: kensan-workspace projects/kensan-workspace/docs/portfolio-dashboard.md
 
-test("/ に地図と羅針盤が出て、マスの判定が @public から決まる", async ({ page }) => {
-  await page.goto("/");
+test("活動の履歴に地図と羅針盤が出て、マスの判定が @public から決まる", async ({ page }) => {
+  await page.goto("/portfolio");
   await expect(page.getByRole("heading", { name: "地図 · どこが埋まっているか" })).toBeVisible();
   await expect(page.getByRole("button", { name: "投資を決める × インフラ: 外から見える" })).toBeVisible();
   await expect(page.getByRole("button", { name: "技術を選ぶ × AI: 社内だけ" })).toBeVisible();
@@ -16,7 +16,7 @@ test("/ に地図と羅針盤が出て、マスの判定が @public から決ま
 });
 
 test("証拠の候補を採用すると地図のマスに載り、候補から消える", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/portfolio");
   await expect(page.getByRole("heading", { name: /証拠の候補 · 1 件/ })).toBeVisible();
   await page.getByRole("button", { name: "採用", exact: true }).click();
   await expect(page.getByText("地図に載せました", { exact: true })).toBeVisible();
@@ -27,7 +27,7 @@ test("証拠の候補を採用すると地図のマスに載り、候補から�
 });
 
 test("元のプロジェクトカードと技術レーダーが連動する", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/portfolio");
   await expect(page.getByText("E2E で目指すことを 1 行で見せる", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "kind", exact: true }).first().click();
   await expect(page.getByText("見に来た人が 2 分で試せる入口")).toBeVisible();
@@ -36,7 +36,7 @@ test("元のプロジェクトカードと技術レーダーが連動する", as
 });
 
 test("年報タブで章が出て、日常操作はホームへ統合されている", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/portfolio");
   await page.getByRole("tab", { name: /年報/ }).click();
   await expect(page.getByRole("heading", { name: "作って、決める" })).toBeVisible();
   for (const name of ["今日", "タスク", "プロジェクト", "日記"]) {
@@ -47,7 +47,7 @@ test("年報タブで章が出て、日常操作はホームへ統合されて�
 for (const mode of ["light", "dark"] as const) {
   test(`${mode}: ダッシュボードはスマホ幅で横にはみ出さない`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
+    await page.goto("/portfolio");
     await page.evaluate(dark => document.documentElement.classList.toggle("dark", dark), mode === "dark");
     await expect(page.getByRole("heading", { name: "地図 · どこが埋まっているか" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

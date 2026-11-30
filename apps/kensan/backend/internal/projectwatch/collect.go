@@ -41,6 +41,7 @@ type Snapshot struct {
 
 var projectName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 var datedLog = regexp.MustCompile(`(?m)^-\s+(\d{4}-\d{2}-\d{2})(?:\s*\([^\n)]*\))?\s*[:：]\s*(.*)$`)
+var currentStatus = regexp.MustCompile(`(?m)^\s*(\d{4}-\d{2}-\d{2})\s*[:：]\s*(.+)$`)
 var nextStep = regexp.MustCompile(`(?m)^- \[ \] (.+)$`)
 
 func digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
@@ -171,6 +172,13 @@ func collect(root string, forAI bool) (Snapshot, error) {
 			p.Date = ls[0].date
 			p.Text = ls[0].text
 		}
+		current := section(text, "現在地")
+		for _, entry := range currentStatus.FindAllStringSubmatch(current, -1) {
+			if _, err := time.Parse("2006-01-02", entry[1]); err == nil && entry[1] >= p.Date {
+				p.Date = entry[1]
+				p.Text = strings.TrimSpace(entry[2])
+			}
+		}
 		milestones := section(text, "マイルストーン")
 		if next := nextStep.FindStringSubmatch(milestones); len(next) > 1 {
 			p.Next = next[1]
@@ -179,7 +187,7 @@ func collect(root string, forAI bool) (Snapshot, error) {
 		if len(ls) > 3 {
 			ls = ls[:3]
 		}
-		evidence := section(text, "現在地") + "\n\n## マイルストーン\n" + milestones + "\n\n## 最近のログ\n"
+		evidence := current + "\n\n## マイルストーン\n" + milestones + "\n\n## 最近のログ\n"
 		for _, l := range ls {
 			evidence += l.date + ": " + l.text + "\n"
 		}

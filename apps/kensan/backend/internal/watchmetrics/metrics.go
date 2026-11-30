@@ -30,15 +30,22 @@ type Pull struct {
 	CreatedAt time.Time `json:"createdAt"`
 	MergedAt  time.Time `json:"mergedAt"`
 }
+type PeriodCount struct {
+	Period string `json:"period"`
+	Count  int    `json:"count"`
+}
 type Publications struct {
-	Month string    `json:"month"`
-	Items []Article `json:"items"`
+	Catalog []Article     `json:"catalog,omitempty"`
+	History []PeriodCount `json:"history,omitempty"`
+	Month   string        `json:"month"`
+	Items   []Article     `json:"items"`
 }
 type Development struct {
-	Week        string   `json:"week"`
-	Items       []Pull   `json:"items"`
-	Days        [7]int   `json:"days"`
-	MedianHours *float64 `json:"medianHours"`
+	History     []PeriodCount `json:"history,omitempty"`
+	Week        string        `json:"week"`
+	Items       []Pull        `json:"items"`
+	Days        [7]int        `json:"days"`
+	MedianHours *float64      `json:"medianHours"`
 }
 type Section[T any] struct {
 	Data          *T        `json:"data"`
@@ -95,6 +102,9 @@ func (c Collector) get(ctx context.Context, url string, v any) error {
 func (c Collector) publications(ctx context.Context, user string, now time.Time) (*Publications, error) {
 	month, _ := Periods(now)
 	out := &Publications{Month: month.Format("2006-01"), Items: []Article{}}
+	for offset := -3; offset <= 0; offset++ {
+		out.History = append(out.History, PeriodCount{Period: month.AddDate(0, offset, 0).Format("2006-01")})
+	}
 	seen := map[int]bool{}
 	for page := 1; page <= 20; page++ {
 		var data struct {
@@ -122,8 +132,19 @@ func (c Collector) publications(ctx context.Context, user string, now time.Time)
 				continue
 			}
 			seen[a.ID] = true
-			if !a.At.Before(month) && !a.At.After(now) {
-				out.Items = append(out.Items, Article{a.Title, "https://zenn.dev" + a.Path, a.At})
+			if a.At.After(now) {
+				continue
+			}
+			article := Article{a.Title, "https://zenn.dev" + a.Path, a.At}
+			out.Catalog = append(out.Catalog, article)
+			period := a.At.In(JST).Format("2006-01")
+			for i := range out.History {
+				if out.History[i].Period == period {
+					out.History[i].Count++
+				}
+			}
+			if !a.At.Before(month) {
+				out.Items = append(out.Items, article)
 			}
 		}
 		if string(data.Next) == "null" {
@@ -143,6 +164,10 @@ func (c Collector) development(ctx context.Context, repo string, now time.Time) 
 	_, week := Periods(now)
 	out := &Development{Week: week.Format("2006-01-02"), Items: []Pull{}}
 	seen := map[int]bool{}
+	start := week.AddDate(0, 0, -28)
+	for offset := 0; offset <= 4; offset++ {
+		out.History = append(out.History, PeriodCount{Period: start.AddDate(0, 0, offset*7).Format("2006-01-02")})
+	}
 	hours := []float64{}
 	for page := 1; page <= 20; page++ {
 		var data []struct {
@@ -165,16 +190,20 @@ func (c Collector) development(ctx context.Context, repo string, now time.Time) 
 			if p.Number <= 0 || p.Updated.IsZero() || p.Created.IsZero() {
 				return nil, fmt.Errorf("invalid pull dates")
 			}
-			if p.Updated.Before(week) {
+			if p.Updated.Before(start) {
 				old = true
 			}
-			if p.Merged == nil || p.Merged.Before(week) || p.Merged.After(now) || seen[p.Number] {
+			if p.Merged == nil || p.Merged.Before(start) || p.Merged.After(now) || seen[p.Number] {
 				continue
 			}
 			if p.Merged.Before(p.Created) || !strings.HasPrefix(p.URL, "https://github.com/"+repo+"/pull/") {
 				return nil, fmt.Errorf("invalid merged pull")
 			}
 			seen[p.Number] = true
+			out.History[int(p.Merged.Sub(start)/(7*24*time.Hour))].Count++
+			if p.Merged.Before(week) {
+				continue
+			}
 			out.Items = append(out.Items, Pull{p.Title, p.URL, p.Created, *p.Merged})
 			i := int(p.Merged.In(JST).Sub(week).Hours() / 24)
 			if i >= 0 && i < 7 {
