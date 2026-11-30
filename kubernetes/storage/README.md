@@ -50,7 +50,7 @@ flowchart LR
 
 Concrete choices:
 
-- **Replicas only on real disks.** Longhorn's DaemonSets (manager / csi-plugin / instance-manager) run on all nodes — a pod on a Pi5 can attach a volume whose replica lives on m4neo via iSCSI — and the Pi disks exclude new replicas. The second physical replica target is the dedicated HDD on sense. [Prepare the mount, register the disk and exercise RWO/RWX failover](longhorn/sense/README.md).
+- **Replicas only on real disks.** Longhorn's DaemonSets (manager / csi-plugin / instance-manager) run on all nodes — a pod on a Pi5 can attach a volume whose replica lives on m4neo via iSCSI — and the Pi disks exclude new replicas. The second physical replica target is the dedicated HDD on sense. [Prepare the mount, register the disk and exercise RWO/RWX failover](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/storage/longhorn/sense/README.md).
 - **Check replicas per volume.** The default class requests one copy. The workspace class requests two for new volumes. For existing claims, verify the volume spec and the two healthy replicas on distinct physical nodes after migration.
 - **Capacity guards for co-located disks:** over-provisioning capped at 50%, minimal available 25%, because the Longhorn disk currently shares the node's root filesystem.
 - **Observability is wired in:** ServiceMonitor exposes `longhorn_volume_actual_size`, `longhorn_backup_state` etc. to Prometheus; backup freshness is part of cluster health, not a thing you check manually.
