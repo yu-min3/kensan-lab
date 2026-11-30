@@ -11,7 +11,7 @@
 
 ## 収集と保存
 
-`cmd/watch-metrics`は`-repo owner/repo -zenn username`で対象を受け取り、`KENSAN_DATA_DIR`配下の`feeds/watch-metrics/latest.json`へ公開APIの観測を保存する。非公開repoやAPI資格は対象外。GitHubの[PR一覧API](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests)は更新順にページングし、週境界より古い更新まで確認する。Zennはサイトの公開一覧JSONを最終ページまで確認する（`total_count`はnullになり得る）。エラーや不完全な応答・ページ上限を0件として確定しない。
+`cmd/watch-metrics`は`-repo owner/repo -zenn username`で対象を受け取り、`KENSAN_DATA_DIR`配下の`feeds/watch-metrics/latest.json`へ公開APIの観測を保存する。非公開repoやAPI資格は対象外。GitHubの[PR一覧API](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests)は更新順にページングし、当週を含む直近5週の開始日より古い更新まで確認する。直近5週のPR件数を週単位で保存する。Zennは棚用に公開記事一覧と直近4か月の月別件数を保存する。公開一覧JSONを最終ページまで確認する（`total_count`はnullになり得る）。エラーや不完全な応答・ページ上限を0件として確定しない。
 
 公開記事と開発指標は独立して前回成功値・成功時刻を保持し、最終試行と失敗を分けて保存する。期間が変わった古い値は当期のカードへ流用せず「—」。同期間の3時間超の値・取得失敗時の値は前回値と表示する。排他は`feeds/state/watch-metrics.lock`のflock、保存は同一ディレクトリでのatomic rename。os.Rootでworkspace外のsymlinkを拒否する。
 

@@ -42,7 +42,14 @@ func TestCollectPeriodsPaginationAndPreserve(t *testing.T) {
 	if len(v.Publications.Data.Items) != 1 || !v.Publications.CurrentPeriod || v.Publications.Stale {
 		t.Fatalf("articles %+v", v.Publications)
 	}
+	pub := v.Publications.Data
+	if len(pub.Catalog) != 2 || len(pub.History) != 4 || pub.History[2].Count != 1 || pub.History[3].Count != 1 {
+		t.Fatalf("publication history %+v", pub)
+	}
 	d := v.Development.Data
+	if len(d.History) != 5 || d.History[3].Count != 1 || d.History[4].Count != 1 {
+		t.Fatalf("development history %+v", d.History)
+	}
 	if len(d.Items) != 1 || d.Days[0] != 1 || d.MedianHours == nil || *d.MedianHours != 2 || d.Week != "2026-11-02" {
 		t.Fatalf("development %+v", d)
 	}
