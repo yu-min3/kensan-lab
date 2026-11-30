@@ -258,6 +258,7 @@ nav:
               - Raspberry Pi WiFi stabilization: runbooks/wifi-stabilization.md
               - Cilium update strategy: runbooks/cilium-update-strategy.md
               - Longhorn restore test: runbooks/longhorn-restore-test.md
+              - Longhorn replica migration: runbooks/longhorn-replica-migration.md
               - ArgoCD repo-server tuning: runbooks/argocd-repo-server-tuning.md
               - OTel integration & troubleshooting: runbooks/observability-integration.md
           - Recovery:
