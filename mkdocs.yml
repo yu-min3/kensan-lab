@@ -120,6 +120,9 @@ plugins:
           - getting-started/explore-layer.md
         Architecture:
           - architecture/*.md
+          - architecture/llmops/index.md
+          - architecture/agent-platform/index.md
+          - architecture/llmops/evaluation.md
         Auth & secrets:
           - auth/*.md
           - secret-management/*.md
@@ -206,7 +209,10 @@ nav:
       - Observability (Prometheus / Loki / Tempo):
           - architecture/observability/index.md
           - Cluster health monitoring: architecture/cluster-health-monitoring.md
-      - Agent Platform: architecture/agent-platform/index.md
+      - LLMOps (Agent Platform):
+          - architecture/llmops/index.md
+          - Request and data flows: architecture/agent-platform/index.md
+          - Evaluate a release: architecture/llmops/evaluation.md
       - Policy (Kyverno):
           - architecture/policy/index.md
           - Policy enforcement: architecture/policy-enforcement.md

@@ -44,6 +44,7 @@ Each domain has an architecture page — design thesis, component map, diagrams,
 | [Auth](architecture/auth/index.md) | Keycloak OIDC, enforced once at the Gateway (oauth2-proxy ext_authz) |
 | [Secrets](architecture/secrets/index.md) | Vault at the core, four delivery methods, SealedSecret bootstrap lane |
 | [Observability](architecture/observability/index.md) | Three pillars through one OTel pipe; the monitoring is itself monitored |
+| [LLMOps](architecture/llmops/index.md) | Trace an answer across agentgateway, OpenTelemetry and Langfuse, then [compare two releases](architecture/llmops/evaluation.md) |
 | [Storage](architecture/storage.md) | Longhorn only; Retain + Prune=false + off-cluster R2 backups |
 | [Backstage](architecture/backstage/index.md) | IDP front door — golden path templates, catalog, TechDocs |
 
