@@ -1,0 +1,30 @@
+schemaVersion: 1
+agents:
+  - agent: research
+    namespace: fixture-agents
+    image: registry.example/research@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    route: POST /agents/research/runs
+    service: research:8000
+    serviceAccount: research
+    allowCallers: [fixture-clients/reports]
+    allowModels: [lab-small]
+    prompts:
+      plan: research/plan@2
+      answer: research/answer@3
+    config: research/config@1
+    tools: [note-search@2]
+models:
+  - model: lab-small
+    provider: openai
+    upstreamModel: fixture-small
+    apiPaths: [/v1/responses, /v1/chat/completions]
+    credentialRef:
+      name: fixture-provider
+      key: api-key
+callers:
+  - caller: fixture-clients/reports
+  - caller: fixture-clients/demo
+    allowModels: [lab-small]
+toolPolicy:
+  - tool: note-search@2
+    allowAgents: [research]
