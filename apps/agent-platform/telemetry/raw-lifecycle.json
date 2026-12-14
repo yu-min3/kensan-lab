@@ -1,0 +1,10 @@
+{
+  "Rules": [
+    {
+      "ID": "raw-traces-365d",
+      "Status": "Enabled",
+      "Filter": {"Prefix": "raw/v1/traces/"},
+      "Expiration": {"Days": 365}
+    }
+  ]
+}
