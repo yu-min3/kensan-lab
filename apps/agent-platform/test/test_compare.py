@@ -79,6 +79,7 @@ class Services:
         self.scores = []
         self.saved = {}
         reference = 1995 if suite == "year" else "synthetic answer"
+        regression_references = {1: 8, 3: ["synthetic answer"], 4: 8}
         rows = [
             {
                 "id": f"i{n}",
@@ -86,8 +87,8 @@ class Services:
                 "datasetId": "test-set",
                 "status": "ACTIVE",
                 "input": f"Synthetic question {n}",
-                "expectedOutput": [reference]
-                if suite == "regression" and n == 3
+                "expectedOutput": regression_references.get(n, reference)
+                if suite == "regression"
                 else reference,
                 "metadata": {
                     "case": f"case-{n}",
@@ -208,6 +209,8 @@ class Services:
                             answer = (
                                 "1996" if (release, n) == (CANDIDATE, 0) else "1995"
                             )
+                        elif n in (1, 4):
+                            answer = "9" if (release, n) == (CANDIDATE, 4) else "8"
                         self.reply(
                             200,
                             {"status": 200, "output": answer, "model": "an alias"},
@@ -350,6 +353,11 @@ class CompareTest(unittest.TestCase):
             self.assertTrue(
                 all(score["name"] == "contract_pass" for score in svc.scores)
             )
+            wrong = report["runs"][1]["attempts"][4]["observation_id"]
+            self.assertEqual(
+                [score["observationId"] for score in svc.scores if score["value"] == 0],
+                [wrong],
+            )
             self.assertEqual(
                 [query["page"] for query in svc.dataset_queries], [["1"], ["2"]]
             )
@@ -360,6 +368,10 @@ class CompareTest(unittest.TestCase):
 
             experiment = report["runs"][1]["experiment_id"]
             svc.save_for_rescore(experiment)
+            for item in svc.saved[experiment]:
+                if item["experimentItemId"] in ("i1", "i4"):
+                    self.assertEqual(item["expectedOutput"], "8")
+                    item["expectedOutput"] = 8
             originals = list(svc.scores[6:])
             self.assertEqual(
                 rescore(svc.lf, experiment, timestamp(report["from_start_time"])),
@@ -464,6 +476,26 @@ class CompareTest(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "invalid check or reference"),
             ):
                 code_scores("year", "year", "1995", reference)
+
+    def test_exact_integer_reference(self):
+        for answer, reference, expected in (
+            (" 8 ", 8, 1),
+            ("9", 8, 0),
+            ("8.0", 8, 0),
+            ("0", 0, 1),
+            ("-8", -8, 1),
+        ):
+            with self.subTest(answer=answer, reference=reference):
+                self.assertEqual(
+                    code_scores("regression", "exact", answer, reference)[0][1],
+                    expected,
+                )
+        for reference in (True, False, 8.0):
+            with (
+                self.subTest(reference=reference),
+                self.assertRaisesRegex(ValueError, "invalid check or reference"),
+            ):
+                code_scores("regression", "exact", "8", reference)
 
 
 if __name__ == "__main__":

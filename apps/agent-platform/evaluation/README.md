@@ -26,7 +26,9 @@ uv run --python 3.12 --with langfuse==5.3.0 --with starlette==1.10.0 \
   --candidate-url "$CANDIDATE_URL" --candidate-release "$CANDIDATE_RELEASE"
 ```
 
-Run `year` for a dataset whose items have `metadata.check` set to `year`. A reference can be a string of four ASCII digits or a JSON integer from 1000 through 9999. The comparison and `rescore` both accept those forms and preserve the stored dataset values. Regression items use `exact` with a string reference or `contains` with a list of required strings. The runner reads all pinned dataset pages once and gives both SDK experiments the same verified items. Each Agent call receives the question in an independent session and returns its actual release. A missing or different release on a successful HTTP response halts further inference. An ordinary failed reply leaves the other cases eligible to run. The JSON summary reports attempt and success counts, failure reasons, and Langfuse IDs. Each successful regression task becomes eligible for the shared Judge after ingestion.
+Run `year` for a dataset whose items have `metadata.check` set to `year`. A year reference can be a string of four ASCII digits or a JSON integer from 1000 through 9999. Regression items use `exact` with a non-blank string or a JSON integer, or `contains` with a list of required strings. The comparison and `rescore` preserve the stored dataset values and compare integer references against their decimal text.
+
+The runner reads all pinned dataset pages once and gives both SDK experiments the same verified items. Each Agent call receives the question in an independent session and returns its actual release. A missing or different release on a successful HTTP response halts further inference. An ordinary failed reply leaves the other cases eligible to run. The JSON summary reports attempt and success counts, failure reasons, and Langfuse IDs. Each successful regression task becomes eligible for the shared Judge after ingestion.
 
 | Suite | Scores on the task observation |
 | --- | --- |

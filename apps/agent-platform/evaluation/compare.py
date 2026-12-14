@@ -122,7 +122,13 @@ def validate_check(suite, check, reference):
     ):
         return
     if suite == "regression" and (
-        (check == "exact" and isinstance(reference, str) and reference.strip())
+        (
+            check == "exact"
+            and (
+                type(reference) is int
+                or (isinstance(reference, str) and reference.strip())
+            )
+        )
         or (
             check == "contains"
             and isinstance(reference, list)
@@ -192,7 +198,7 @@ def code_scores(suite, check, answer, reference):
             ("year_exact", int(label == "correct"), "NUMERIC"),
         )
     if check == "exact":
-        passed = answer.strip() == reference
+        passed = answer.strip() == str(reference)
     else:
         passed = all(token.casefold() in answer.casefold() for token in reference)
     return (("contract_pass", int(passed), "NUMERIC"),)
