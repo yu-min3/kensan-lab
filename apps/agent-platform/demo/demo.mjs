@@ -1,4 +1,9 @@
-import { beginTurn, feedback, observeStream } from "./evaluation.mjs";
+import {
+  createTurnHandler,
+  observeStream,
+  turnSettings,
+} from "../turn/http.mjs";
+import { loadRelease } from "../release/load.mjs";
 import { appRun } from "./app-agent.mjs";
 import { readPrompt } from "./prompt.mjs";
 import http from "node:http";
@@ -26,7 +31,25 @@ const routes = new Map([
   ["/demo/codex", "/agents/codex/run"],
 ]);
 
-export function createDemoServer({ origin, tokenFile }) {
+export function createDemoServer({
+  origin,
+  tokenFile,
+  settings = turnSettings(),
+}) {
+  const release = loadRelease("app");
+  if (release) {
+    const answer = release.config.prompts.answer;
+    if (
+      answer?.type !== "text" ||
+      typeof answer.prompt !== "string" ||
+      !answer.prompt.trim() ||
+      (answer.config.model ?? "lab-small") !== "lab-small"
+    )
+      throw new Error(
+        "App Agent requires a pinned text answer prompt and lab-small",
+      );
+  }
+  const turns = createTurnHandler({ ...settings, service: "lab-demo" });
   const gateway = new URL(origin);
   if (
     !["http:", "https:"].includes(gateway.protocol) ||
@@ -68,7 +91,7 @@ export function createDemoServer({ origin, tokenFile }) {
       )
         return fail(403, "origin_denied");
       if (req.url === "/demo/feedback") {
-        const accepted = await feedback(
+        const accepted = await turns.feedback(
           req.headers["x-feedback-key"],
           req.headers["x-rating"],
         );
@@ -88,37 +111,52 @@ export function createDemoServer({ origin, tokenFile }) {
       const opted =
         req.headers["x-lab-eval"] === "opt-in" &&
         ["app", "/agents/general/runs", "/agents/sdk/run"].includes(path);
-      const parent = /^00-([a-f0-9]{32})-[a-f0-9]{16}-01$/.exec(
-        req.headers.traceparent || "",
-      );
-      const id = parent?.[1] ?? randomBytes(16).toString("hex");
-      res.setHeader("X-Trace-Id", id);
-      turn = beginTurn(id, parent?.[0].split("-")[2], req.url.slice(6), input);
-      const jwt = (await readFile(tokenFile, "utf8")).trim();
-      turn.evaluation = evaluate ? "fixture" : opted ? "opt-in" : null;
       const sdk = path === "/agents/sdk/run";
       const general = path === "/agents/general/runs";
+      const remoteAgent = path.startsWith("/agents/");
+      const evaluationAllowed =
+        settings.evaluationAllowed && (evaluate || opted);
       let body = JSON.stringify(
         path === "/v1/responses"
           ? { model: "lab-small", input, max_output_tokens: 96, store: false }
           : { input },
       );
       let contentType = "application/json";
+      let session, user, chat, owner, cookie;
       if (general || sdk || path === "app") {
-        const chat = evaluate
+        chat = evaluate
           ? randomBytes(18).toString("hex")
           : req.headers["x-chat-id"];
         if (typeof chat !== "string" || !/^[a-f0-9-]{36}$/.test(chat))
           return fail(400, "invalid_chat");
-        const cookie = sdk
+        cookie = sdk
           ? "sdk_owner"
           : path === "app"
             ? "app_owner"
             : "agno_owner";
-        const owner =
+        owner =
           req.headers.cookie?.match(
             new RegExp("(?:^|; *)" + cookie + "=([a-f0-9]{64})(?:;|$)"),
           )?.[1] ?? randomBytes(32).toString("hex");
+        const scoped = (value) =>
+          createHmac("sha256", owner).update(value).digest("hex");
+        session = scoped((opted ? "eval:" : "chat:") + chat);
+        user = scoped(opted ? "eval-owner" : "owner");
+      }
+      turn = turns.begin(req, res, {
+        agent: req.url.slice(6),
+        input,
+        session,
+        scope: req.headers["x-chat-id"],
+        release: path === "app" ? release?.digest : undefined,
+        purpose: evaluate ? "experiment" : "online",
+        archiveAllowed:
+          settings.archiveAllowed && req.headers["x-lab-archive"] === "opt-in",
+        evaluationAllowed,
+        proxy: remoteAgent,
+      });
+      if (turn.reject) return fail(turn.reject, turn.error);
+      if (cookie) {
         res.setHeader(
           "Set-Cookie",
           cookie +
@@ -128,43 +166,51 @@ export function createDemoServer({ origin, tokenFile }) {
             req.url +
             "; HttpOnly; SameSite=Strict; Max-Age=2592000",
         );
-        const scoped = (value) =>
-          createHmac("sha256", owner).update(value).digest("hex");
-        turn.session = scoped((opted ? "eval:" : "chat:") + chat);
-        if (path === "app") {
-          const result = await appRun({
-            input,
-            session: scoped((opted ? "eval:" : "chat:") + chat),
-            traceId: id,
-            parentId: turn.id,
-            origin: gateway.origin,
-            jwt,
-          });
-          turn.output = result.output;
-          if (result.status === 200) turn.enableFeedback(res);
-          res.writeHead(result.status, { "Content-Type": "application/json" });
-          return res.end(JSON.stringify(result));
-        }
-        if (general) {
-          body = new URLSearchParams({
-            message: input,
-            session_id: scoped((opted ? "eval:" : "chat:") + chat),
-            user_id: scoped(opted ? "eval-owner" : "owner"),
-            stream: "true",
-          });
-          contentType = "application/x-www-form-urlencoded";
-        }
+      }
+      const cancel = new AbortController();
+      res.once("close", () => {
+        if (!res.writableFinished) cancel.abort();
+      });
+      const jwt = (await readFile(tokenFile, "utf8")).trim();
+      if (res.destroyed) return;
+      if (path === "app") {
+        const result = await appRun({
+          input,
+          session,
+          turn,
+          turns,
+          release,
+          origin: gateway.origin,
+          jwt,
+          signal: cancel.signal,
+        });
+        turn.output = result.output;
+        if (result.status === 200) turn.enableFeedback();
+        res.writeHead(result.status, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify(result));
+      }
+      if (general) {
+        body = new URLSearchParams({
+          message: input,
+          session_id: session,
+          user_id: user,
+          stream: "true",
+        });
+        contentType = "application/x-www-form-urlencoded";
       }
       const upstream = await fetch(new URL(path, gateway), {
         method: "POST",
         headers: {
-          ...(sdk ? { "X-Lab-Session": turn.session } : {}),
+          ...(sdk ? { "X-Lab-Session": session } : {}),
+          ...(remoteAgent
+            ? turn.delegate(path, { forward: turn.forwardFinal })
+            : { traceparent: turn.traceparent }),
           Authorization: "Bearer " + jwt,
           "Content-Type": contentType,
-          traceparent: "00-" + id + "-" + turn.id + "-01",
         },
         body,
-        signal: AbortSignal.timeout(95000),
+        redirect: "error",
+        signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(95000)]),
       });
       if (!upstream.ok) {
         const data = await upstream.json().catch(() => ({}));
@@ -176,7 +222,23 @@ export function createDemoServer({ origin, tokenFile }) {
             : "upstream_error",
         );
       }
-      turn.enableFeedback(res);
+      if (remoteAgent) {
+        const traceId = upstream.headers.get("x-trace-id");
+        const spanId = upstream.headers.get("x-turn-span-id");
+        const turnId = upstream.headers.get("x-turn-id");
+        const upstreamRelease = upstream.headers.get("x-agent-release");
+        if (/^[a-f0-9]{64}$/.test(upstreamRelease || ""))
+          res.setHeader("X-Agent-Release", upstreamRelease);
+        if (
+          turn.forwardFinal &&
+          traceId === turn.traceId &&
+          /^[a-f0-9]{16}$/.test(spanId || "") &&
+          /^[a-f0-9]{32}$/.test(turnId || "")
+        ) {
+          turn.feedbackSource = { traceId, spanId, id: turnId };
+        }
+      }
+      turn.enableFeedback();
       if (general) {
         if (
           !upstream.headers.get("content-type")?.includes("text/event-stream")
@@ -194,23 +256,35 @@ export function createDemoServer({ origin, tokenFile }) {
         return;
       }
       res.writeHead(upstream.status, { "Content-Type": "application/json" });
+      res.flushHeaders();
       const raw = await upstream.text();
       const data = JSON.parse(raw);
-      turn.worker = data.worker;
+      if (
+        data.error ||
+        (path === "/v1/responses" &&
+          data.status !== undefined &&
+          data.status !== "completed")
+      )
+        turn.failed = true;
       turn.output =
         typeof data.output === "string"
           ? data.output
-          : data.output
-              ?.flatMap((x) => x.content || [])
-              .map((x) => x.text)
-              .filter(Boolean)
-              .join("\n");
+          : Array.isArray(data.output)
+            ? data.output
+                .flatMap((item) => item.content ?? [])
+                .filter(
+                  (item) =>
+                    item.type === "output_text" &&
+                    typeof item.text === "string",
+                )
+                .map((item) => item.text)
+                .join("\n")
+            : undefined;
       res.end(raw);
     } catch {
-      if (res.headersSent) res.destroy();
+      if (turn) turn.failed = true;
+      if (res.headersSent || res.destroyed) res.destroy();
       else fail(502, "gateway_unavailable");
-    } finally {
-      turn?.end(res.statusCode, turn.output, turn.worker);
     }
   });
 }

@@ -307,6 +307,7 @@ el("run").onclick = async () => {
       headers: {
         "Content-Type": "application/json",
         "X-Chat-Id": chatId,
+        "Idempotency-Key": crypto.randomUUID(),
         "X-Lab-Eval": fixture
           ? "fixture"
           : agent() && opt.checked

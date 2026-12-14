@@ -1,4 +1,4 @@
-import { capture } from "./evaluation.mjs";
+import { attributes } from "../turn/http.mjs";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
@@ -52,32 +52,19 @@ function searchNotes(query) {
     }));
 }
 
-async function exportRun(spans) {
-  const endpoint = process.env.APP_OTLP_HTTP;
-  if (!endpoint) return;
-  const scopeSpans = [{ scope: { name: "kensan.demo.app-agent" }, spans }];
-  const resource = {
-    attributes: [
-      { key: "service.name", value: { stringValue: "demo-app-agent" } },
-    ],
-  };
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ resourceSpans: [{ resource, scopeSpans }] }),
-    signal: AbortSignal.timeout(3000),
-  });
-  if (!response.ok) throw Error("OTLP " + response.status);
-}
-
 export async function appRun({
   input,
   session,
-  traceId,
-  parentId,
+  turn,
+  turns,
+  release,
   origin,
   jwt,
+  signal,
 }) {
+  const prompt = release?.config.prompts.answer;
+  const runInstructions = prompt?.prompt ?? instructions;
+  const { traceId, spanId: parentId } = turn;
   if (busy.has(session)) return { status: 429, error: "conversation_busy" };
   busy.add(session);
   const spans = [];
@@ -96,26 +83,34 @@ export async function appRun({
   }
   const root = start("AppAgent.run", parentId, 2);
   const history = conversations.get(session) || [];
-  capture(root, "instructions", instructions);
-  capture(root, "history", JSON.stringify(history));
+  root.attributes = attributes({
+    "lab.turn.id": turn.id,
+    "lab.agent.id": "app",
+    "lab.agent.release": release?.digest,
+    "lab.role": "child",
+    "lab.purpose": turn.purpose,
+    "lab.evaluation_allowed": turn.evaluationAllowed,
+  });
   const items = [...history, { role: "user", content: input }];
-  const deadline = AbortSignal.timeout(90000);
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(90000)]);
   try {
-    for (let turn = 0; turn < 4; turn++) {
+    for (let step = 0; step < 4; step++) {
       const model = start("model.responses", root.spanId, 3);
       let data;
       try {
         const response = await fetch(origin + "/v1/responses", {
           method: "POST",
+          redirect: "error",
           signal: deadline,
           headers: {
             Authorization: "Bearer " + jwt,
             "Content-Type": "application/json",
-            traceparent: "00-" + traceId + "-" + model.spanId + "-01",
+            traceparent:
+              "00-" + traceId + "-" + model.spanId + turn.traceparent.slice(-3),
           },
           body: JSON.stringify({
             model: "lab-small",
-            instructions,
+            instructions: runInstructions,
             input: items,
             tools: [tool],
             store: false,
@@ -124,6 +119,11 @@ export async function appRun({
         });
         if (!response.ok) throw Error("model_http_" + response.status);
         data = await response.json();
+        if (
+          data.error ||
+          (data.status !== undefined && data.status !== "completed")
+        )
+          throw Error("model_not_completed");
         for (const key of ["input_tokens", "output_tokens"]) {
           if (Number.isInteger(data.usage?.[key]))
             model.attributes.push({
@@ -144,7 +144,7 @@ export async function appRun({
           .filter((x) => x.type === "output_text")
           .map((x) => x.text)
           .join("\n");
-        if (!output) throw Error("empty_response");
+        if (!output.trim()) throw Error("empty_response");
         conversations.delete(session);
         conversations.set(
           session,
@@ -160,7 +160,7 @@ export async function appRun({
           status: 200,
           output,
           model: "app / lab-small",
-          steps: turn + 1,
+          steps: step + 1,
         };
       }
       items.push(...data.output);
@@ -169,8 +169,7 @@ export async function appRun({
         const op = start("search_notes", root.spanId);
         try {
           const result = searchNotes(JSON.parse(call.arguments).query);
-          capture(op, "arguments", call.arguments);
-          capture(op, "result", JSON.stringify(result));
+          op.attributes = attributes({ "gen_ai.tool.name": tool.name });
           items.push({
             type: "function_call_output",
             call_id: call.call_id,
@@ -191,6 +190,8 @@ export async function appRun({
   } finally {
     root.endTimeUnixNano = nanos();
     busy.delete(session);
-    exportRun(spans).catch(() => console.warn("app-agent: OTLP export failed"));
+    turns
+      .record(spans, "demo-app-agent")
+      .catch(() => console.warn("app-agent: OTLP export failed"));
   }
 }
