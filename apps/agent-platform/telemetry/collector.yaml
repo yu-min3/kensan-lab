@@ -31,7 +31,7 @@ processors:
     trace_statements:
       - context: span
         statements:
-          - delete_matching_keys(span.attributes, "^lab[.]body[.]") where span.attributes["lab.body_allowed"] != true
+          - delete_matching_keys(span.attributes, "^lab[.]body[.]") where span.attributes["lab.body_allowed"] != true or span.attributes["lab.role"] == "child"
           - delete_key(span.attributes, "lab.body_allowed")
 
   transform/project:
@@ -57,7 +57,8 @@ processors:
             "llm.token_count.total", "tool.name", "agw.ai.usage.cost.total", "agw.ai.usage.cost.input", "agw.ai.usage.cost.output",
             "lab.route", "lab.feedback", "lab.turn.id", "lab.session.id", "lab.harness.version", "lab.release",
             "lab.notes.version", "lab.gateway.version", "lab.worker.version", "lab.evaluation", "lab.body.question", "lab.body.answer",
-            "lab.agent.id", "lab.agent.release", "lab.role", "lab.purpose", "lab.outcome", "lab.evaluation_allowed"])
+            "lab.agent.id", "lab.agent.release", "lab.role", "lab.purpose", "lab.outcome", "lab.evaluation_allowed",
+            "lab.prompt.name", "lab.prompt.version"])
           - replace_pattern(span.name, "[?#].*$", "")
           - replace_pattern(span.attributes["http.route"], "[?#].*$", "")
           - set(span.status.message, "")

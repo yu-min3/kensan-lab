@@ -1,0 +1,103 @@
+# Langfuse v4 projection for trusted Agent Platform spans.
+processors:
+  filter/evaluation:
+    error_mode: propagate
+    traces:
+      span:
+        - attributes["lab.purpose"] != "online" or attributes["lab.evaluation_allowed"] != true
+        - >-
+          not ((name == "agent.turn" and attributes["lab.role"] == "final" and attributes["lab.outcome"] == "success"
+          and IsString(attributes["lab.eval.question"]) and IsMatch(attributes["lab.eval.question"], "[^\\s\\p{Z}]")
+          and IsString(attributes["lab.eval.answer"]) and IsMatch(attributes["lab.eval.answer"], "[^\\s\\p{Z}]"))
+          or (IsMatch(name, "^(agent[.]run|model[.]call|tool[.]call)$") and attributes["lab.role"] == "child"
+          and parent_span_id != SpanID(0x0000000000000000)))
+
+  transform/stage-evaluation-body:
+    error_mode: propagate
+    trace_statements:
+      - context: span
+        statements:
+          # Reuse the body sanitizer with only the explicitly approved evaluation fields.
+          - delete_matching_keys(span.attributes, "^lab[.]body[.]")
+          - set(span.attributes["lab.body.question"], span.attributes["lab.eval.question"]) where span.name == "agent.turn"
+          - set(span.attributes["lab.body.answer"], span.attributes["lab.eval.answer"]) where span.name == "agent.turn"
+
+  transform/langfuse:
+    error_mode: propagate
+    trace_statements:
+      - context: span
+        statements:
+          - set(span.attributes["langfuse.observation.type"], "agent") where span.name == "agent.turn" or span.name == "agent.run"
+          - set(span.attributes["langfuse.observation.type"], "generation") where span.name == "model.call"
+          - set(span.attributes["langfuse.observation.type"], "tool") where span.name == "tool.call"
+          - set(span.attributes["langfuse.observation.metadata.role"], span.attributes["lab.role"])
+          - set(span.attributes["langfuse.observation.metadata.purpose"], span.attributes["lab.purpose"])
+          - set(span.attributes["langfuse.observation.metadata.evaluation_allowed"], "true")
+          - set(span.attributes["langfuse.observation.metadata.outcome"], span.attributes["lab.outcome"]) where IsString(span.attributes["lab.outcome"])
+          - set(span.attributes["langfuse.observation.metadata.turn_id"], span.attributes["lab.turn.id"]) where IsString(span.attributes["lab.turn.id"])
+          - set(span.attributes["langfuse.observation.metadata.agent_id"], span.attributes["lab.agent.id"]) where IsString(span.attributes["lab.agent.id"])
+          - set(span.attributes["langfuse.observation.metadata.agent_release"], span.attributes["lab.agent.release"]) where IsString(span.attributes["lab.agent.release"])
+          - set(span.events, nil)
+      - context: span
+        conditions: [span.name == "agent.turn"]
+        statements:
+          - set(span.attributes["langfuse.observation.input"], span.attributes["lab.body.question"])
+          - set(span.attributes["langfuse.observation.output"], span.attributes["lab.body.answer"])
+          - >-
+            set(span.attributes["langfuse.release"], Concat([span.attributes["lab.agent.id"], span.attributes["lab.agent.release"]], "@"))
+            where IsString(span.attributes["lab.agent.id"]) and span.attributes["lab.agent.id"] != ""
+            and IsString(span.attributes["lab.agent.release"]) and span.attributes["lab.agent.release"] != ""
+      - context: span
+        conditions: [span.name == "model.call"]
+        statements:
+          - >-
+            set(span.attributes["langfuse.observation.metadata.model_requested"], span.attributes["gen_ai.request.model"])
+            where IsString(span.attributes["gen_ai.request.model"]) and span.attributes["gen_ai.request.model"] != ""
+          - >-
+            set(span.attributes["langfuse.observation.model.name"], span.attributes["gen_ai.response.model"])
+            where IsString(span.attributes["gen_ai.response.model"]) and span.attributes["gen_ai.response.model"] != ""
+      - context: span
+        conditions:
+          - >-
+            span.name == "model.call" and IsString(span.attributes["lab.prompt.name"]) and span.attributes["lab.prompt.name"] != ""
+            and IsInt(span.attributes["lab.prompt.version"]) and span.attributes["lab.prompt.version"] > 0
+        statements:
+          - set(span.attributes["langfuse.observation.prompt.name"], span.attributes["lab.prompt.name"])
+          - set(span.attributes["langfuse.observation.prompt.version"], span.attributes["lab.prompt.version"])
+      - context: span
+        conditions:
+          - span.name == "tool.call" and IsString(span.attributes["gen_ai.tool.name"])
+        statements:
+          - set(span.attributes["langfuse.observation.metadata.tool_name"], span.attributes["gen_ai.tool.name"])
+      - context: span
+        statements:
+          - >-
+            delete_key(span.attributes, "gen_ai.usage.input_tokens") where span.name != "model.call"
+            or not IsInt(span.attributes["gen_ai.usage.input_tokens"]) or span.attributes["gen_ai.usage.input_tokens"] < 0
+          - >-
+            delete_key(span.attributes, "gen_ai.usage.output_tokens") where span.name != "model.call"
+            or not IsInt(span.attributes["gen_ai.usage.output_tokens"]) or span.attributes["gen_ai.usage.output_tokens"] < 0
+          - >-
+            keep_keys(span.attributes, ["langfuse.release", "langfuse.observation.type", "langfuse.observation.metadata.role",
+            "langfuse.observation.metadata.purpose", "langfuse.observation.metadata.outcome", "langfuse.observation.metadata.evaluation_allowed",
+            "langfuse.observation.metadata.turn_id", "langfuse.observation.metadata.agent_id", "langfuse.observation.metadata.agent_release",
+            "langfuse.observation.metadata.model_requested", "langfuse.observation.metadata.tool_name", "langfuse.observation.input",
+            "langfuse.observation.output", "langfuse.observation.model.name", "langfuse.observation.prompt.name",
+            "langfuse.observation.prompt.version", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens"])
+
+exporters:
+  otlphttp/eval:
+    endpoint: ${env:EVAL_OTLP_ENDPOINT}
+    headers:
+      Authorization: ${env:EVAL_OTLP_AUTHORIZATION}
+      x-langfuse-ingestion-version: "4"
+    timeout: 5s
+    sending_queue: {enabled: true, queue_size: 100}
+    retry_on_failure: {max_elapsed_time: 120s}
+
+service:
+  pipelines:
+    traces/eval:
+      receivers: [otlp/trusted]
+      processors: [filter/evaluation, transform/stage-evaluation-body, transform/project, transform/mask-body, transform/langfuse]
+      exporters: [otlphttp/eval]
