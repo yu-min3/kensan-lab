@@ -10,7 +10,7 @@
 import argparse
 from base64 import b64decode
 from collections import Counter
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -144,8 +144,9 @@ def assert_observations(spans, expected_ids):
         assert "langfuse.release" not in values[index]
 
 
-def run(collector, directory):
-    addresses = local_endpoints("internal", "trusted", "health", "metrics", "live")
+@contextmanager
+def evaluation_stack(collector, directory, *, rustfs=None):
+    addresses = local_endpoints("internal", "trusted", "health", "metrics", "live", "s3")
     spool = directory / "queue"
     spool.mkdir()
     live = directory / "live.jsonl"
@@ -168,11 +169,22 @@ def run(collector, directory):
             "RAW_QUEUE_DIR": str(spool), "RAW_S3_ENDPOINT": "http://127.0.0.1:1",
             "EVAL_OTLP_ENDPOINT": f"http://{endpoint}/api/public/otel", "EVAL_OTLP_AUTHORIZATION": AUTHORIZATION,
         }
+        s3 = None
+        if rustfs:
+            from test_collector import BUCKET, local_store
+            s3, start = local_store(stack, directory, rustfs, addresses, env)
+            start()
+            s3.create_bucket(Bucket=BUCKET)
         launch(stack, directory, "live", [str(collector), "--config", str(output)], env)
         relay = launch(stack, directory, "collector", [
             str(collector), "--config", str(HERE / "collector.yaml"), "--config", str(HERE / "evaluation.yaml"),
         ], env)
         eventually("Collector health", lambda: request_http(addresses["health"], "/")[0] == 200)
+        yield addresses, received, live, relay, s3
+
+
+def run(collector, directory):
+    with ExitStack() as stack, evaluation_stack(collector, directory) as (addresses, received, live, relay, _):
         channel = stack.enter_context(grpc.insecure_channel(addresses["internal"]))
         stub = TraceServiceStub(channel)
 

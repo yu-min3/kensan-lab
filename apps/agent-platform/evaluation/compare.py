@@ -24,6 +24,7 @@ from turn.asgi import delegated_headers, redact
 from .dataset import NoRedirect, Reader, snapshot, timestamp
 
 AGENT_PATH = "/demo/app"
+GATEWAY_PATH = "/agents/app/runs"
 CODE_VERSIONS = {"regression": "contract-v1", "year": "year-v1"}
 HEX_ID = {length: re.compile(rf"[a-f0-9]{{{length}}}") for length in (16, 32, 64)}
 YEAR = re.compile(r"[0-9]{4}")
@@ -38,6 +39,7 @@ class AttemptFailed(ValueError):
 class Target:
     url: str
     release: str
+    gateway_token_file: Path | None = None
 
     def __post_init__(self):
         url = urlsplit(self.url)
@@ -47,10 +49,10 @@ class Target:
             or url.username is not None
             or url.query
             or url.fragment
-            or url.path != AGENT_PATH
+            or url.path != (GATEWAY_PATH if self.gateway_token_file else AGENT_PATH)
             or (url.scheme != "https" and not (loopback and url.scheme == "http"))
         ):
-            raise ValueError("expected an HTTPS or loopback /demo/app URL")
+            raise ValueError("expected HTTPS or loopback /demo/app, or /agents/app/runs with a gateway token file")
         if not HEX_ID[64].fullmatch(self.release):
             raise ValueError("expected a lowercase SHA-256 Agent release")
 
@@ -59,7 +61,7 @@ def ask(target, question, trace_id, observation_id, key):
     turn_id = uuid4().hex
     headers = delegated_headers(
         key,
-        path=AGENT_PATH,
+        path=urlsplit(target.url).path,
         traceparent=f"00-{trace_id}-{observation_id}-01",
         turn_id=turn_id,
         role="final",
@@ -67,6 +69,12 @@ def ask(target, question, trace_id, observation_id, key):
         evaluation_allowed=True,
     )
     headers.update({"Content-Type": "application/json", "X-Chat-Id": str(uuid4())})
+    if target.gateway_token_file:
+        # Re-read the projected ServiceAccount token on every request after rotation.
+        token = target.gateway_token_file.read_text().strip()
+        if not re.fullmatch(r"[a-zA-Z0-9._-]+", token):
+            raise ValueError("invalid gateway token")
+        headers["Authorization"] = "Bearer " + token
     request = Request(
         target.url, data=json.dumps({"input": question}).encode(), headers=headers
     )
@@ -440,6 +448,7 @@ def main():
     run.add_argument("dataset")
     run.add_argument("version")
     run.add_argument("--sha256", required=True)
+    run.add_argument("--gateway-token-file", type=Path)
     for variant in ("baseline", "candidate"):
         run.add_argument(f"--{variant}-url", required=True)
         run.add_argument(f"--{variant}-release", required=True)
@@ -458,8 +467,8 @@ def main():
         )
         reader = Reader(base, public, secret)
         if args.action == "run":
-            baseline = Target(args.baseline_url, args.baseline_release)
-            candidate = Target(args.candidate_url, args.candidate_release)
+            baseline = Target(args.baseline_url, args.baseline_release, args.gateway_token_file)
+            candidate = Target(args.candidate_url, args.candidate_release, args.gateway_token_file)
             key = Path(os.environ["TURN_DELEGATION_KEY_FILE"]).read_bytes()
             fixed = snapshot(reader, args.dataset, args.version, args.sha256)
         lf = Langfuse(base_url=base, public_key=public, secret_key=secret)
