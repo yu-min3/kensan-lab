@@ -1,12 +1,22 @@
 # Langfuse v4 projection for trusted Agent Platform spans.
 processors:
+  # The experiment SDK owns the final answer. Preserve only the parent link.
+  transform/experiment-parent:
+    error_mode: propagate
+    trace_statements:
+      - context: span
+        conditions:
+          - span.attributes["lab.purpose"] == "experiment" and span.name == "agent.turn" and span.attributes["lab.role"] == "final"
+        statements:
+          - set(span.name, "agent.run")
+          - set(span.attributes["lab.role"], "child")
   filter/evaluation:
     error_mode: propagate
     traces:
       span:
-        - attributes["lab.purpose"] != "online" or attributes["lab.evaluation_allowed"] != true
+        - (attributes["lab.purpose"] != "online" and attributes["lab.purpose"] != "experiment") or attributes["lab.evaluation_allowed"] != true
         - >-
-          not ((name == "agent.turn" and attributes["lab.role"] == "final" and attributes["lab.outcome"] == "success"
+          not ((attributes["lab.purpose"] == "online" and name == "agent.turn" and attributes["lab.role"] == "final" and attributes["lab.outcome"] == "success"
           and IsString(attributes["lab.eval.question"]) and IsMatch(attributes["lab.eval.question"], "[^\\s\\p{Z}]")
           and IsString(attributes["lab.eval.answer"]) and IsMatch(attributes["lab.eval.answer"], "[^\\s\\p{Z}]"))
           or (IsMatch(name, "^(agent[.]run|model[.]call|tool[.]call)$") and attributes["lab.role"] == "child"
@@ -31,6 +41,7 @@ processors:
           - set(span.attributes["langfuse.observation.type"], "generation") where span.name == "model.call"
           - set(span.attributes["langfuse.observation.type"], "tool") where span.name == "tool.call"
           - set(span.attributes["langfuse.observation.metadata.role"], span.attributes["lab.role"])
+          - set(span.attributes["langfuse.observation.metadata.fixture"], "true") where span.attributes["lab.fixture"] == true
           - set(span.attributes["langfuse.observation.metadata.purpose"], span.attributes["lab.purpose"])
           - set(span.attributes["langfuse.observation.metadata.evaluation_allowed"], "true")
           - set(span.attributes["langfuse.observation.metadata.outcome"], span.attributes["lab.outcome"]) where IsString(span.attributes["lab.outcome"])
@@ -78,7 +89,7 @@ processors:
             delete_key(span.attributes, "gen_ai.usage.output_tokens") where span.name != "model.call"
             or not IsInt(span.attributes["gen_ai.usage.output_tokens"]) or span.attributes["gen_ai.usage.output_tokens"] < 0
           - >-
-            keep_keys(span.attributes, ["langfuse.release", "langfuse.observation.type", "langfuse.observation.metadata.role",
+            keep_keys(span.attributes, ["langfuse.release", "langfuse.observation.type", "langfuse.observation.metadata.role", "langfuse.observation.metadata.fixture",
             "langfuse.observation.metadata.purpose", "langfuse.observation.metadata.outcome", "langfuse.observation.metadata.evaluation_allowed",
             "langfuse.observation.metadata.turn_id", "langfuse.observation.metadata.agent_id", "langfuse.observation.metadata.agent_release",
             "langfuse.observation.metadata.model_requested", "langfuse.observation.metadata.tool_name", "langfuse.observation.input",
@@ -99,5 +110,5 @@ service:
   pipelines:
     traces/eval:
       receivers: [otlp/trusted]
-      processors: [filter/evaluation, transform/stage-evaluation-body, transform/project, transform/mask-body, transform/langfuse]
+      processors: [transform/experiment-parent, filter/evaluation, transform/stage-evaluation-body, transform/project, transform/mask-body, transform/langfuse]
       exporters: [otlphttp/eval]

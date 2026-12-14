@@ -108,6 +108,8 @@ test("prototype demo and App Agent HTTP contract", async (t) => {
   const releaseBytes = JSON.stringify({
     schema: 1,
     agent: "app",
+    models: { "lab-small": {} },
+    tools: ["search_notes@1"],
     prompts: {
       answer: {
         name: "fixture/answer",
@@ -232,7 +234,7 @@ test("prototype demo and App Agent HTTP contract", async (t) => {
           (item) =>
             item.traceId === span.traceId && item.spanId !== span.spanId,
         );
-        assert.ok(children.some((item) => item.name === "search_notes"));
+        assert.ok(children.some((item) => item.name === "tool.call"));
         for (const child of children)
           assert.ok(
             child.attributes.every(

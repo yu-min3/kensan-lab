@@ -58,7 +58,7 @@ processors:
             "lab.route", "lab.feedback", "lab.turn.id", "lab.session.id", "lab.harness.version", "lab.release",
             "lab.notes.version", "lab.gateway.version", "lab.worker.version", "lab.evaluation", "lab.body.question", "lab.body.answer",
             "lab.agent.id", "lab.agent.release", "lab.role", "lab.purpose", "lab.outcome", "lab.evaluation_allowed",
-            "lab.prompt.name", "lab.prompt.version"])
+            "lab.prompt.name", "lab.prompt.version", "lab.fixture"])
           - replace_pattern(span.name, "[?#].*$", "")
           - replace_pattern(span.attributes["http.route"], "[?#].*$", "")
           - set(span.status.message, "")

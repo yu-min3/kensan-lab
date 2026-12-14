@@ -33,7 +33,7 @@ The Raw exporter queues up to 100,000 spans on disk and retries retryable failur
 
 Add `--config evaluation.yaml` after `--config collector.yaml` for the Agent Platform, or use `evaluation-compat.yaml` for the existing demo turn integration. Supply `EVAL_OTLP_ENDPOINT` and `EVAL_OTLP_AUTHORIZATION` via the environment. Use the destination's OTLP HTTP base URL ending in `/api/public/otel`. The exporter appends `/v1/traces` and the Agent Platform overlay selects ingestion v4. [Langfuse OpenTelemetry attribute mapping](https://langfuse.com/integrations/native/opentelemetry)
 
-The Agent Platform overlay accepts spans on the trusted receiver with `lab.purpose=online` and boolean `lab.evaluation_allowed=true`.
+The Agent Platform overlay accepts spans on the trusted receiver with boolean `lab.evaluation_allowed=true`. Only online turns can export a final answer. For an experiment, the SDK owns the final answer. A runtime turn with a parent becomes a metadata-only child preserving the path from the experiment task to each Generation. The runtime and SDK must share a trace ID.
 
 | Span name | Required additional attributes | Langfuse observation |
 | --- | --- | --- |

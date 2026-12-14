@@ -137,6 +137,11 @@ def assert_observations(spans, expected_ids):
         }.items())
     }
     assert eligible == {1}
+    for index, parent in [(20, 99), (21, 20)]:
+        assert values[index][prefix + "metadata.role"] == "child"
+        assert values[index][prefix + "metadata.purpose"] == "experiment"
+        assert int(identifier(by_id[index]["parentSpanId"]), 16) == parent
+        assert "langfuse.release" not in values[index]
 
 
 def run(collector, directory):
@@ -200,9 +205,11 @@ def run(collector, directory):
         post(18, "model.call")
         post(19, "tool.call.extra", parent=2)
 
-        expected_live = {span_id(index) for index in range(1, 20)}
-        expected_evaluation = {span_id(index) for index in range(1, 8)}
-        eventually("all 19 spans in live pipeline", lambda: expected_live <= ids(read_json_lines(live)))
+        post(20, parent=99, **{"lab.purpose": "experiment"})
+        post(21, "model.call", parent=20, **{"lab.purpose": "experiment"})
+        expected_live = {span_id(index) for index in range(1, 22)}
+        expected_evaluation = {span_id(index) for index in (*range(1, 8), 20, 21)}
+        eventually("all 21 spans in live pipeline", lambda: expected_live <= ids(read_json_lines(live)))
         collected = []
 
         def check_evaluation():
@@ -215,7 +222,7 @@ def run(collector, directory):
         collected.extend(observations(received))
         assert_observations(collected, expected_evaluation)
 
-    print("PASS live=19, eval=7 (3 Agent, 3 Generation, 1 Tool), final=1, internal spoofed=0, child bodies=0")
+    print("PASS live=21, eval=9 (4 Agent, 4 Generation, 1 Tool), final=1, internal spoofed=0, child bodies=0")
     print("Prompt links: 03 → plan v2; 04 → answer v3; both children of 02. Codex release, model, usage and prompt absent.")
 
 
