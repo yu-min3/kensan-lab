@@ -50,7 +50,14 @@ def score(identifier, item, value, version, *, name="contract_pass", **subject):
     }
 
 
-def fixture():
+def observation(trace, identifier, parent, kind, second, **fields):
+    return {
+        "traceId": trace, "id": identifier * 16, "parentObservationId": parent * 16,
+        "type": kind, "level": "DEFAULT", "startTime": f"2026-01-02T00:00:{second:02}Z", **fields,
+    }
+
+
+def fixture(*, stopped=False):
     baseline = [item("baseline", f"ケース {number}", format(number, "032x"), "d" * 16) for number in range(1, 6)]
     candidate = [item("candidate", f"ケース {number}", format(number + 10, "032x"), "d" * 16, failed=number == 4)
                  for number in (1, 3, 4, 5)]
@@ -64,17 +71,30 @@ def fixture():
         score("judge-versioned", candidate[0], "complete", "judge-rev-4", name="outcome"),
     ])
     observations = [
-        {"id": "3" * 16, "traceId": baseline[0]["traceId"], "parentObservationId": "c" * 16,
-         "type": "SPAN", "metadata": None},
-        {"id": "4" * 16, "traceId": baseline[0]["traceId"], "parentObservationId": "3" * 16,
-         "type": "GENERATION", "level": "DEFAULT", "metadata": {"attributes.gen_ai.response.model": "sample-model-2026"}},
-        {"id": "4" * 16, "traceId": candidate[0]["traceId"], "parentObservationId": "c" * 16,
-         "type": "GENERATION", "level": "DEFAULT", "metadata": {"attributes": {"gen_ai.response.model": "sample-model-2027"}}},
-        {"id": "5" * 16, "traceId": baseline[0]["traceId"], "parentObservationId": "d" * 16,
-         "type": "GENERATION", "level": "DEFAULT", "metadata": {"attributes.gen_ai.response.model": "unrelated-judge"}},
-        {"id": "6" * 16, "traceId": candidate[1]["traceId"], "parentObservationId": "c" * 16,
-         "type": "GENERATION", "level": "DEFAULT", "metadata": {"attributes.gen_ai.request.model": "request-only"}},
+        # P09 maps the response ID to the native model field and keeps the
+        # requested alias as explicit metadata. Langfuse returns both fields.
+        observation(baseline[0]["traceId"], "3", "c", "SPAN", 1, model="unrelated-span"),
+        observation(baseline[0]["traceId"], "9", "3", "GENERATION", 4, model="sample-model-2026",
+                    promptName="synthetic-answer", promptVersion=3),
+        observation(baseline[0]["traceId"], "7", "3", "GENERATION", 2, model="sample-model-2026",
+                    metadata={"model_requested": "sample-alias"}, promptName="synthetic-plan", promptVersion=2),
+        observation(baseline[0]["traceId"], "8", "3", "GENERATION", 3, model="sample-model-2026",
+                    promptName="synthetic-plan", promptVersion=2),
+        observation(candidate[0]["traceId"], "4", "c", "GENERATION", 2, model="sample-model-2027",
+                    promptName="synthetic-answer", promptVersion=4),
+        observation(baseline[0]["traceId"], "5", "d", "GENERATION", 3, model="unrelated-judge",
+                    promptName="unrelated-judge", promptVersion=1),
+        observation(candidate[1]["traceId"], "6", "c", "GENERATION", 2, model=None,
+                    metadata={"model_requested": "request-only"}),
     ]
+    if stopped:
+        baseline.append(item("baseline", "ケース 6", format(6, "032x"), "d" * 16))
+        candidate = [candidate[0]]
+        scores = [scores[0], score("candidate-1", candidate[0], 1, "contract-v1")]
+        for number in range(2, 7):
+            failed = item("candidate", f"ケース {number}", format(number + 10, "032x"), "d" * 16, failed=True)
+            failed["metadata"]["failure_reason"] = "release_mismatch" if number == 2 else "not_attempted"
+            candidate.append(failed)
     return {
         "/api/public/experiment-items": [baseline, [], candidate],
         "/api/public/v3/scores": [scores[:4], scores[4:]],
@@ -95,7 +115,7 @@ class Upstream(BaseHTTPRequestHandler):
         required_fields = {
             "/api/public/experiment-items": {"core", "dataset", "io", "metadata", "itemMetadata", "experimentMetadata"},
             "/api/public/v3/scores": {"subject", "details"},
-            "/api/public/v2/observations": {"core", "basic", "metadata"},
+            "/api/public/v2/observations": {"core", "basic", "metadata", "model", "prompt"},
         }
         if not required_fields[path.path] <= fields:
             self.send_error(400)
@@ -132,10 +152,10 @@ def serve(handler):
 
 
 @contextmanager
-def environment():
+def environment(*, stopped=False):
     with serve(Upstream) as (upstream, source), serve(Handler) as (studio, url):
         upstream.requests = []
-        upstream.pages = fixture()
+        upstream.pages = fixture(stopped=stopped)
         upstream.repeat_cursor = False
         studio.allowed_hosts = {urlsplit(url).netloc}
         studio.reader = LangfuseReader(source, PUBLIC, SECRET, "synthetic-project", ui_base="https://example.test")
@@ -158,11 +178,17 @@ class StudioTest(unittest.TestCase):
             self.assertEqual(right["scores"]["contract_pass"], [{"value": 1, "version": "contract-v2"}])
             self.assertEqual(left["models"], ["sample-model-2026"])
             self.assertEqual(right["models"], ["sample-model-2027"])
+            self.assertEqual(left["requested_only_models"], [])
+            self.assertEqual([(prompt["name"], prompt["version"]) for prompt in left["prompts"]], [
+                ("synthetic-plan", 2), ("synthetic-plan", 2), ("synthetic-answer", 3),
+            ])
+            self.assertTrue(left["prompts"][0]["url"].endswith("?observation=" + "7" * 16))
             self.assertEqual(right["url"], "https://example.test/project/synthetic-project/traces/"
                              "0000000000000000000000000000000b?observation=dddddddddddddddd")
             self.assertNotIn("candidate", cases[1]["sides"])
             self.assertEqual(cases[2]["sides"]["candidate"]["scores"], {})
             self.assertEqual(cases[2]["sides"]["candidate"]["models"], [])
+            self.assertEqual(cases[2]["sides"]["candidate"]["requested_only_models"], ["request-only"])
             self.assertEqual(cases[3]["sides"]["candidate"]["status"], "failed")
             requests_after_read = list(upstream.requests)
             self.assertEqual([(path, cursor) for _, path, cursor, _ in requests_after_read], [
@@ -184,6 +210,13 @@ class StudioTest(unittest.TestCase):
             exc.exception.close()
             self.assertEqual(upstream.requests, requests_after_read)
 
+    def test_release_mismatch_preserves_unattempted_cases(self):
+        with environment(stopped=True) as (url, _), urlopen(url + "/data") as response:
+            comparison = json.load(response)["comparisons"][0]
+        self.assertTrue(comparison["stopped"])
+        outcomes = [case["sides"]["candidate"]["status"] for case in comparison["cases"]]
+        self.assertEqual(outcomes, ["success", "release_mismatch", *["not_attempted"] * 4])
+
     def test_repeated_cursor_returns_generic_error(self):
         with environment() as (url, upstream):
             upstream.repeat_cursor = True
@@ -197,8 +230,10 @@ class StudioTest(unittest.TestCase):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serve", action="store_true", help="serve the synthetic Studio until stdin closes")
-    if parser.parse_args().serve:
-        with environment() as (url, upstream):
+    parser.add_argument("--stopped", action="store_true", help="serve a comparison interrupted by a release mismatch")
+    args = parser.parse_args()
+    if args.serve:
+        with environment(stopped=args.stopped) as (url, upstream):
             print(url, flush=True)
             try:
                 input()

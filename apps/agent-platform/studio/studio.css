@@ -24,6 +24,8 @@ a { color: hsl(var(--foreground)); text-underline-offset: .2em; }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-stack); }
 .fact { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--gap-inline); }
 .fact dt { color: hsl(var(--muted-foreground)); }
+.prompt-list dt { color: hsl(var(--muted-foreground)); }
+.prompt-list ol { margin-block: var(--gap-inline) 0; padding-inline-start: var(--section-gap); }
 code, .number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 code, dd, #dataset, .body, .badge, .table-wrap { overflow-wrap: anywhere; }
 .body { white-space: pre-wrap; }

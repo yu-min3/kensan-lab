@@ -8,7 +8,9 @@ const suites = {
 };
 const variants = { baseline: "基準版", candidate: "候補版" };
 const states = {
-  missing: ["片側欠損", "warning"], failed: ["回答生成失敗", "destructive"],
+  success: ["回答あり", "success"], missing: ["片側欠損", "warning"], failed: ["回答生成失敗", "destructive"],
+  release_mismatch: ["実行版違い", "destructive"], not_attempted: ["未実行", "warning"],
+  stopped: ["版不一致で中止", "destructive"],
   unscored: ["未採点", "warning"], version: ["評価器版違い", "warning"],
   unknown: ["評価器版不明", "warning"], ready: ["比較可能", "success"],
 };
@@ -59,8 +61,16 @@ function caseLink(parent, entry) {
   return link;
 }
 
-function pairedState(entry, metric) {
+function observationLink(parent, label, url) {
+  const link = node(parent, "a", label);
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+}
+
+function pairedState(comparison, entry, metric) {
   const { baseline, candidate } = entry.sides;
+  if (comparison.stopped) return "stopped";
   if (!baseline || !candidate) return "missing";
   if (baseline.status === "failed" || candidate.status === "failed") return "failed";
   const left = baseline.scores[metric] || [], right = candidate.scores[metric] || [];
@@ -88,22 +98,24 @@ function summaryCard(parent, comparison, variant) {
     return;
   }
   const sides = comparison.cases.flatMap((entry) => entry.sides[variant] ? [entry.sides[variant]] : []);
-  const success = sides.filter((side) => side.status === "success");
+  const count = (status) => sides.filter((side) => side.status === status).length;
   const info = node(card, "dl", undefined, "fact");
   fact(info, "Agent 版", run.release, "number");
-  fact(info, "成功 / 記録", `${success.length} / ${sides.length}`, "number");
-  fact(info, "回答生成失敗", sides.length - success.length, "number");
+  fact(info, "成功 / 記録", `${count("success")} / ${sides.length}`, "number");
+  fact(info, states.failed[0], count("failed"), "number");
+  if (comparison.stopped) {
+    for (const status of ["release_mismatch", "not_attempted"]) {
+      fact(info, states[status][0], count(status), "number");
+    }
+  }
   fact(info, "片側欠損", comparison.cases.length - sides.length, "number");
 }
 
-function showOverview(comparison) {
-  heading(view, "全体");
-  const cards = node(view, "div", undefined, "columns");
-  for (const variant of Object.keys(variants)) summaryCard(cards, comparison, variant);
+function showComparisonScores(comparison) {
   const primary = suites[comparison.suite].metrics[0];
   const result = new Map();
   for (const entry of comparison.cases) {
-    if (pairedState(entry, primary) !== "ready") continue;
+    if (pairedState(comparison, entry, primary) !== "ready") continue;
     const [left, right] = Object.keys(variants).map((variant) => entry.sides[variant].scores[primary][0]);
     if (!result.has(left.version)) result.set(left.version, { count: 0, baseline: 0, candidate: 0 });
     const stat = result.get(left.version);
@@ -124,7 +136,7 @@ function showOverview(comparison) {
   for (const metric of suites[comparison.suite].metrics) {
     const counts = {};
     for (const entry of comparison.cases) {
-      const state = pairedState(entry, metric);
+      const state = pairedState(comparison, entry, metric);
       counts[state] = (counts[state] || 0) + 1;
     }
     const row = node(body, "tr", undefined, "ds-row");
@@ -133,16 +145,20 @@ function showOverview(comparison) {
       node(row, "td", counts[state] || 0, "number");
     }
   }
+}
+
+function showOverview(comparison) {
+  heading(view, "全体");
+  const cards = node(view, "div", undefined, "columns");
+  for (const variant of Object.keys(variants)) summaryCard(cards, comparison, variant);
+  if (!comparison.stopped) showComparisonScores(comparison);
   const cases = table(view, "設問一覧", ["設問", "基準版", "候補版"]);
   for (const entry of comparison.cases) {
     const row = node(cases, "tr", undefined, "ds-row");
     caseLink(node(row, "td"), entry);
     for (const variant of Object.keys(variants)) {
       const cell = node(row, "td");
-      const side = entry.sides[variant];
-      if (!side) badge(cell, "missing");
-      else if (side.status === "failed") badge(cell, "failed");
-      else node(cell, "span", "回答あり", "badge").dataset.tone = "success";
+      badge(cell, entry.sides[variant]?.status ?? "missing");
     }
   }
 }
@@ -156,21 +172,29 @@ function answerCard(parent, entry, variant) {
     badge(card, "missing");
     return;
   }
-  if (side.status === "failed") badge(card, "failed");
+  if (side.status !== "success") badge(card, side.status);
   else node(card, "p", side.answer, "body");
   const details = node(card, "dl", undefined, "fact");
   fact(details, "実行モデル", modelText(side.models), "number");
+  if (side.requested_only_models.length) {
+    fact(details, "要求モデルのみ", side.requested_only_models.join(" ＋ "), "number");
+  }
   fact(details, "Observation ID", side.observation, "number");
   fact(details, "Trace ID", side.trace, "number");
-  const link = node(card, "a", "Langfuse で Observation を開く");
-  link.href = side.url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
+  observationLink(card, "Langfuse で Observation を開く", side.url);
+  if (side.prompts.length) {
+    const prompts = node(card, "dl", undefined, "prompt-list");
+    node(prompts, "dt", "使用した Prompt（実行順）");
+    const calls = node(node(prompts, "dd"), "ol");
+    for (const prompt of side.prompts) {
+      observationLink(node(calls, "li", undefined, "number"), `${prompt.name} v${prompt.version}`, prompt.url);
+    }
+  }
 }
 
 function scoreCell(cell, side, metric) {
   if (!side) return badge(cell, "missing");
-  if (side.status === "failed") return badge(cell, "failed");
+  if (side.status !== "success") return badge(cell, side.status);
   const scores = side.scores[metric] || [];
   if (!scores.length) return badge(cell, "unscored");
   for (const score of scores) {
@@ -205,8 +229,29 @@ function showPair(comparison) {
     const row = node(body, "tr", undefined, "ds-row");
     node(row, "th", metrics[metric]).scope = "row";
     for (const variant of Object.keys(variants)) scoreCell(node(row, "td"), entry.sides[variant], metric);
-    badge(node(row, "td"), pairedState(entry, metric));
+    badge(node(row, "td"), pairedState(comparison, entry, metric));
   }
+}
+
+function modelScores(cell, entries, metric) {
+  const versions = new Map();
+  let pending = 0;
+  for (const { side } of entries) {
+    const values = side.scores[metric] || [];
+    if (!values.length) pending++;
+    for (const { value, version } of values) {
+      if (!versions.has(version)) versions.set(version, { hits: 0, count: 0 });
+      const stat = versions.get(version);
+      stat.hits += value;
+      stat.count++;
+    }
+  }
+  for (const [version, { hits, count }] of versions) {
+    if (version === null) node(cell, "div", `評価器版不明 ${count}件`);
+    else node(cell, "div", `${hits} / ${count} · ${version}`, "number");
+  }
+  if (pending) node(cell, "div", `未採点 ${pending}件`, "hint");
+  if (!entries.length) node(cell, "span", "—");
 }
 
 function showModels(comparison) {
@@ -221,32 +266,16 @@ function showModels(comparison) {
     }
   }
   const metric = suites[comparison.suite].metrics[0];
-  const body = table(view, "実行モデルごとの評価", ["実行モデル", "版", "成功 / 記録", metrics[metric], "設問"]);
+  const columns = ["実行モデル", "版", "成功 / 記録"];
+  if (!comparison.stopped) columns.push(metrics[metric]);
+  const body = table(view, "実行モデルごとの評価", [...columns, "設問"]);
   for (const { variant, models, entries } of groups.values()) {
     const row = node(body, "tr", undefined, "ds-row");
     node(row, "th", modelText(models), "number").scope = "row";
     node(row, "td", variants[variant], "variant");
     const successful = entries.filter(({ side }) => side.status === "success");
     node(row, "td", `${successful.length} / ${entries.length}`, "number");
-    const scores = node(row, "td");
-    const versions = new Map();
-    let pending = 0;
-    for (const { side } of successful) {
-      const values = side.scores[metric] || [];
-      if (!values.length) pending++;
-      for (const { value, version } of values) {
-        if (!versions.has(version)) versions.set(version, { hits: 0, count: 0 });
-        const stat = versions.get(version);
-        stat.hits += value;
-        stat.count++;
-      }
-    }
-    for (const [version, { hits, count }] of versions) {
-      if (version === null) node(scores, "div", `評価器版不明 ${count}件`);
-      else node(scores, "div", `${hits} / ${count} · ${version}`, "number");
-    }
-    if (pending) node(scores, "div", `未採点 ${pending}件`, "hint");
-    if (!successful.length) node(scores, "span", "—");
+    if (!comparison.stopped) modelScores(node(row, "td"), successful, metric);
     const details = node(node(row, "td"), "details");
     node(details, "summary", `${entries.length}件`);
     const links = node(details, "ul");
@@ -268,6 +297,10 @@ function render() {
   const { name, version, digest } = comparison.dataset;
   $("dataset").textContent = `${name} · ${version} · SHA-256 ${digest}`;
   view.replaceChildren();
+  if (comparison.stopped) {
+    const status = node(view, "p", undefined, "card ds-card");
+    badge(status, "stopped");
+  }
   screens[page](comparison);
 }
 

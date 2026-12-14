@@ -11,9 +11,8 @@ from evaluation.dataset import NoRedirect, timestamp
 
 JUDGE_METRICS = ("required_capability", "outcome", "evidence_handling")
 SUITES = {"regression": ("contract_pass", *JUDGE_METRICS), "year": ("year_exact", "year_result")}
-RESPONSE_MODEL = "gen_ai.response.model"
-OTEL_RESPONSE_MODEL = f"attributes.{RESPONSE_MODEL}"
 VARIANTS = ("baseline", "candidate")
+EARLY_STOP_REASONS = ("release_mismatch", "not_attempted")
 
 
 def identifier(value, length):
@@ -83,7 +82,7 @@ def read_comparisons(reader, since):
             raise ValueError("invalid fixed evaluation item")
         comparison = comparisons.setdefault(comparison_id, {
             "id": comparison_id, "suite": suite, "dataset": dataset, "time": item["startTime"],
-            "runs": {}, "cases": {},
+            "runs": {}, "cases": {}, "stopped": False,
         })
         if comparison["dataset"] != dataset or comparison["suite"] != suite:
             raise ValueError("mixed comparison snapshots")
@@ -107,22 +106,29 @@ def read_comparisons(reader, since):
             raise ValueError("duplicate evaluated item")
 
         metadata = item.get("metadata") or {}
-        success = (item["level"] != "ERROR" and metadata.get("outcome") == "success"
-                   and isinstance(item.get("output"), str) and item["output"].strip())
+        reason = metadata.get("failure_reason")
+        if reason in EARLY_STOP_REASONS:
+            status = reason
+            comparison["stopped"] = True
+        elif (item["level"] != "ERROR" and metadata.get("outcome") == "success"
+              and isinstance(item.get("output"), str) and item["output"].strip()):
+            status = "success"
+        else:
+            status = "failed"
         side = {
             "trace": trace, "observation": observation, "url": reader.observation_url(trace, observation),
-            "status": "success" if success else "failed", "answer": item.get("output") if success else None,
-            "scores": {}, "models": [],
+            "status": status, "answer": item.get("output") if status == "success" else None,
+            "scores": {}, "models": [], "requested_only_models": [], "prompts": [],
         }
         case["sides"][variant] = side
-        if success:
+        if status == "success":
             subjects[trace, observation] = (suite, side, metadata.get("agent_turn_span_id"))
 
     traces = sorted({trace for trace, _ in subjects})
     for offset in range(0, len(traces), 50):
         batch = traces[offset:offset + 50]
         attach_scores(reader, batch, subjects, since)
-        attach_models(reader, batch, subjects, since)
+        attach_generations(reader, batch, subjects, since)
 
     for comparison in comparisons.values():
         for case in comparison["cases"].values():
@@ -168,10 +174,10 @@ def attach_scores(reader, traces, subjects, since):
             side["scores"][name] = list(latest.values())
 
 
-def attach_models(reader, traces, subjects, since):
+def attach_generations(reader, traces, subjects, since):
     # Keep the ancestry, as the same trace can contain unrelated generations.
     filter_ = json.dumps([{"type": "stringOptions", "column": "traceId", "operator": "any of", "value": traces}])
-    rows = reader.pages("v2/observations", fields="core,basic,metadata", expandMetadata=OTEL_RESPONSE_MODEL,
+    rows = reader.pages("v2/observations", fields="core,basic,metadata,model,prompt",
                         fromStartTime=since, limit=100, filter=filter_)
     children = defaultdict(list)
     for row in rows:
@@ -181,23 +187,34 @@ def attach_models(reader, traces, subjects, since):
             continue
         pending = [turn]
         seen = {turn}
-        models = set()
-        missing_model = False
+        generations = []
         while pending:
             for row in children[trace, pending.pop()]:
                 if row["id"] in seen:
                     continue
                 seen.add(row["id"])
                 pending.append(row["id"])
-                if row.get("level") == "ERROR":
-                    continue
-                metadata = row.get("metadata") or {}
-                attributes = metadata.get("attributes")
-                model = metadata.get(OTEL_RESPONSE_MODEL)
-                if model is None and isinstance(attributes, dict):
-                    model = attributes.get(RESPONSE_MODEL)
-                if isinstance(model, str) and model.strip():
-                    models.add(model)
-                elif row["type"] == "GENERATION":
-                    missing_model = True
+                if row["type"] == "GENERATION":
+                    generations.append(row)
+
+        models, requested_only = set(), set()
+        missing_model = False
+        for row in sorted(generations, key=lambda call: (timestamp(call["startTime"]), call["id"])):
+            prompt, version = row.get("promptName"), row.get("promptVersion")
+            if isinstance(prompt, str) and prompt.strip() and type(version) is int and version > 0:
+                side["prompts"].append({
+                    "name": prompt, "version": version,
+                    "url": reader.observation_url(trace, row["id"]),
+                })
+            if row.get("level") == "ERROR":
+                continue
+            model = row.get("model")
+            if isinstance(model, str) and model.strip():
+                models.add(model)
+            else:
+                missing_model = True
+                requested = (row.get("metadata") or {}).get("model_requested")
+                if isinstance(requested, str) and requested.strip():
+                    requested_only.add(requested)
         side["models"] = sorted(models) + ([None] if models and missing_model else [])
+        side["requested_only_models"] = sorted(requested_only)
