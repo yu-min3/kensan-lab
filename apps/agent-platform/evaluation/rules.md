@@ -22,3 +22,10 @@ Langfuse v4.94.0 の専用プロジェクトに、採点 Gateway を指す LLM C
 一時的なモデルエラーは Worker の再試行を待つ。終了状態が Error の場合は、実行履歴の `target_trace_id` と `target_observation_id` から元の Observation を確認し、原因を解消した後で欠測の指標だけを **Observations → Actions → Evaluate** から再実行する。ルール設定前の回答も、対象条件を満たす Observation と未採点の指標を選んで同じ方法で採点できる。Worker が保存済みの入力と回答を使うので、Agent の回答は再生成されない。この操作で作成されたスコアを照合するときは `--include-batch` を指定する。[Langfuse の再実行手順](https://langfuse.com/docs/evaluation/evaluation-methods/llm-as-a-judge#rerun-failed-evaluations)
 
 Worker は同じジョブの再試行でスコア ID を再利用する。OTLP 再配信には完了したジョブを再開する既知の挙動があるため、件数の照合で確認できる範囲は保存されたスコアまで。モデル呼び出し回数の確認には実行履歴を使う。[スコア ID の生成](https://github.com/langfuse/langfuse/blob/v4.94.0/worker/src/features/evaluation/evalScoreEvent.ts) · [OTLP 再配信時の挙動](https://github.com/langfuse/langfuse/issues/21403)
+
+### 既存プロジェクトに導入する場合
+
+1. 既存の Dataset、評価器の ID・版、割当、ルール、接続先を読み取り、過去のスコアとの対応を控える。既存 Dataset をそのまま使う。移行のための設問再作成は不要。
+2. ドライランで同名の定義違いがあれば有効化を止める。切替の承認後に標準 UI で重複する旧ルールを停止し、旧評価器を履歴ごと残せる別名に変更する。変更前後で過去の Score と参照先を照合する。履歴を保てない場合は変更を中断する。
+3. 同じプロジェクトの LLM Connection と新しい評価器・割当を照合し、ドライラン、適用、再照合の順で進める。新旧ルールを同時に有効にしない。新しいルールで合成した1件のみを試し、実験・子にはオンライン採点が付かないことを確認してから送信先を切り替える。
+4. 戻すときは新ルールを停止し、名前の衝突がないことを確認して元の名前と割当を復元する。過去の実験・Score・Dataset は削除しない。
