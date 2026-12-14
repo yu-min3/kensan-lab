@@ -26,6 +26,7 @@ const pages = new Map([
 const routes = new Map([
   ["/demo/sdk", "/agents/sdk/run"],
   ["/demo/app", "app"],
+  ["/agents/app/runs", "app"],
   ["/demo/general", "/agents/general/runs"],
   ["/demo/model", "/v1/responses"],
   ["/demo/codex", "/agents/codex/run"],
@@ -43,10 +44,13 @@ export function createDemoServer({
       answer?.type !== "text" ||
       typeof answer.prompt !== "string" ||
       !answer.prompt.trim() ||
-      (answer.config.model ?? "lab-small") !== "lab-small"
+      [answer, release.config.prompts.plan].filter(Boolean).some((prompt) => {
+        const model = prompt.config?.model ?? "lab-small";
+        return typeof model !== "string" || !Object.hasOwn(release.config.models, model);
+      })
     )
       throw new Error(
-        "App Agent requires a pinned text answer prompt and lab-small",
+        "App Agent requires a pinned text answer prompt and registered models",
       );
   }
   const turns = createTurnHandler({ ...settings, service: "lab-demo" });
@@ -144,7 +148,7 @@ export function createDemoServer({
         user = scoped(opted ? "eval-owner" : "owner");
       }
       turn = turns.begin(req, res, {
-        agent: req.url.slice(6),
+        agent: path === "app" ? "app" : req.url.slice(6),
         input,
         session,
         scope: req.headers["x-chat-id"],

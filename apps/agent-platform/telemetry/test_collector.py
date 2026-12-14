@@ -215,30 +215,56 @@ def assert_projection(live, archive, evaluation):
     assert {attributes(span)["langfuse.observation.output"] for span in spans(evaluation)} == {"permitted evaluation content"}
 
 
-def run(collector, rustfs, directory):
+def local_store(stack, directory, rustfs, endpoints, env):
     import boto3
     from botocore.config import Config
     from botocore.exceptions import ClientError
+
+    store = directory / "store"
+    store.mkdir()
+    key, secret = secrets.token_hex(10), secrets.token_hex(24)
+    env.update({
+        "AWS_ACCESS_KEY_ID": key, "AWS_SECRET_ACCESS_KEY": secret,
+        "RUSTFS_ACCESS_KEY": key, "RUSTFS_SECRET_KEY": secret, "RUSTFS_CONSOLE_ENABLE": "false",
+        "RAW_S3_ENDPOINT": f"http://{endpoints['s3']}", "RAW_S3_BUCKET": BUCKET, "RAW_FLUSH_TIMEOUT": "250ms",
+    })
+    s3 = boto3.client("s3", endpoint_url=env["RAW_S3_ENDPOINT"], region_name="us-east-1",
+                      aws_access_key_id=key, aws_secret_access_key=secret,
+                      config=Config(proxies={}, retries={"total_max_attempts": 1}, s3={"addressing_style": "path"}))
+
+    def start_rustfs():
+        process = launch(stack, directory, "rustfs", [str(rustfs), "server", "--address", endpoints["s3"], str(store)], env)
+        eventually("RustFS health", lambda: request_http(endpoints["s3"], "/health/live")[0] == 200)
+
+        def ready():
+            try:
+                return s3.list_buckets()
+            except ClientError as exc:
+                if exc.response["ResponseMetadata"]["HTTPStatusCode"] != 503:
+                    raise
+
+        eventually("RustFS S3 readiness", ready)
+        return process
+
+    return s3, start_rustfs
+
+
+def run(collector, rustfs, directory):
     import duckdb
 
     endpoints = local_endpoints("internal", "trusted", "health", "metrics", "live", "eval", "s3")
     queue = directory / "queue"
-    store = directory / "store"
     queue.mkdir()
-    store.mkdir()
     live_path = directory / "live.jsonl"
     eval_path = directory / "eval.jsonl"
-    key, secret = secrets.token_hex(10), secrets.token_hex(24)
     env = {
         "PATH": os.environ["PATH"], "HOME": str(directory), "TZ": "Pacific/Honolulu",
-        "AWS_ACCESS_KEY_ID": key, "AWS_SECRET_ACCESS_KEY": secret, "AWS_EC2_METADATA_DISABLED": "true",
-        "RUSTFS_ACCESS_KEY": key, "RUSTFS_SECRET_KEY": secret, "RUSTFS_CONSOLE_ENABLE": "false",
+        "AWS_EC2_METADATA_DISABLED": "true",
         "OTEL_INTERNAL_ENDPOINT": endpoints["internal"], "OTEL_TRUSTED_ENDPOINT": endpoints["trusted"],
         "OTEL_HEALTH_ENDPOINT": endpoints["health"], "LIVE_OTLP_ENDPOINT": endpoints["live"], "LIVE_OTLP_INSECURE": "true",
         "OTEL_METRICS_PORT": endpoints["metrics"].rsplit(":", 1)[1],
         "EVAL_OTLP_ENDPOINT": f"http://{endpoints['eval']}", "EVAL_OTLP_AUTHORIZATION": "Basic local-test",
-        "RAW_S3_ENDPOINT": f"http://{endpoints['s3']}", "RAW_S3_BUCKET": BUCKET,
-        "RAW_QUEUE_DIR": str(queue), "RAW_FLUSH_TIMEOUT": "250ms",
+        "RAW_QUEUE_DIR": str(queue),
     }
     upstream = directory / "upstream.json"
     upstream.write_text(json.dumps({
@@ -257,24 +283,8 @@ def run(collector, rustfs, directory):
     for command in (base_command, relay_command):
         subprocess.run([command[0], "validate", *command[1:]], env=env, check=True)
 
-    s3 = boto3.client("s3", endpoint_url=env["RAW_S3_ENDPOINT"], region_name="us-east-1",
-                      aws_access_key_id=key, aws_secret_access_key=secret,
-                      config=Config(proxies={}, retries={"total_max_attempts": 1}, s3={"addressing_style": "path"}))
-
     with ExitStack() as stack:
-        def start_rustfs():
-            process = launch(stack, directory, "rustfs", [str(rustfs), "server", "--address", endpoints["s3"], str(store)], env)
-            eventually("RustFS health", lambda: request_http(endpoints["s3"], "/health/live")[0] == 200)
-
-            def ready():
-                try:
-                    return s3.list_buckets()
-                except ClientError as exc:
-                    if exc.response["ResponseMetadata"]["HTTPStatusCode"] != 503:
-                        raise
-
-            eventually("RustFS S3 readiness", ready)
-            return process
+        s3, start_rustfs = local_store(stack, directory, rustfs, endpoints, env)
 
         def start_collector(name):
             process = launch(stack, directory, name, relay_command, env)
