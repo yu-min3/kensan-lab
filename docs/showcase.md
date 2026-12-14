@@ -4,9 +4,7 @@ This page is the visual entry point for the running kensan-lab platform. The
 repository is a reference architecture, but it is also a live system — these
 views are the proof.
 
-Six views tell the story: the physical bare-metal cluster, deployment health
-(Argo CD), observability (Grafana), the developer platform (Backstage),
-zero-trust network visibility (Hubble), and the app the platform exists to run.
+The cluster views cover hardware, delivery, operations, developer tools, network visibility and the application. A separate [LLMOps walkthrough](#llmops) uses synthetic cases so readers can inspect individual answers safely.
 
 ## Hardware — bare metal, literally
 
@@ -28,6 +26,15 @@ zero-trust network visibility (Hubble), and the app the platform exists to run.
   <img src="../assets/showcase/grafana-cluster-health.png" alt="Grafana Cluster Health dashboard — node liveness, uptime, pressure conditions, CPU/memory/disk, and Raspberry Pi CPU temperature" width="900">
   <figcaption>Cluster Health: node liveness and resources across the Pi 5 nodes and the amd64 worker — including the CPU-temperature panel that hardware reality demands.</figcaption>
 </figure>
+
+## LLMOps — trace a score back to the answer {#llmops}
+
+<figure markdown>
+  ![Evaluation Studio with paired results, missing answers and pending scores](assets/showcase/llmops-overview.png)
+  <figcaption>Local Studio with synthetic records. Open a case to compare the answers and check whether both scores used the same evaluator version.</figcaption>
+</figure>
+
+Follow the [request through the gateway](architecture/agent-platform/index.md#f05) or [investigate a failed case](architecture/llmops/evaluation.md). The Studio reads Langfuse through a server-side API client.
 
 ## Backstage — the Internal Developer Platform
 
