@@ -5,7 +5,7 @@ The demo serves model, App Agent, Agno and Codex routes through one UI. Model, A
 Run the HTTP integration tests from the repository root. They start the demo and a synthetic upstream on loopback and exercise the committed [fixtures](../test/fixtures/README.md).
 
 ```sh
-node --test apps/agent-platform/test/*.test.mjs
+node --test apps/agent-platform/test/{demo,fixtures}.test.mjs
 ```
 
 For an interactive run, point to an authorized upstream and provide the workload token file. The server listens on loopback by default. The default note catalogue contains one synthetic note.

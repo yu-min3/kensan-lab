@@ -1,0 +1,6 @@
+agno[os]==3.3.3
+openai
+sqlalchemy
+opentelemetry-exporter-otlp-proto-grpc
+opentelemetry-instrumentation-fastapi
+openinference-instrumentation-agno
