@@ -78,7 +78,7 @@ class Services:
         self.spans = []
         self.scores = []
         self.saved = {}
-        reference = "1995" if suite == "year" else "synthetic answer"
+        reference = 1995 if suite == "year" else "synthetic answer"
         rows = [
             {
                 "id": f"i{n}",
@@ -203,9 +203,14 @@ class Services:
                     if failure == (release, n):
                         self.reply(502, {"error": "mock_agent_failed"}, headers)
                     else:
+                        answer = "synthetic answer"
+                        if suite == "year":
+                            answer = (
+                                "1996" if (release, n) == (CANDIDATE, 0) else "1995"
+                            )
                         self.reply(
                             200,
-                            {"status": 200, "output": reference, "model": "an alias"},
+                            {"status": 200, "output": answer, "model": "an alias"},
                             headers,
                         )
 
@@ -387,7 +392,7 @@ class CompareTest(unittest.TestCase):
             self.assertEqual([len(calls) for calls in svc.calls.values()], [2, 0])
             self.assertEqual(len(svc.scores), 1)
 
-    def test_year_scores_use_existing_observations(self):
+    def test_integer_year_references_run_and_rescore_existing_observations(self):
         with ExitStack() as stack:
             svc = Services(stack, "year")
             report = svc.run("year")
@@ -400,13 +405,34 @@ class CompareTest(unittest.TestCase):
                 {score["metadata"]["evaluator_version_id"] for score in svc.scores},
                 {"year-v1"},
             )
-            self.assertEqual(
-                {(score["name"], score["value"]) for score in svc.scores},
-                {("year_result", "correct"), ("year_exact", 1)},
+            self.assertCountEqual(
+                [(score["name"], score["value"]) for score in svc.scores],
+                [("year_result", "correct"), ("year_exact", 1)] * 11
+                + [("year_result", "incorrect"), ("year_exact", 0)],
             )
             self.assertTrue(
                 all(metadata(task)["suite"] == "year" for task in svc.tasks())
             )
+
+            experiment = report["runs"][1]["experiment_id"]
+            svc.save_for_rescore(experiment)
+            saved = svc.saved[experiment]
+            self.assertEqual({item["expectedOutput"] for item in saved}, {"1995"})
+            for item in saved:
+                if item["experimentItemId"] in ("i0", "i1"):
+                    item["expectedOutput"] = 1995
+            original_scores = [
+                json.dumps(score, sort_keys=True) for score in svc.scores[12:]
+            ]
+            self.assertEqual(
+                rescore(svc.lf, experiment, timestamp(report["from_start_time"])),
+                {"experiment_id": experiment, "rescored": 6, "failed_items": 0},
+            )
+            self.assertCountEqual(
+                [json.dumps(score, sort_keys=True) for score in svc.scores[24:]],
+                original_scores,
+            )
+            self.assertEqual(sum(map(len, svc.calls.values())), 12)
 
     def test_code_result_categories(self):
         for answer, expected in (
@@ -415,10 +441,11 @@ class CompareTest(unittest.TestCase):
             ("UNKNOWN", "abstain"),
             ("The year is 1995.", "format_error"),
         ):
-            with self.subTest(answer=answer):
-                self.assertEqual(
-                    code_scores("year", "year", answer, "1995")[0][1], expected
-                )
+            for reference in ("1995", 1995):
+                with self.subTest(answer=answer, reference=reference):
+                    self.assertEqual(
+                        code_scores("year", "year", answer, reference)[0][1], expected
+                    )
         self.assertEqual(
             code_scores("regression", "contains", "Wet weather [B2]", ["wet", "B2"])[0][
                 1
@@ -429,6 +456,14 @@ class CompareTest(unittest.TestCase):
             code_scores("regression", "contains", "Wet weather", ["wet", "B2"])[0][1], 0
         )
         self.assertEqual(code_scores("regression", "exact", "approx. 8", "8")[0][1], 0)
+
+    def test_invalid_year_reference_types_and_values(self):
+        for reference in (True, 1995.0, -1995, 999, 10000, " 1995 ", "１９９５"):
+            with (
+                self.subTest(reference=reference),
+                self.assertRaisesRegex(ValueError, "invalid check or reference"),
+            ):
+                code_scores("year", "year", "1995", reference)
 
 
 if __name__ == "__main__":
