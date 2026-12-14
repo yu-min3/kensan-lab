@@ -159,7 +159,7 @@ def compile_model_routes(model_routes, settings):
                 "name": alias,
                 "provider": "openai",
                 "params": params,
-                "requestHeaders": {"remove": CLIENT_CREDENTIAL_HEADERS},
+                "requestHeaders": {"remove": [*CLIENT_CREDENTIAL_HEADERS, "x-turn-delegation"]},
             }
             if models.setdefault(alias, spec) != spec:
                 raise ValueError(f"model {alias} has inconsistent upstream settings across paths")
