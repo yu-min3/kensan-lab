@@ -62,8 +62,14 @@ export async function appRun({
   jwt,
   signal,
 }) {
-  const prompt = release?.config.prompts.answer;
-  const runInstructions = prompt?.prompt ?? instructions;
+  const plan = release?.config.prompts.plan;
+  const answer = release?.config.prompts.answer;
+  // This adapter can execute text prompts and the built-in search tool only.
+  if (release && (!answer || [plan, answer].filter(Boolean).some(
+    p => p.type !== "text" || typeof p.prompt !== "string" || !p.prompt.trim() ||
+      !Number.isInteger(p.version) || p.version < 1 || !p.name
+  ))) throw Error("invalid_app_prompt");
+  const canSearch = !release || release.config.tools?.includes("search_notes@1");
   const { traceId, spanId: parentId } = turn;
   if (busy.has(session)) return { status: 429, error: "conversation_busy" };
   busy.add(session);
@@ -81,7 +87,7 @@ export async function appRun({
     spans.push(span);
     return span;
   }
-  const root = start("AppAgent.run", parentId, 2);
+  const root = start("agent.run", parentId, 2);
   const history = conversations.get(session) || [];
   root.attributes = attributes({
     "lab.turn.id": turn.id,
@@ -95,7 +101,16 @@ export async function appRun({
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(90000)]);
   try {
     for (let step = 0; step < 4; step++) {
-      const model = start("model.responses", root.spanId, 3);
+      const prompt = step === 0 && plan ? plan : answer;
+      const requested = prompt?.config?.model ?? "lab-small";
+      if (release && !Object.hasOwn(release.config.models, requested))
+        throw Error("unregistered_model");
+      const model = start("model.call", root.spanId, 3);
+      model.attributes = [...root.attributes, ...attributes({
+        "lab.prompt.name": prompt?.name,
+        "lab.prompt.version": prompt?.version,
+        "gen_ai.request.model": requested,
+      })];
       let data;
       try {
         const response = await fetch(origin + "/v1/responses", {
@@ -109,10 +124,10 @@ export async function appRun({
               "00-" + traceId + "-" + model.spanId + turn.traceparent.slice(-3),
           },
           body: JSON.stringify({
-            model: "lab-small",
-            instructions: runInstructions,
+            model: requested,
+            instructions: prompt?.prompt ?? instructions,
             input: items,
-            tools: [tool],
+            tools: canSearch ? [tool] : [],
             store: false,
             max_output_tokens: 800,
           }),
@@ -124,6 +139,8 @@ export async function appRun({
           (data.status !== undefined && data.status !== "completed")
         )
           throw Error("model_not_completed");
+        if (typeof data.model === "string")
+          model.attributes.push(...attributes({ "gen_ai.response.model": data.model }));
         for (const key of ["input_tokens", "output_tokens"]) {
           if (Number.isInteger(data.usage?.[key]))
             model.attributes.push({
@@ -159,17 +176,17 @@ export async function appRun({
         return {
           status: 200,
           output,
-          model: "app / lab-small",
+          model: "app / " + requested,
           steps: step + 1,
         };
       }
       items.push(...data.output);
       for (const call of calls) {
-        if (call.name !== tool.name) throw Error("unknown_tool");
-        const op = start("search_notes", root.spanId);
+        if (!canSearch || call.name !== tool.name) throw Error("unknown_tool");
+        const op = start("tool.call", root.spanId);
         try {
           const result = searchNotes(JSON.parse(call.arguments).query);
-          op.attributes = attributes({ "gen_ai.tool.name": tool.name });
+          op.attributes = [...root.attributes, ...attributes({ "gen_ai.tool.name": tool.name })];
           items.push({
             type: "function_call_output",
             call_id: call.call_id,

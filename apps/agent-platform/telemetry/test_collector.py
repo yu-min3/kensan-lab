@@ -25,10 +25,6 @@ import subprocess
 import tempfile
 import time
 
-import boto3
-from botocore.config import Config
-from botocore.exceptions import ClientError
-import duckdb
 from google.protobuf.json_format import MessageToDict
 import grpc
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
@@ -136,6 +132,7 @@ def fixture(index, *, phase, service=None, permission=None, evaluation=None, sta
         "url.full": f"https://example.invalid/synthetic?secret={PRIVATE}", "url.query": PRIVATE,
         "gen_ai.request.model": "synthetic-model", "gen_ai.input.messages": PRIVATE,
         "lab.body.question": body, "lab.body.answer": body, "lab.body.instructions": PRIVATE,
+        "lab.eval.question": PRIVATE, "lab.eval.answer": PRIVATE,
     })
     if permission is not None:
         attr(span, {"lab.body_allowed": permission})
@@ -219,6 +216,11 @@ def assert_projection(live, archive, evaluation):
 
 
 def run(collector, rustfs, directory):
+    import boto3
+    from botocore.config import Config
+    from botocore.exceptions import ClientError
+    import duckdb
+
     endpoints = local_endpoints("internal", "trusted", "health", "metrics", "live", "eval", "s3")
     queue = directory / "queue"
     store = directory / "store"
@@ -289,8 +291,11 @@ def run(collector, rustfs, directory):
         channel = stack.enter_context(grpc.insecure_channel(endpoints["internal"]))
         stub = TraceServiceStub(channel)
 
-        def post(index, *, trusted=False, phase=1, **fields):
-            send(stub, endpoints["trusted"], fixture(index, phase=phase, **fields), trusted=trusted)
+        def post(index, *, trusted=False, phase=1, extra_attributes=None, **fields):
+            document = fixture(index, phase=phase, **fields)
+            if extra_attributes:
+                attr(document.resource_spans[0].scope_spans[0].spans[0], extra_attributes)
+            send(stub, endpoints["trusted"], document, trusted=trusted)
 
         eval_fields = {"service": "lab-demo", "evaluation": "opt-in", "body": "permitted evaluation content"}
         post(1, permission=True)
@@ -301,7 +306,7 @@ def run(collector, rustfs, directory):
         post(6, trusted=True, permission=True, body=f'prefix\n{{\\"password\\":\\"{PRIVATE}\\"}}')
         post(7, trusted=True, **eval_fields)
         post(8, permission=True, **eval_fields)
-        post(9, trusted=True, status=500, **eval_fields)
+        post(9, trusted=True, status=500, permission=True, extra_attributes={"lab.role": "child"}, **eval_fields)
         initial = {span_id(index) for index in range(1, 10)}
         eventually("initial live IDs", lambda: initial <= ids(read_json_lines(live_path)))
         eventually("initial archive IDs", lambda: initial <= ids(read_archive(s3, directory)))
