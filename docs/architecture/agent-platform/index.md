@@ -16,6 +16,7 @@ Start with the [component map](../llmops/index.md) for deployment status. The di
 **Choose a request path**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   C["App or worker"] --> G["agentgateway · workload listener"]
   G -->|Direct model request| M["OpenAI API"]
@@ -37,13 +38,14 @@ flowchart TB
 | `POST /agents/codex/run` | Run the CLI in read-only mode | Ephemeral invocation |
 | `POST /agents/sdk/run` | Resume the SDK thread when available | Scoped session, process-local thread map |
 
-Routes require registration. The [adapters](https://github.com/yu-min3/kensan-lab/tree/main/apps/agent-platform/runtime) expose different HTTP contracts. Codex uses its own credentials, so model-gateway usage counters cannot account for every Codex call.
+Routes require registration. Supply a fresh UUID in `X-Chat-Id` for each independent App Agent case. The demo scopes session identifiers for Agno and Codex SDK. A direct client must enforce its own user-to-session binding because gateway authorization checks the workload and route only. The [adapters](https://github.com/yu-min3/kensan-lab/tree/main/apps/agent-platform/runtime) expose different HTTP contracts. Codex uses its own credentials, so model-gateway usage counters cannot account for every Codex call.
 
 ## F01
 
 **Decide who owns the final answer**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   R["Client request"] --> Q{"Who writes the answer?"}
   Q -->|Transparent relay| S["Serving runtime owns final"]
@@ -65,6 +67,7 @@ The handler returns `X-Trace-Id`, `X-Turn-Id` and `X-Turn-Span-Id`. A signed int
 **Bind a prompt to the step that actually ran**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   R["Pinned bundle"] --> H["Agent loop"]
   H --> Q{"Planning step configured?"}
@@ -84,6 +87,7 @@ This is one possible App Agent execution. The harness chooses the next step. A m
 **Register an Agent and prepare deployment**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   Y["Agent, caller, model and tool declarations"] --> C["Validate references and permissions"]
   C --> G["Compile routes and subject checks"]
@@ -107,6 +111,7 @@ The [chart preparation step](https://github.com/yu-min3/kensan-lab/tree/main/cha
 **Attribute a score to a release**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   I["Harness image digest"] --> R["Canonical release bundle"]
   P["Prompt and config contents"] --> R
@@ -126,6 +131,7 @@ The digest describes declared dependencies. Record the upstream model ID separat
 **Authorize the caller and the runtime independently**
 
 ```mermaid
+%%{init: {"sequence":{"useMaxWidth":false,"actorMargin":20,"width":120}}}%%
 sequenceDiagram
   participant C as Client
   participant G as Gateway
@@ -156,6 +162,7 @@ A worker that invokes an Agent can use the same JWT contract as an application. 
 **Route telemetry by trust and purpose**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   G["Gateway and internal spans"] --> I["4317 · OTLP gRPC"]
   A["Approved handlers"] --> T["4318 · OTLP HTTP"]
@@ -182,9 +189,10 @@ Archive and evaluation consent are separate. Trust requires network restrictions
 **Keep the span tree and the scoring target distinct**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   O["Online final turn"] --> R["Agent run"]
-  E["Experiment SDK task"] --> B["Runtime turn as child"]
+  E["Experiment SDK task"] -.->|agent_turn_span_id| B["Runtime turn as child"]
   B --> R
   R --> T["Tool metadata"]
   R --> M["Generation · model and prompt"]
@@ -192,20 +200,22 @@ flowchart TB
   E -.-> C["Experiment scores"]
 ```
 
-The two roots illustrate alternative runs. The evaluation projection omits transport spans and retains the IDs of exported spans. A fixed evaluation attaches scores to the SDK task. Its runtime turn keeps the parent link so Studio can follow the correct descendants. Child observations carry no question, answer, tool arguments or results.
+The two roots illustrate alternative runs. The evaluation projection omits transport spans and retains the IDs of exported spans. A fixed evaluation attaches scores to the SDK task. Gateway spans can sit between the task and runtime turn. Studio reads `agent_turn_span_id` from task metadata, then follows the parent IDs below that runtime turn. Child observations carry no question, answer, tool arguments or results.
 
 ## F08
 
 **Evaluate a stored answer online**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   O["Stored observation"] --> Q{"Online final, success and consent?"}
   Q -->|No| X["Skip online scoring"]
   Q -->|Yes| W["Langfuse Worker"]
   W --> G["Judge listener"]
   G --> M["Scoring model"]
-  M --> S["Scores on original observation"]
+  M -->|Verdict| W
+  W --> S["Scores on original observation"]
 ```
 
 The Worker processes configured rules asynchronously. A missing score may mean pending work, a failed evaluator or an ineligible observation. Re-evaluating a stored answer may invoke the Judge again. It does not ask the Agent to generate another answer.
@@ -215,6 +225,7 @@ The Worker processes configured rules asynchronously. A missing score may mean p
 **Compare two versions on a fixed dataset**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   D["Langfuse Dataset at UTC timestamp"] --> H["Verify pages and content hash"]
   H --> A["Baseline experiment"]
@@ -233,6 +244,7 @@ The runner executes one experiment per release in sequence. A normal failed requ
 **Join the evidence by identity**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   U["Studio server"] -->|GET| I["Experiment items"]
   U -->|GET| S["Scores with subject and details"]
@@ -252,6 +264,7 @@ The final two lookups are operator investigations. Studio reads only Langfuse. U
 **Choose the next experiment**
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   F["Recurring failure"] --> D["Review and redact a representative case"]
   D --> X["Add an expected result in Langfuse"]

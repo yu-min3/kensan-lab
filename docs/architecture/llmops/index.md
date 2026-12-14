@@ -7,33 +7,22 @@ The design keeps three identities separate. A **release** fixes the dependencies
 ## Component map
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
-  subgraph Delivery
-    Git["Git · registration and image digests"] --> Pin["Compile routes and pin releases"]
-    P["Langfuse · versioned prompts"] --> Pin
-  end
-  subgraph Serving
-    C["App or worker"] --> G["agentgateway"]
-    G -->|Agent route| A["Serving runtime"]
-    A -->|Model route| G
-    G --> M["OpenAI API"]
-    A -->|Worker login| X["Codex"]
-  end
-  Pin -.-> G
-  Pin -.-> A
-  G --> O["Agent OTel Collector"]
-  A --> O
-  O --> T["Shared Collector → Tempo"]
-  O --> B["RustFS · raw archive"]
-  O -->|Eligible observations| L["Langfuse project"]
-  E["Experiment runner"] --> G
-  E -->|SDK tasks and scores| L
-  L --> W["Langfuse Worker"]
-  W -->|Judge request| G
-  L -->|Read APIs| U["Evaluation Studio"]
+  C["App · worker · runner"] --> G["agentgateway"]
+  G -->|Agent| A["App Agent · Agno · Codex"]
+  A -->|Runtime JWT| G
+  G -->|Model| M["OpenAI API"]
+  G -.-> O["Agent OTel Collector"]
+  A -.-> O
+  O --> T["Live<br/>Tempo · Grafana"]
+  O --> B["Archive<br/>RustFS"]
+  O --> L["Langfuse<br/>Observations"]
+  L --> W["Worker<br/>Scores"]
+  L --> U["Studio<br/>GET only"]
 ```
 
-The prompt store and evaluation records belong to the same Langfuse project. Dotted arrows describe configuration delivery. The [data flows](../agent-platform/index.md) separate deployment, invocation and evaluation.
+Solid arrows show requests and data delivery. Dotted arrows carry spans. App Agent and Agno can re-enter the gateway for inference. The Codex adapter uses a separate worker login. The [data flows](../agent-platform/index.md) show the scoring model connection and how the experiment runner records its own tasks.
 
 | Boundary | Owner | What changes here |
 |---|---|---|
@@ -61,7 +50,8 @@ The Agent Collector sends operational traces to the [shared observability stack]
 | Scope | Verified behavior | Limit |
 |---|---|---|
 | Local integration | Real gateway, App Agent, Collector, RustFS and Langfuse SDK with synthetic inference and API fixtures | Tests the contracts without consuming model credits. |
-| Connected lab | A local App Agent used the cluster model gateway and a real Langfuse project. The existing online path scored a completed turn. | The fixed comparison used code checks. Its new Judge rules were not activated. |
+| Online lab | The deployed demo sent a completed turn to the existing Langfuse Worker rules. The same trace reached Tempo and RustFS. | This exercised the earlier demo contract. |
+| Connected experiment | Two local App Agent releases used the cluster model gateway and an actual Langfuse project. Studio retrieved all twelve scored items. | Code checks only. Reconciliation stopped on a conflicting evaluator definition, leaving existing Judge rules unchanged. |
 | Kubernetes candidate | Helm rendering, schema validation and server-side dry runs | The [chart](https://github.com/yu-min3/kensan-lab/tree/main/charts/agent-platform) defaults to disabled. Check ownership, actual traffic, queue migration and rollback before switching. |
 
 ## Where to start

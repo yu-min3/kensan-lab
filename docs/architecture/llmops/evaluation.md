@@ -41,7 +41,7 @@ The runner never writes questions back into the dataset. Re-running the same cod
 
 ## 3. Inspect one pair
 
-Open the [Studio overview](../../showcase.md#llmops), select a comparison and choose an item. Inspect missing answers before interpreting a pass rate. In this synthetic example, both answers exist but one metric uses different evaluator versions.
+[Start Studio](https://github.com/yu-min3/kensan-lab/tree/main/apps/agent-platform/studio#run-locally), select a comparison and choose an item from the [overview](../../showcase.md#llmops). Inspect missing answers before interpreting a pass rate. In this synthetic example, both answers exist but one metric uses different evaluator versions.
 
 <figure markdown>
   ![Two responses with per-metric comparability and links to the underlying observations](../../assets/showcase/llmops-pair.png)
@@ -53,19 +53,20 @@ Open the [Studio overview](../../showcase.md#llmops), select a comparison and ch
 | One side missing | Query window, cursor completion and experiment item ID | Recover the missing record before comparing. |
 | Generation failed | Task status, runtime error and release header | Inspect the trace. A failure is distinct from a negative score. |
 | Unscored | Successful task with no matching score | Check rule eligibility, Worker progress and evaluator version. |
-| Evaluator versions differ | Score metadata for both sides | Reassess stored answers under a common version. |
+| Evaluator versions differ | Score metadata for both sides | Reassess under a common version. Studio flags mixed versions even when a newer score exists. |
 | Release mismatch | Actual digest differs from the pinned digest | Exclude the interrupted comparison, fix routing and rerun. Unattempted items remain distinct from failed attempts. |
 
 ## 4. Trace the result to its cause
 
 ```mermaid
+%%{init: {"flowchart":{"useMaxWidth":false,"nodeSpacing":24,"rankSpacing":38}}}%%
 flowchart TB
   C["Comparison ID + dataset item ID"] --> B["Baseline task"]
   C --> A["Candidate task"]
   B --> J["Trace ID + task observation ID"]
   A --> J
   J --> S["Score and evaluator version"]
-  J --> R["Agent turn span ID"]
+  J -.->|Task metadata| R["Agent turn span ID"]
   R --> G["Descendant Generation"]
   G --> P["Executed prompt name and version"]
   G --> M["Response model ID"]
