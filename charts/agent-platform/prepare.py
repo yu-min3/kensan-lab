@@ -14,22 +14,59 @@ import yaml
 
 
 PLATFORM = Path(__file__).resolve().parents[2] / "apps" / "agent-platform"
-sys.path[:0] = [str(PLATFORM / "registry"), str(PLATFORM / "gateway")]
+sys.path[:0] = [str(PLATFORM), str(PLATFORM / "registry"), str(PLATFORM / "gateway")]
 
 from compile_gateway import GatewaySettings, compile_gateway
 from compile_registry import RegistryLoader, compile_registry
+from release.pin import build as build_bundle, digest as bundle_digest
 
 
 PREFIX = r"[a-z](?:[a-z0-9-]{0,47}[a-z0-9])?"
 
 
-def prepare(registry, settings, release, namespace, evaluation):
+def verified_release_digest(registry, agent, path):
+    data = path.read_bytes()
+    try:
+        bundle = json.loads(data)
+        prompts = list(bundle["prompts"].values())
+        if "config" in bundle:
+            prompts.append(bundle["config"])
+        by_reference = {(prompt["name"], prompt["version"]): prompt for prompt in prompts}
+
+        # P06's builder checks dependency identity and the embedded prompt configs.
+        def get_prompt(name, *, version):
+            return by_reference[name, version]
+
+        if build_bundle(registry, agent, get=get_prompt) != data:
+            raise ValueError("different canonical bundle")
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"runtime {agent}: release bundle does not match registry dependencies") from error
+    return bundle_digest(data)
+
+
+def prepare(registry, settings, release, namespace, evaluation, bundles):
     if not re.fullmatch(PREFIX, release) or not re.fullmatch(PREFIX, namespace):
         raise ValueError("release and namespace must be DNS labels of at most 49 characters")
     platform = registry["agentPlatform"]
     workloads = platform["workloads"]
     if any(workload["namespace"] != namespace for workload in workloads.values()):
         raise ValueError("registered runtimes must belong to the target namespace")
+
+    unknown = bundles.keys() - workloads.keys()
+    if unknown:
+        raise ValueError(f"release bundles refer to unregistered agents: {', '.join(sorted(unknown))}")
+    prepared_workloads = {}
+    for agent, workload in sorted(workloads.items()):
+        if workload["serviceAccount"] == "default":
+            raise ValueError(f"runtime {agent} requires a dedicated Service Account instead of default")
+        dependencies = platform["releaseInputs"][agent]
+        bundle = bundles.get(agent)
+        if bundle is None and (dependencies["prompts"] or "config" in dependencies):
+            raise ValueError(f"runtime {agent} requires --release-bundle {agent} PATH")
+        prepared_workloads[agent] = {
+            **workload,
+            "releaseSha256": verified_release_digest(registry, agent, bundle) if bundle else "",
+        }
 
     credentials = defaultdict(set)
     for route in platform["routes"]["models"].values():
@@ -61,16 +98,7 @@ def prepare(registry, settings, release, namespace, evaluation):
                 secret: sorted(keys) for secret, keys in sorted(credentials.items())
             },
             "collectorFiles": collector,
-            "workloads": {
-                agent: {
-                    **workload,
-                    "requiresRelease": bool(
-                        platform["releaseInputs"][agent]["prompts"]
-                        or "config" in platform["releaseInputs"][agent]
-                    ),
-                }
-                for agent, workload in sorted(workloads.items())
-            },
+            "workloads": prepared_workloads,
         }
     }, gateway_bytes
 
@@ -94,6 +122,9 @@ def main():
     parser.add_argument("--judge-key-hash-file", type=Path, required=True)
     parser.add_argument("--gateway-output", type=Path, required=True)
     parser.add_argument("--evaluation", choices=("platform", "compat"), default="platform")
+    parser.add_argument(
+        "--release-bundle", action="append", nargs=2, default=[], metavar=("AGENT", "PATH")
+    )
     args = parser.parse_args()
     try:
         registry = compile_registry(
@@ -110,7 +141,12 @@ def main():
                 f"http://{args.release}-otel-internal.{args.namespace}.svc.cluster.local:4317"
             ),
         )
-        values, gateway = prepare(registry, settings, args.release, args.namespace, args.evaluation)
+        bundles = {agent: Path(path) for agent, path in args.release_bundle}
+        if len(bundles) != len(args.release_bundle):
+            raise ValueError("each Agent can have only one release bundle")
+        values, gateway = prepare(
+            registry, settings, args.release, args.namespace, args.evaluation, bundles
+        )
         write_private(args.gateway_output, gateway)
     except (OSError, ValueError, yaml.YAMLError) as error:
         print(f"agent-platform: {error}", file=sys.stderr)

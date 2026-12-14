@@ -43,3 +43,9 @@ fsGroup: {{ . }}
 seccompProfile:
   type: RuntimeDefault
 {{- end -}}
+
+{{- define "agent-platform.boolean" -}}
+{{- if not (kindIs "bool" .value) -}}
+{{- fail (printf "%s must be a boolean" .name) -}}
+{{- end -}}
+{{- end -}}

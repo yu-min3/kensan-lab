@@ -1,3 +1,5 @@
+{{- include "agent-platform.boolean" (dict "name" "enabled" "value" .Values.enabled) }}
+{{- include "agent-platform.boolean" (dict "name" "collector.liveInsecure" "value" .Values.collector.liveInsecure) }}
 {{- if .Values.enabled }}
 {{- $g := .Values.generated }}
 {{- if or (ne $g.release .Release.Name) (ne $g.namespace .Release.Namespace) }}

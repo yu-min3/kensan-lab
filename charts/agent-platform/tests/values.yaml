@@ -29,7 +29,6 @@ runtimes:
     trustedTelemetry: true
     release:
       secret: existing-release
-      sha256: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
     delegationSecret: existing-delegation
     data:
       claim: existing-sessions

@@ -21,6 +21,10 @@ REGISTRY = PLATFORM / "registry" / "example.yaml"
 NAMESPACE = "fixture-agents"
 RELEASE = "agent-platform"
 AUDIENCE = "fixture-workload"
+sys.path.insert(0, str(PLATFORM))
+
+from registry.compile_registry import compile_registry
+from release.pin import build as build_bundle, digest as bundle_digest
 
 
 def objects(rendered):
@@ -46,25 +50,53 @@ class ChartTests(unittest.TestCase):
         self.judge_digest = "sha256:" + hashlib.sha256(b"synthetic-key-for-render-only").hexdigest()
         self.key_file = self.root / "judge.sha256"
         self.key_file.write_text(self.judge_digest, encoding="utf-8")
-        self.values, self.gateway = self.prepare("baseline")
+        self.bundle = self.write_bundle("baseline", REGISTRY)
+        self.verified_digest = bundle_digest(self.bundle.read_bytes())
+        self.binding = self.write_binding("baseline", self.verified_digest)
+        self.values, self.gateway = self.prepare("baseline", bundle=self.bundle)
 
-    def prepare(self, revision, registry=REGISTRY, evaluation="platform"):
+    def write_bundle(self, revision, registry):
+        values = compile_registry(yaml.safe_load(registry.read_text(encoding="utf-8")))
+        path = self.root / f"{revision}-bundle.json"
+
+        def fake_prompt(name, *, version):
+            return {
+                "name": name, "version": version, "type": "text",
+                "prompt": "synthetic instructions kept in the bundle", "config": {},
+            }
+
+        path.write_bytes(build_bundle(values, "research", get=fake_prompt))
+        return path
+
+    def write_binding(self, revision, digest, secret="existing-release"):
+        binding = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
+        binding["runtimes"]["research"]["release"] = {"secret": secret, "sha256": digest}
+        return self.write_yaml(revision, binding)
+
+    def write_yaml(self, revision, value):
+        path = self.root / f"{revision}.yaml"
+        path.write_text(yaml.safe_dump(value), encoding="utf-8")
+        return path
+
+    def prepare(self, revision, registry=REGISTRY, evaluation="platform", bundle=None):
         gateway = self.root / f"{revision}-gateway.json"
         public = self.root / f"{revision}-values.json"
-        output = invoke(
+        command = [
             sys.executable, CHART / "prepare.py", registry,
             "--release", RELEASE, "--namespace", NAMESPACE,
             "--issuer", "https://issuer.example", "--audience", AUDIENCE,
             "--judge-model", "lab-small", "--judge-key-hash-file", self.key_file,
             "--gateway-output", gateway, "--evaluation", evaluation,
-        )
-        public.write_bytes(output)
+        ]
+        if bundle is not None:
+            command.extend(["--release-bundle", "research", bundle])
+        public.write_bytes(invoke(*command))
         return public, gateway
 
-    def render(self, values=None, binding=FIXTURE, namespace=NAMESPACE):
+    def render(self, values=None, binding=None, namespace=NAMESPACE):
         command = ["helm", "template", RELEASE, CHART, "--namespace", namespace]
         if values is not None:
-            command.extend(["-f", binding, "-f", values])
+            command.extend(["-f", binding or self.binding, "-f", values])
         return invoke(*command)
 
     def test_candidate_is_disabled_by_default(self):
@@ -80,6 +112,7 @@ class ChartTests(unittest.TestCase):
             doc["spec"]["type"] == "ClusterIP" for (kind, _), doc in data.items() if kind == "Service"
         ))
         self.assertNotIn(self.judge_digest.encode(), self.values.read_bytes())
+        self.assertNotIn(b"synthetic instructions", self.values.read_bytes())
         self.assertEqual(stat.S_IMODE(self.gateway.stat().st_mode), 0o600)
         gateway_bytes = self.gateway.read_bytes()
         gateway = json.loads(gateway_bytes)
@@ -117,7 +150,7 @@ class ChartTests(unittest.TestCase):
         release_mount = next(mount for mount in container["volumeMounts"] if mount["name"] == "release")
         self.assertTrue(release_mount["readOnly"])
         env = {entry["name"]: entry["value"] for entry in container["env"]}
-        self.assertEqual(env["AGENT_RELEASE_SHA256"], "c" * 64)
+        self.assertEqual(env["AGENT_RELEASE_SHA256"], self.verified_digest)
 
     def test_receivers_select_different_senders(self):
         data = objects(self.render(self.values))
@@ -135,10 +168,9 @@ class ChartTests(unittest.TestCase):
         }])
 
     def test_network_peer_requires_pod_labels(self):
-        binding = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
+        binding = yaml.safe_load(self.binding.read_text(encoding="utf-8"))
         binding["collector"]["trustedSenders"][0]["matchLabels"] = {}
-        path = self.root / "bad-peer.yaml"
-        path.write_text(yaml.safe_dump(binding), encoding="utf-8")
+        path = self.write_yaml("bad-peer", binding)
         with self.assertRaisesRegex(RuntimeError, "network peer requires nonempty matchLabels"):
             self.render(self.values, binding=path)
 
@@ -160,9 +192,8 @@ class ChartTests(unittest.TestCase):
         second_model.update({"model": "lab-large", "upstreamModel": "fixture-large"})
         doc["models"].append(second_model)
         doc["callers"][1]["allowModels"].append("lab-large")
-        updated_registry = self.root / "updated.yaml"
-        updated_registry.write_text(yaml.safe_dump(doc), encoding="utf-8")
-        changed_values, changed_gateway = self.prepare("changed", updated_registry)
+        updated_registry = self.write_yaml("unrelated-model", doc)
+        changed_values, changed_gateway = self.prepare("changed", updated_registry, bundle=self.bundle)
         self.assertNotEqual(self.gateway.read_bytes(), changed_gateway.read_bytes())
         changed = objects(self.render(changed_values))
         self.assertEqual(set(baseline), set(changed))
@@ -174,22 +205,69 @@ class ChartTests(unittest.TestCase):
 
     def test_rollback_restores_runtime_release_reference(self):
         before = self.render(self.values)
-        binding = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
-        binding["runtimes"]["research"]["release"] = {
-            "secret": "candidate-release", "sha256": "d" * 64
-        }
-        path = self.root / "candidate.yaml"
-        path.write_text(yaml.safe_dump(binding), encoding="utf-8")
-        updated = objects(self.render(self.values, binding=path))
+        doc = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+        doc["agents"][0]["prompts"]["answer"] = "research/answer@4"
+        registry = self.write_yaml("new-prompt", doc)
+        bundle = self.write_bundle("new-prompt", registry)
+        candidate_digest = bundle_digest(bundle.read_bytes())
+        binding = self.write_binding("candidate", candidate_digest, secret="candidate-release")
+        values, _ = self.prepare("candidate", registry, bundle=bundle)
+        with self.assertRaisesRegex(RuntimeError, "release SHA-256 must match the prepared bundle"):
+            self.render(values)
+        updated = objects(self.render(values, binding=binding))
         runtime = updated[("Deployment", "research")]["spec"]["template"]["spec"]
         release = next(item for item in runtime["volumes"] if item["name"] == "release")
         self.assertEqual(release["secret"]["secretName"], "candidate-release")
         env = {item["name"]: item["value"] for item in runtime["containers"][0]["env"]}
-        self.assertEqual(env["AGENT_RELEASE_SHA256"], "d" * 64)
+        self.assertEqual(env["AGENT_RELEASE_SHA256"], candidate_digest)
         self.assertEqual(self.render(self.values), before)
 
+    def test_prepare_rejects_missing_or_stale_release_bundle(self):
+        with self.assertRaisesRegex(RuntimeError, "requires --release-bundle research PATH"):
+            self.prepare("missing-bundle")
+        fields = {
+            "image": ("agents", "image", "registry.example/research@sha256:" + "e" * 64),
+            "model": ("models", "upstreamModel", "fixture-upstream-v2"),
+            "prompt": ("agents", "prompts", {"answer": "research/answer@4"}),
+            "config": ("agents", "config", "research/config@2"),
+            "tools": ("agents", "tools", []),
+        }
+        for revision, (catalog, key, value) in fields.items():
+            with self.subTest(dependency=revision):
+                doc = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+                doc[catalog][0][key] = value
+                registry = self.write_yaml(revision, doc)
+                with self.assertRaisesRegex(RuntimeError, "release bundle does not match registry dependencies"):
+                    self.prepare(revision, registry, bundle=self.bundle)
+                self.assertFalse((self.root / f"{revision}-gateway.json").exists())
+
+    def test_default_service_account_is_rejected_by_prepare_and_helm(self):
+        doc = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+        doc["agents"][0]["serviceAccount"] = "default"
+        registry = self.write_yaml("default-sa", doc)
+        with self.assertRaisesRegex(RuntimeError, "requires a dedicated Service Account"):
+            self.prepare("default-sa", registry, bundle=self.bundle)
+        values = json.loads(self.values.read_bytes())
+        values["generated"]["workloads"]["research"]["serviceAccount"] = "default"
+        with self.assertRaisesRegex(RuntimeError, "requires a dedicated Service Account"):
+            self.render(self.write_yaml("default-sa-values", values))
+
+    def test_rejects_boolean_strings(self):
+        for field in ("enabled", "collector.liveInsecure", "runtimes.research.trustedTelemetry"):
+            for value in ("false", "true", 1):
+                with self.subTest(field=field, value=value):
+                    binding = yaml.safe_load(self.binding.read_text(encoding="utf-8"))
+                    *parents, key = field.split(".")
+                    parent = binding
+                    for name in parents:
+                        parent = parent[name]
+                    parent[key] = value
+                    escaped = field.replace(".", r"\.")
+                    with self.assertRaisesRegex(RuntimeError, rf"{escaped} must be a boolean"):
+                        self.render(self.values, binding=self.write_yaml("invalid-bool", binding))
+
     def test_compatibility_overlay_and_missing_bindings(self):
-        compat, _ = self.prepare("compat", evaluation="compat")
+        compat, _ = self.prepare("compat", evaluation="compat", bundle=self.bundle)
         collector = next(
             doc for (kind, _), doc in objects(self.render(compat)).items() if kind == "ConfigMap"
         )
@@ -199,10 +277,9 @@ class ChartTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(RuntimeError, "must target this Helm release and namespace"):
             self.render(self.values, namespace="other-fixture")
-        binding = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
+        binding = yaml.safe_load(self.binding.read_text(encoding="utf-8"))
         binding["runtimes"]["research"].pop("release")
-        missing_pin = self.root / "missing.yaml"
-        missing_pin.write_text(yaml.safe_dump(binding), encoding="utf-8")
+        missing_pin = self.write_yaml("missing", binding)
         with self.assertRaisesRegex(RuntimeError, "requires a pinned release"):
             self.render(self.values, binding=missing_pin)
 

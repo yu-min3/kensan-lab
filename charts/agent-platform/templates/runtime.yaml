@@ -6,13 +6,23 @@
 {{- end }}
 {{- end }}
 {{- range $agent, $workload := $workloads }}
+{{- if eq $workload.serviceAccount "default" }}
+{{- fail (printf "runtime %s requires a dedicated Service Account instead of default" $agent) }}
+{{- end }}
 {{- $cfg := (index $.Values.runtimes $agent) | default dict }}
+{{- if hasKey $cfg "trustedTelemetry" }}
+{{- include "agent-platform.boolean" (dict "name" (printf "runtimes.%s.trustedTelemetry" $agent) "value" $cfg.trustedTelemetry) }}
+{{- end }}
 {{- $release := $cfg.release | default dict }}
-{{- if and $workload.requiresRelease (empty $release) }}
+{{- $verified := $workload.releaseSha256 }}
+{{- if not (and (kindIs "string" $verified) (regexMatch "^([a-f0-9]{64})?$" $verified)) }}
+{{- fail (printf "runtime %s requires prepare.py release verification" $agent) }}
+{{- end }}
+{{- if and $verified (empty $release) }}
 {{- fail (printf "runtime %s requires a pinned release Secret and digest" $agent) }}
 {{- end }}
-{{- if and $release (not (regexMatch "^[a-f0-9]{64}$" ($release.sha256 | default ""))) }}
-{{- fail (printf "runtime %s needs a valid release sha256" $agent) }}
+{{- if and $release (or (empty $verified) (ne ($release.sha256 | default "") $verified)) }}
+{{- fail (printf "runtime %s release SHA-256 must match the prepared bundle" $agent) }}
 {{- end }}
 {{- if has $workload.service (list (printf "%s-gateway" $.Release.Name) (printf "%s-judge" $.Release.Name) (printf "%s-otel" $.Release.Name) (printf "%s-otel-internal" $.Release.Name) (printf "%s-otel-trusted" $.Release.Name)) }}
 {{- fail (printf "runtime %s uses a reserved Service name" $agent) }}
@@ -80,7 +90,7 @@ spec:
             {{- end }}
             {{- if $release }}
             - { name: AGENT_RELEASE_FILE, value: /var/run/agent-release/bundle.json }
-            - { name: AGENT_RELEASE_SHA256, value: {{ $release.sha256 | quote }} }
+            - { name: AGENT_RELEASE_SHA256, value: {{ $verified | quote }} }
             {{- end }}
             {{- if $cfg.delegationSecret }}
             - { name: TURN_DELEGATION_KEY_FILE, value: /var/run/agent-delegation/key }
