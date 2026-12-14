@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agent-platform
+description: Opt-in deployment candidate for the Agent Platform Gateway, runtimes and Collector.
+type: application
+version: 0.1.0
+appVersion: "1.8.1"
