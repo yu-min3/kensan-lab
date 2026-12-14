@@ -115,6 +115,7 @@ def stub_upstream(requests, trace_received):
             requests.append((self.command, self.path, body.get("model"), [
                 self.headers.get("Authorization"), self.headers.get("Proxy-Authorization"),
                 self.headers.get("X-API-Key"), self.headers.get("Cookie"),
+                self.headers.get("X-Turn-Delegation"),
             ]))
             if self.path == RESPONSES:
                 fixture = {
@@ -191,6 +192,7 @@ def request(port, method, path, credential, model):
             "Proxy-Authorization": f"Bearer {credential}",
             "X-API-Key": credential,
             "Cookie": f"fixture-session={credential}",
+            "X-Turn-Delegation": "fixture-claim",
         })
     body = {"messages": [{"role": "user", "content": "fixture"}]} if path == CHAT else {"input": "fixture"}
     if model is not None:
@@ -324,7 +326,8 @@ class GatewayTests(unittest.TestCase):
                             upstream_method, upstream_path, model_id, upstream_credentials = seen[0]
                             self.assertEqual((upstream_method, upstream_path), (method, path))
                             self.assertEqual(model_id, forwarded_model)
-                            self.assertTrue(upstream_credentials == [prefix, None, None, None])
+                            claim = "fixture-claim" if path == AGENT else None
+                            self.assertTrue(upstream_credentials == [prefix, None, None, None, claim])
                 self.assertTrue(trace_received.wait(timeout=12), "no OTLP HTTP trace reached the stub")
 
 

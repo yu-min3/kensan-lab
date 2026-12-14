@@ -14,7 +14,7 @@ The adapters are intended for use behind the Gateway. The demo derives conversat
 
 Use Python 3.12 and the locked requirements. Set `MODEL_GATEWAY_URL` to the Gateway URL including the API prefix, `WORKLOAD_TOKEN_FILE` to the workload token file, and `AGNO_DB_PATH` to the writable SQLite location. Agno rereads the token for each upstream request. It uses a synthetic note by default and accepts a JSON catalogue via `AGNO_NOTES_FILE`.
 
-The runtime exports OTLP when an endpoint is configured. OpenInference input/output capture defaults off. Optional `LAB_CAPTURE=true` enables the prototype context and search fields with its existing redaction.
+The runtime exports OpenInference and FastAPI metadata when the gRPC OTLP endpoint is configured. The [HTTP turn handler](../turn/README.md) exports the final turn or delegated child run to the configured `APP_OTLP_HTTP` endpoint. Set `AGENT_RELEASE_FILE` and `AGENT_RELEASE_SHA256` to use the verified General answer prompt from a pinned bundle.
 
 ```sh
 python3.12 -m venv /path/to/venv

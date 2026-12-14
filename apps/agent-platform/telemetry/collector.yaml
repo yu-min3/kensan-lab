@@ -56,7 +56,8 @@ processors:
             "gen_ai.tool.name", "openinference.span.kind", "llm.model_name", "llm.token_count.prompt", "llm.token_count.completion",
             "llm.token_count.total", "tool.name", "agw.ai.usage.cost.total", "agw.ai.usage.cost.input", "agw.ai.usage.cost.output",
             "lab.route", "lab.feedback", "lab.turn.id", "lab.session.id", "lab.harness.version", "lab.release",
-            "lab.notes.version", "lab.gateway.version", "lab.worker.version", "lab.evaluation", "lab.body.question", "lab.body.answer"])
+            "lab.notes.version", "lab.gateway.version", "lab.worker.version", "lab.evaluation", "lab.body.question", "lab.body.answer",
+            "lab.agent.id", "lab.agent.release", "lab.role", "lab.purpose", "lab.outcome", "lab.evaluation_allowed"])
           - replace_pattern(span.name, "[?#].*$", "")
           - replace_pattern(span.attributes["http.route"], "[?#].*$", "")
           - set(span.status.message, "")

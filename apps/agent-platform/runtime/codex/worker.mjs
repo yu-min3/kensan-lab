@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { readPrompt } from "../../demo/prompt.mjs";
+import { createTurnHandler, turnSettings } from "../../turn/http.mjs";
 
 const run = promisify(execFile);
 const threadOptions = {
@@ -18,10 +19,12 @@ export async function createCodexWorker({
   sdk,
   sdkVersion,
   cwd = tmpdir(),
+  settings = turnSettings(),
 }) {
   const { stdout } = await run(cli, ["--version"]);
   const version = stdout.trim();
   const threads = new Map();
+  const turns = createTurnHandler({ ...settings, service: "codex-worker" });
   let busy = false;
 
   async function sdkTurn(session, input) {
@@ -107,11 +110,26 @@ export async function createCodexWorker({
     if (req.method !== "POST" || (!useSDK && req.url !== "/agents/codex/run")) {
       return reply(404, {});
     }
+    let input;
+    try {
+      const prompt = await readPrompt(req);
+      if (prompt.error) return reply(prompt.status, { error: prompt.error });
+      input = prompt.input;
+    } catch {
+      if (!res.destroyed) return reply(400, { error: "invalid_input" });
+      return;
+    }
+    const session = useSDK ? req.headers["x-lab-session"] : undefined;
+    const turn = turns.begin(req, res, {
+      agent: useSDK ? "sdk" : "codex",
+      input,
+      session: /^[a-f0-9]{64}$/.test(session || "") ? session : undefined,
+      scope: session,
+    });
+    if (turn.reject) return reply(turn.reject, { error: turn.error });
     if (busy) return reply(429, { error: "busy" });
     busy = true;
     try {
-      const { input, status, error } = await readPrompt(req);
-      if (error) return reply(status, { error });
       const login = await run(cli, ["login", "status"], {
         timeout: 5000,
       }).catch((error) => {
@@ -121,12 +139,12 @@ export async function createCodexWorker({
       if (!/logged in using chatgpt/i.test(login.stdout + login.stderr)) {
         return reply(503, { worker: version, error: "codex_login_required" });
       }
-      if (useSDK) {
-        const result = await sdkTurn(req.headers["x-lab-session"], input);
-        return reply(result.error ? 400 : 200, result);
-      }
-      return reply(200, await cliTurn(input));
+      const result = await (useSDK ? sdkTurn(session, input) : cliTurn(input));
+      turn.output = result.output;
+      turn.worker = result.worker;
+      return reply(result.error ? 400 : 200, result);
     } catch {
+      turn.failed = true;
       return reply(502, { error: "codex_execution_failed" });
     } finally {
       busy = false;
