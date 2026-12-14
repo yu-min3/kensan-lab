@@ -1,0 +1,149 @@
+{{- if .Values.enabled }}
+{{- $workloads := .Values.generated.workloads }}
+{{- range $agent, $_ := .Values.runtimes }}
+{{- if not (hasKey $workloads $agent) }}
+{{- fail (printf "runtime settings refer to unregistered agent %s" $agent) }}
+{{- end }}
+{{- end }}
+{{- range $agent, $workload := $workloads }}
+{{- $cfg := (index $.Values.runtimes $agent) | default dict }}
+{{- $release := $cfg.release | default dict }}
+{{- if and $workload.requiresRelease (empty $release) }}
+{{- fail (printf "runtime %s requires a pinned release Secret and digest" $agent) }}
+{{- end }}
+{{- if and $release (not (regexMatch "^[a-f0-9]{64}$" ($release.sha256 | default ""))) }}
+{{- fail (printf "runtime %s needs a valid release sha256" $agent) }}
+{{- end }}
+{{- if has $workload.service (list (printf "%s-gateway" $.Release.Name) (printf "%s-judge" $.Release.Name) (printf "%s-otel" $.Release.Name) (printf "%s-otel-internal" $.Release.Name) (printf "%s-otel-trusted" $.Release.Name)) }}
+{{- fail (printf "runtime %s uses a reserved Service name" $agent) }}
+{{- end }}
+{{- $gateway := printf "http://%s-gateway.%s.svc.cluster.local:8080" $.Release.Name $.Release.Namespace }}
+{{- $internal := printf "http://%s-otel-internal.%s.svc.cluster.local:4317" $.Release.Name $.Release.Namespace }}
+{{- $trusted := printf "http://%s-otel-trusted.%s.svc.cluster.local:4318/v1/traces" $.Release.Name $.Release.Namespace }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $workload.serviceAccount }}
+  labels:
+    {{- include "agent-platform.labels" $ | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $workload.service }}
+  labels:
+    {{- include "agent-platform.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      {{- include "agent-platform.selector" (dict "root" $ "component" "runtime") | nindent 6 }}
+      agent-platform.io/runtime: {{ $agent }}
+  template:
+    metadata:
+      labels:
+        {{- include "agent-platform.selector" (dict "root" $ "component" "runtime") | nindent 8 }}
+        agent-platform.io/runtime: {{ $agent }}
+        {{- if $cfg.trustedTelemetry }}
+        agent-platform.io/trusted-otlp: "true"
+        {{- end }}
+    spec:
+      serviceAccountName: {{ $workload.serviceAccount }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "agent-platform.podSecurity" ($cfg.runAsUser | default 10001) | nindent 8 }}
+      containers:
+        - name: runtime
+          image: {{ include "agent-platform.image" $workload.image | quote }}
+          {{- with $cfg.command }}
+          command: {{ . | toJson }}
+          {{- end }}
+          {{- with $cfg.args }}
+          args: {{ . | toJson }}
+          {{- end }}
+          securityContext:
+            {{- include "agent-platform.containerSecurity" $ | nindent 12 }}
+          ports:
+            - { name: http, containerPort: {{ $workload.port }} }
+          readinessProbe:
+            tcpSocket: { port: http }
+          env:
+            - { name: WORKLOAD_TOKEN_FILE, value: /var/run/agent-platform/token }
+            - { name: MODEL_GATEWAY_ORIGIN, value: {{ $gateway | quote }} }
+            - { name: MODEL_GATEWAY_URL, value: {{ printf "%s/v1" $gateway | quote }} }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ $internal | quote }} }
+            {{- if $cfg.trustedTelemetry }}
+            - { name: APP_OTLP_HTTP, value: {{ $trusted | quote }} }
+            {{- end }}
+            {{- if $release }}
+            - { name: AGENT_RELEASE_FILE, value: /var/run/agent-release/bundle.json }
+            - { name: AGENT_RELEASE_SHA256, value: {{ $release.sha256 | quote }} }
+            {{- end }}
+            {{- if $cfg.delegationSecret }}
+            - { name: TURN_DELEGATION_KEY_FILE, value: /var/run/agent-delegation/key }
+            {{- end }}
+            {{- range $name, $value := $cfg.env }}
+            {{- if has $name (list "WORKLOAD_TOKEN_FILE" "MODEL_GATEWAY_ORIGIN" "MODEL_GATEWAY_URL" "OTEL_EXPORTER_OTLP_ENDPOINT" "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT" "APP_OTLP_HTTP" "AGENT_RELEASE_FILE" "AGENT_RELEASE_SHA256" "TURN_DELEGATION_KEY_FILE") }}
+            {{- fail (printf "runtime %s cannot override managed variable %s" $agent $name) }}
+            {{- end }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          volumeMounts:
+            - { name: token, mountPath: /var/run/agent-platform, readOnly: true }
+            {{- if $release }}
+            - { name: release, mountPath: /var/run/agent-release, readOnly: true }
+            {{- end }}
+            {{- if $cfg.delegationSecret }}
+            - { name: delegation, mountPath: /var/run/agent-delegation, readOnly: true }
+            {{- end }}
+            {{- with $cfg.data }}
+            - name: data
+              mountPath: {{ required "runtime data.mountPath is required" .mountPath | quote }}
+            {{- end }}
+      volumes:
+        - name: token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ required "Gateway audience is required" $.Values.generated.audience | quote }}
+                  expirationSeconds: 3600
+                  path: token
+        {{- if $release }}
+        - name: release
+          secret:
+            secretName: {{ required "runtime release.secret is required" $release.secret }}
+            items: [{ key: bundle.json, path: bundle.json }]
+        {{- end }}
+        {{- if $cfg.delegationSecret }}
+        - name: delegation
+          secret:
+            secretName: {{ $cfg.delegationSecret }}
+            items: [{ key: key, path: key }]
+        {{- end }}
+        {{- with $cfg.data }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ required "runtime data.claim must name an existing PVC" .claim }}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $workload.service }}
+  labels:
+    {{- include "agent-platform.labels" $ | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "agent-platform.selector" (dict "root" $ "component" "runtime") | nindent 4 }}
+    agent-platform.io/runtime: {{ $agent }}
+  ports:
+    - name: http
+      port: {{ $workload.port }}
+      targetPort: http
+{{- end }}
+{{- end }}

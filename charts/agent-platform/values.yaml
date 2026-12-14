@@ -1,0 +1,22 @@
+enabled: false
+# Populated by prepare.py for the intended Helm release and namespace.
+generated: {}
+gateway:
+  image: ""
+  jwksConfigMap: ""
+  callers: []
+  judges: []
+collector:
+  image: ""
+  queueClaim: ""
+  liveEndpoint: ""
+  liveInsecure: false
+  archiveEndpoint: ""
+  archiveBucket: ""
+  archiveSecret: ""
+  evaluationEndpoint: ""
+  evaluationSecret: ""
+  evaluationSecretKey: authorization
+  internalSenders: []
+  trustedSenders: []
+runtimes: {}

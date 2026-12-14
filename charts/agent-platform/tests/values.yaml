@@ -1,0 +1,38 @@
+enabled: true
+gateway:
+  image: registry.example/gateway:1.8.1@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  jwksConfigMap: fixture-jwks
+  callers:
+    - namespace: fixture-clients
+      matchLabels: {app: demo}
+  judges:
+    - namespace: fixture-scoring
+      matchLabels: {app: scorer}
+collector:
+  image: registry.example/collector:0.167.0@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  queueClaim: existing-queue
+  liveEndpoint: live.fixture-observe.svc.cluster.local:4317
+  liveInsecure: true
+  archiveEndpoint: http://store.fixture-storage.svc.cluster.local:9000
+  archiveBucket: fixture-archive
+  archiveSecret: existing-writer
+  evaluationEndpoint: http://evaluation.fixture-scoring.svc.cluster.local:3000/api/public/otel
+  evaluationSecret: existing-exporter
+  internalSenders:
+    - namespace: fixture-clients
+      matchLabels: {app: demo}
+  trustedSenders:
+    - namespace: fixture-clients
+      matchLabels: {app: demo-final}
+runtimes:
+  research:
+    trustedTelemetry: true
+    release:
+      secret: existing-release
+      sha256: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    delegationSecret: existing-delegation
+    data:
+      claim: existing-sessions
+      mountPath: /data
+    env:
+      AGNO_DB_PATH: /data/sessions.sqlite

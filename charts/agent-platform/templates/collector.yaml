@@ -1,0 +1,107 @@
+{{- if .Values.enabled }}
+{{- $files := .Values.generated.collectorFiles }}
+{{- $collector := required "prepare.py Collector config is required" (index $files "collector.yaml") }}
+{{- $evaluation := required "prepare.py evaluation overlay is required" (index $files "evaluation.yaml") }}
+{{- $shortHash := printf "%s\n%s" $collector $evaluation | sha256sum | trunc 16 }}
+{{- $configMap := printf "%s-otel-%s" .Release.Name $shortHash }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $configMap }}
+  labels:
+    {{- include "agent-platform.labels" . | nindent 4 }}
+immutable: true
+data:
+  collector.yaml: |
+    {{- $collector | trimSuffix "\n" | nindent 4 }}
+  evaluation.yaml: |
+    {{- $evaluation | trimSuffix "\n" | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-otel
+  labels:
+    {{- include "agent-platform.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      {{- include "agent-platform.selector" (dict "root" . "component" "collector") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agent-platform.selector" (dict "root" . "component" "collector") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "agent-platform.podSecurity" (.Values.collector.runAsUser | default 10001) | nindent 8 }}
+      containers:
+        - name: collector
+          image: {{ include "agent-platform.image" .Values.collector.image | quote }}
+          args: ["--config=/config/collector.yaml", "--config=/config/evaluation.yaml"]
+          securityContext:
+            {{- include "agent-platform.containerSecurity" . | nindent 12 }}
+          env:
+            - { name: OTEL_INTERNAL_ENDPOINT, value: "0.0.0.0:4317" }
+            - { name: OTEL_TRUSTED_ENDPOINT, value: "0.0.0.0:4318" }
+            - { name: OTEL_HEALTH_ENDPOINT, value: "0.0.0.0:13133" }
+            - { name: RAW_QUEUE_DIR, value: /queue }
+            - { name: AWS_EC2_METADATA_DISABLED, value: "true" }
+            - name: LIVE_OTLP_ENDPOINT
+              value: {{ required "collector.liveEndpoint is required" .Values.collector.liveEndpoint | quote }}
+            - name: LIVE_OTLP_INSECURE
+              value: {{ .Values.collector.liveInsecure | quote }}
+            - name: RAW_S3_ENDPOINT
+              value: {{ required "collector.archiveEndpoint is required" .Values.collector.archiveEndpoint | quote }}
+            - name: RAW_S3_BUCKET
+              value: {{ required "collector.archiveBucket is required" .Values.collector.archiveBucket | quote }}
+            - name: EVAL_OTLP_ENDPOINT
+              value: {{ required "collector.evaluationEndpoint is required" .Values.collector.evaluationEndpoint | quote }}
+            - name: EVAL_OTLP_AUTHORIZATION
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "collector.evaluationSecret is required" .Values.collector.evaluationSecret }}
+                  key: {{ .Values.collector.evaluationSecretKey | quote }}
+            {{- range list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "collector.archiveSecret is required" $.Values.collector.archiveSecret }}
+                  key: {{ . }}
+            {{- end }}
+          ports:
+            - { name: internal, containerPort: 4317 }
+            - { name: trusted, containerPort: 4318 }
+            - { name: health, containerPort: 13133 }
+          readinessProbe:
+            httpGet: { path: /, port: health }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: queue, mountPath: /queue }
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $configMap }}
+        - name: queue
+          persistentVolumeClaim:
+            claimName: {{ required "collector.queueClaim must name an existing queue PVC" .Values.collector.queueClaim }}
+{{- range $name, $port := dict "internal" 4317 "trusted" 4318 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-otel-{{ $name }}
+  labels:
+    {{- include "agent-platform.labels" $ | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "agent-platform.selector" (dict "root" $ "component" "collector") | nindent 4 }}
+  ports:
+    - name: otlp
+      port: {{ $port }}
+      targetPort: {{ $port }}
+{{- end }}
+{{- end }}
