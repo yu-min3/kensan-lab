@@ -149,7 +149,8 @@ export function createDemoServer({
         session,
         scope: req.headers["x-chat-id"],
         release: path === "app" ? release?.digest : undefined,
-        purpose: evaluate ? "experiment" : "online",
+        purpose: "online",
+        fixture: evaluate,
         archiveAllowed:
           settings.archiveAllowed && req.headers["x-lab-archive"] === "opt-in",
         evaluationAllowed,

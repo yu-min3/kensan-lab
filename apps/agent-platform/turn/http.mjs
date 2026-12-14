@@ -210,6 +210,7 @@ export function createTurnHandler({ service, endpoint, key }) {
               route,
               traceId,
               purpose,
+              fixture: claim?.fixture === true || options.fixture === true,
               evaluationAllowed,
               role: final ? "final" : "child",
               archiveAllowed: final && archiveGrant,
@@ -277,6 +278,7 @@ export function createTurnHandler({ service, endpoint, key }) {
           "lab.worker.version": turn.worker,
           "lab.role": role,
           "lab.purpose": purpose,
+          "lab.fixture": claim?.fixture === true || options.fixture === true,
           "lab.outcome": success
             ? "success"
             : !delivered || (!turn.failed && status < 400)

@@ -25,7 +25,7 @@ const agent = () => route === "general" || route === "app" || route === "sdk";
 function compose() {
   el("count").textContent = promptEl.value.length + " / 500";
   el("mode").textContent = fixture
-    ? "自動採点 · 単発"
+    ? "採点リクエスト · 単発"
     : opt.checked && agent()
       ? "自動採点"
       : "通常";
@@ -377,7 +377,7 @@ el("run").onclick = async () => {
       live.dataset.error === "true"
         ? "失敗 · 再送できます"
         : fixture || (agent() && opt.checked)
-          ? "完了 · 採点対象"
+          ? "完了 · 採点をリクエスト"
           : "完了";
     for (const id of [
       "run",

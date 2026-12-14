@@ -269,6 +269,16 @@ test("prototype demo and App Agent HTTP contract", async (t) => {
       );
       assert.equal(attr(turn, "lab.body.answer"), undefined);
 
+      const { samples } = await import("../demo/samples.mjs");
+      const sample = await sendLocal({
+        headers: { "x-lab-eval": "fixture" }, body: { input: samples[0].input },
+      });
+      await sample.json();
+      const sampleTurn = await observeTurn(sample);
+      assert.equal(attr(sampleTurn, "lab.purpose").stringValue, "online");
+      assert.equal(attr(sampleTurn, "lab.fixture").boolValue, true);
+      assert.equal(attr(sampleTurn, "lab.evaluation_allowed").boolValue, true);
+
       const archived = await sendLocal({
         headers: { "x-lab-archive": "opt-in" },
       });

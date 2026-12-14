@@ -355,6 +355,7 @@ class TurnMiddleware:
                     "lab.agent.release": self.release,
                     "lab.role": role,
                     "lab.purpose": purpose,
+                    "lab.fixture": claim.get("fixture") is True,
                     "lab.outcome": outcome,
                     "lab.body_allowed": archive_allowed,
                     "lab.evaluation_allowed": evaluation_allowed,
