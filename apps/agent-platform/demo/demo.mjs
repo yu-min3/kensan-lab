@@ -236,6 +236,8 @@ export function createDemoServer({
           /^[a-f0-9]{32}$/.test(turnId || "")
         ) {
           turn.feedbackSource = { traceId, spanId, id: turnId };
+          res.setHeader("X-Turn-Id", turnId);
+          res.setHeader("X-Turn-Span-Id", spanId);
         }
       }
       turn.enableFeedback();

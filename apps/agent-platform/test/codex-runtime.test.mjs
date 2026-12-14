@@ -316,6 +316,7 @@ test(
           string(finals[0], "lab.turn.id"),
           response.headers.get("x-turn-id"),
         );
+        assert.equal(response.headers.get("x-turn-span-id"), finals[0].spanId);
         const feedback = await fetch(demo + "/demo/feedback", {
           method: "POST",
           headers: {
