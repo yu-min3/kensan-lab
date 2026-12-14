@@ -1,0 +1,604 @@
+[
+  {
+    "id": "model-success",
+    "scenario": "success",
+    "request": {
+      "method": "POST",
+      "path": "/demo/model",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/v1/responses",
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "output": [
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "The training room opens at 09:00."
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 8,
+            "output_tokens": 10
+          }
+        }
+      }
+    ],
+    "expected": {
+      "status": 200,
+      "body": {
+        "output": [
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "The training room opens at 09:00."
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 8,
+          "output_tokens": 10
+        }
+      },
+      "completed": true
+    }
+  },
+  {
+    "id": "model-interrupted",
+    "scenario": "interrupted",
+    "request": {
+      "method": "POST",
+      "path": "/demo/model",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/v1/responses",
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "chunks": [
+          "{\"output\":"
+        ],
+        "end": "disconnect"
+      }
+    ],
+    "expected": {
+      "transport": "incomplete",
+      "completed": false
+    }
+  },
+  {
+    "id": "model-denied",
+    "scenario": "denied",
+    "request": {
+      "method": "POST",
+      "path": "/demo/model",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/v1/responses",
+        "status": 403,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": "request_denied"
+        }
+      }
+    ],
+    "expected": {
+      "status": 403,
+      "body": {
+        "error": "request_denied"
+      },
+      "completed": false
+    }
+  },
+  {
+    "id": "app-success",
+    "scenario": "success",
+    "request": {
+      "method": "POST",
+      "path": "/demo/app",
+      "headers": {
+        "content-type": "application/json",
+        "x-chat-id": "12345678-1234-4321-8123-123456789abc"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/v1/responses",
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "output": [
+            {
+              "type": "function_call",
+              "name": "search_notes",
+              "call_id": "fixture-call-1",
+              "arguments": "{\"query\": \"training\"}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/responses",
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "output": [
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "The training room opens at 09:00."
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 8,
+            "output_tokens": 10
+          }
+        },
+        "expectInputItem": {
+          "type": "function_call_output",
+          "call_id": "fixture-call-1",
+          "output": [
+            {
+              "title": "Training room schedule",
+              "source": "Training room handbook",
+              "excerpt": "The training room opens at 09:00."
+            }
+          ]
+        }
+      }
+    ],
+    "expected": {
+      "status": 200,
+      "body": {
+        "status": 200,
+        "output": "The training room opens at 09:00.",
+        "model": "app / lab-small",
+        "steps": 2
+      },
+      "completed": true
+    }
+  },
+  {
+    "id": "app-interrupted",
+    "scenario": "interrupted",
+    "request": {
+      "method": "POST",
+      "path": "/demo/app",
+      "headers": {
+        "content-type": "application/json",
+        "x-chat-id": "12345678-1234-4321-8123-123456789abc"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/v1/responses",
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "chunks": [
+          "{\"output\":["
+        ],
+        "end": "disconnect"
+      }
+    ],
+    "expected": {
+      "status": 502,
+      "body": {
+        "status": 502,
+        "error": "app_agent_failed"
+      },
+      "completed": false
+    }
+  },
+  {
+    "id": "app-denied",
+    "scenario": "denied",
+    "request": {
+      "method": "POST",
+      "path": "/demo/app",
+      "headers": {
+        "content-type": "application/json",
+        "x-chat-id": "12345678-1234-4321-8123-123456789abc"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/v1/responses",
+        "status": 403,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": "request_denied"
+        }
+      }
+    ],
+    "expected": {
+      "status": 502,
+      "body": {
+        "status": 502,
+        "error": "app_agent_failed"
+      },
+      "completed": false
+    }
+  },
+  {
+    "id": "general-success",
+    "scenario": "success",
+    "request": {
+      "method": "POST",
+      "path": "/demo/general",
+      "headers": {
+        "content-type": "application/json",
+        "x-chat-id": "12345678-1234-4321-8123-123456789abc"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/agents/general/runs",
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "chunks": [
+          "data: {\"event\": \"R",
+          "unContent\", \"content\": \"The training room opens at 09:00.\"}\r\n\r\ndata: {\"event\": \"RunCompleted\", \"content\": \"The training room opens at 09:00.\"}\n\n"
+        ]
+      }
+    ],
+    "expected": {
+      "status": 200,
+      "body": "data: {\"event\": \"RunContent\", \"content\": \"The training room opens at 09:00.\"}\r\n\r\ndata: {\"event\": \"RunCompleted\", \"content\": \"The training room opens at 09:00.\"}\n\n",
+      "completed": true
+    }
+  },
+  {
+    "id": "general-interrupted",
+    "scenario": "interrupted",
+    "request": {
+      "method": "POST",
+      "path": "/demo/general",
+      "headers": {
+        "content-type": "application/json",
+        "x-chat-id": "12345678-1234-4321-8123-123456789abc"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/agents/general/runs",
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "chunks": [
+          "data: {\"event\": \"RunContent\", \"content\": \"The training room opens at 09:00.\"}\r\n\r\n"
+        ]
+      }
+    ],
+    "expected": {
+      "status": 200,
+      "body": "data: {\"event\": \"RunContent\", \"content\": \"The training room opens at 09:00.\"}\r\n\r\n",
+      "completed": false
+    }
+  },
+  {
+    "id": "general-denied",
+    "scenario": "denied",
+    "request": {
+      "method": "POST",
+      "path": "/demo/general",
+      "headers": {
+        "content-type": "application/json",
+        "x-chat-id": "12345678-1234-4321-8123-123456789abc"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/agents/general/runs",
+        "status": 403,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": "request_denied"
+        }
+      }
+    ],
+    "expected": {
+      "status": 403,
+      "body": {
+        "error": "request_denied"
+      },
+      "completed": false
+    }
+  },
+  {
+    "id": "codex-success",
+    "scenario": "success",
+    "request": {
+      "method": "POST",
+      "path": "/demo/codex",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/agents/codex/run",
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "worker": "Synthetic Codex CLI",
+          "output": "The training room opens at 09:00."
+        }
+      }
+    ],
+    "expected": {
+      "status": 200,
+      "body": {
+        "worker": "Synthetic Codex CLI",
+        "output": "The training room opens at 09:00."
+      },
+      "completed": true
+    }
+  },
+  {
+    "id": "codex-interrupted",
+    "scenario": "interrupted",
+    "request": {
+      "method": "POST",
+      "path": "/demo/codex",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/agents/codex/run",
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "chunks": [
+          "{\"output\":"
+        ],
+        "end": "disconnect"
+      }
+    ],
+    "expected": {
+      "transport": "incomplete",
+      "completed": false
+    }
+  },
+  {
+    "id": "codex-denied",
+    "scenario": "denied",
+    "request": {
+      "method": "POST",
+      "path": "/demo/codex",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/agents/codex/run",
+        "status": 403,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": "request_denied"
+        }
+      }
+    ],
+    "expected": {
+      "status": 403,
+      "body": {
+        "error": "request_denied"
+      },
+      "completed": false
+    }
+  },
+  {
+    "id": "sdk-success",
+    "scenario": "success",
+    "request": {
+      "method": "POST",
+      "path": "/demo/sdk",
+      "headers": {
+        "content-type": "application/json",
+        "x-chat-id": "12345678-1234-4321-8123-123456789abc"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/agents/sdk/run",
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "worker": "Synthetic Codex SDK",
+          "output": "The training room opens at 09:00.",
+          "webSearches": 0,
+          "usage": {
+            "total_tokens": 18
+          }
+        }
+      }
+    ],
+    "expected": {
+      "status": 200,
+      "body": {
+        "worker": "Synthetic Codex SDK",
+        "output": "The training room opens at 09:00.",
+        "webSearches": 0,
+        "usage": {
+          "total_tokens": 18
+        }
+      },
+      "completed": true
+    }
+  },
+  {
+    "id": "sdk-interrupted",
+    "scenario": "interrupted",
+    "request": {
+      "method": "POST",
+      "path": "/demo/sdk",
+      "headers": {
+        "content-type": "application/json",
+        "x-chat-id": "12345678-1234-4321-8123-123456789abc"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/agents/sdk/run",
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "chunks": [
+          "{\"output\":"
+        ],
+        "end": "disconnect"
+      }
+    ],
+    "expected": {
+      "transport": "incomplete",
+      "completed": false
+    }
+  },
+  {
+    "id": "sdk-denied",
+    "scenario": "denied",
+    "request": {
+      "method": "POST",
+      "path": "/demo/sdk",
+      "headers": {
+        "content-type": "application/json",
+        "x-chat-id": "12345678-1234-4321-8123-123456789abc"
+      },
+      "body": {
+        "input": "When does the training room open?"
+      }
+    },
+    "upstream": [
+      {
+        "method": "POST",
+        "path": "/agents/sdk/run",
+        "status": 403,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": "request_denied"
+        }
+      }
+    ],
+    "expected": {
+      "status": 403,
+      "body": {
+        "error": "request_denied"
+      },
+      "completed": false
+    }
+  }
+]

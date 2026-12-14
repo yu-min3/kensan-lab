@@ -206,6 +206,7 @@ nav:
       - Observability (Prometheus / Loki / Tempo):
           - architecture/observability/index.md
           - Cluster health monitoring: architecture/cluster-health-monitoring.md
+      - Agent Platform: architecture/agent-platform/index.md
       - Policy (Kyverno):
           - architecture/policy/index.md
           - Policy enforcement: architecture/policy-enforcement.md
