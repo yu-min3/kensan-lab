@@ -115,12 +115,20 @@ def validate_check(suite, check, reference):
     if (
         suite == "year"
         and check == "year"
-        and isinstance(reference, str)
-        and YEAR.fullmatch(reference)
+        and (
+            (isinstance(reference, str) and YEAR.fullmatch(reference))
+            or (type(reference) is int and 1000 <= reference <= 9999)
+        )
     ):
         return
     if suite == "regression" and (
-        (check == "exact" and isinstance(reference, str) and reference.strip())
+        (
+            check == "exact"
+            and (
+                type(reference) is int
+                or (isinstance(reference, str) and reference.strip())
+            )
+        )
         or (
             check == "contains"
             and isinstance(reference, list)
@@ -174,7 +182,7 @@ def experiment_items(fixed, suite):
 
 def year_result(answer, reference):
     answer = answer.strip()
-    if answer == reference:
+    if answer == str(reference):
         return "correct"
     if answer.upper() == "UNKNOWN":
         return "abstain"
@@ -190,7 +198,7 @@ def code_scores(suite, check, answer, reference):
             ("year_exact", int(label == "correct"), "NUMERIC"),
         )
     if check == "exact":
-        passed = answer.strip() == reference
+        passed = answer.strip() == str(reference)
     else:
         passed = all(token.casefold() in answer.casefold() for token in reference)
     return (("contract_pass", int(passed), "NUMERIC"),)
