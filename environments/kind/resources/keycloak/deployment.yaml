@@ -7,7 +7,7 @@
 ## for exactly this case. That removes a StatefulSet, a PVC, an ExternalSecret
 ## and about 300Mi.
 ##
-## Three deliberate differences from kubernetes/auth/keycloak/, and no others:
+## Four deliberate differences from kubernetes/auth/keycloak/, and no others:
 ##
 ##   args      `start-dev` rather than `start`. Dev mode relaxes the hostname
 ##             checks, which matters because the issuer here has to be reachable
@@ -21,7 +21,10 @@
 ##             creates it, so a restart means running that again.
 ##   affinity  No `hardware-class` node affinity — there is one node.
 ##
-## Everything else — image, probes, ports, the shape of the env config — is the
+##   startup   Production waits for database migration and cluster readiness
+##             and allows a longer graceful shutdown. Explore uses local cache.
+##
+## Everything else — image, ports, the shape of the env config — is the
 ## bare-metal Deployment. When it drifts from that, it is a bug.
 apiVersion: apps/v1
 kind: Deployment
@@ -32,6 +35,8 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: keycloak
@@ -47,36 +52,43 @@ spec:
           type: RuntimeDefault
       containers:
         - name: keycloak
-          image: quay.io/keycloak/keycloak:23.0
+          image: quay.io/keycloak/keycloak:26.8.3
           args:
             - start-dev
           envFrom:
             - configMapRef:
                 name: keycloak-env-config
-            - secretRef:
-                name: keycloak-explore-admin
+          env:
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-explore-admin
+                  key: KEYCLOAK_ADMIN_PASSWORD
           ports:
             - name: http
               containerPort: 8080
+            - name: management
+              containerPort: 9000
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: management
+            periodSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /health/ready
-              port: 8080
-            initialDelaySeconds: 30
+              port: management
             periodSeconds: 5
             failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /health/live
-              port: 8080
-              ## start-dev does not serve health on the management port the way
-              ## `start` does, so both probes stay on 8080 as bare metal has
-              ## them.
-            initialDelaySeconds: 90
+              port: management
             periodSeconds: 10
           resources:
             requests:
