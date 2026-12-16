@@ -58,7 +58,7 @@ scope both receive `query-users`, `query-groups` and `view-users`.
 The bootstrap checks ownership before granting access to an existing client.
 A new initial account joins `backstage-users` and `team-platform-engineering`.
 For existing accounts, assign these groups explicitly in Keycloak before
-[rolling out Backstage](../../kubernetes/backstage/README.md#keycloak-directory).
+[rolling out Backstage](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/backstage/README.md#keycloak-directory).
 Subsequent onboarding uses Keycloak alone.
 
 ## Human login

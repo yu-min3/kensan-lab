@@ -41,7 +41,7 @@ Keycloak 26.8.3 rejects. Check group imports and removal after upgrades.
 
 ### Rollout
 
-1. After upgrading to Keycloak 26, run [the directory bootstrap](../../bootstrap/keycloak/README.md#backstage-directory-on-keycloak-26)
+1. After upgrading to Keycloak 26, run [the directory bootstrap](https://github.com/yu-min3/kensan-lab/blob/main/bootstrap/keycloak/README.md#backstage-directory-on-keycloak-26)
    with `--catalog-only` and Vault available. Verify the reader roles and initial membership in Keycloak.
    Confirm the user's email is verified and matches the login claim.
 2. Sync the reader ExternalSecret and check Ready. The current image keeps
