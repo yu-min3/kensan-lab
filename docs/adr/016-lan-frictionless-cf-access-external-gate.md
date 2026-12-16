@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted in part.**
+**Accepted in part.** [ADR-024](024-keycloak-session-persistence.md) supersedes the session policy below.
 
 - **Decided & shipping (PR #390):** the inner identity session is extended to 30 days so the LAN
   is frictionless (log in once per device, then stay signed in).
@@ -64,13 +64,16 @@ not merely a cookie setting.
    the access token fresh. LAN becomes frictionless: one login per device, ~30 days signed in.
    30 days (not 90) bounds the blast radius of a stolen, already-unlocked LAN device.
 
-2. **Keycloak persists online sessions.** Keycloak 26 stores them in PostgreSQL by default.
-   The shared realm allows users to opt into Remember Me on trusted devices. A persistent
-   browser cookie can then identify an existing SSO session after the browser exits. Both
-   remembered and ordinary sessions have a **7-day idle timeout** and a **30-day maximum**.
-   Token refresh counts as activity. The same browser can reuse this SSO session off LAN
-   once Cloudflare Access grants access. The Access policy is independent of Keycloak.
-   The disposable Explore database does not survive Pod replacement.
+2. **Keycloak session raised to match — `SSO Session Max = 30d`, `SSO Session Idle = 3d`.**
+   `cookie_expire` alone does not deliver 30 days — Keycloak caps it. The `kensan` realm's
+   `SSO Session Max` is set to 30 days (the frictionless ceiling), while `SSO Session Idle` is kept
+   at **3 days** rather than 30. This is **idle-strict / active-tolerant**: an in-use session never
+   trips idle (oauth2-proxy refreshes the token on traffic, resetting the idle timer), so Idle is
+   not the binding limit while the device is used — it only culls sessions left untouched for 3 days.
+   Net effect: a device in daily use stays frictionless up to the 30-day Max; a stolen or forgotten
+   device that sits unused dies in 3 days, tightening the blast radius beyond a flat 30-day idle.
+   Configured in the Keycloak admin console, **not in Git** (the realm is not yet managed as code) —
+   a drift surface, tracked as a follow-up.
 
 3. **Inner authz unchanged.** oauth2-proxy stays the single source of in-cluster identity
    (`Authorization: Bearer <id_token>` + `X-Auth-Request-*`), so existing `AuthorizationPolicy`
@@ -121,15 +124,16 @@ login (with MFA) under option B, recovering a second factor without the OTP doub
 ### Trade-offs / watch-outs
 
 - A stolen, unlocked device on the LAN that is *actively used* stays signed in up to 30 days
-  (`SSO Session Max`); one left *unused* expires after 7 days (`SSO Session Idle`). Acceptable for a
+  (`SSO Session Max`); one left *unused* dies in 3 days (`SSO Session Idle`). Acceptable for a
   homelab; the levers are `cookie_expire` + Keycloak `SSO Session Max` / `Idle`.
 - **Keycloak realm session settings are reconciled by `bootstrap/keycloak/setup.sh`**, rather than
   by Argo CD. Re-run the bootstrap after restoring or recreating the realm.
-- External users can see both prompts when neither session is valid.
+- The external double-prompt persists while option **A (OTP)** stays in place; that is the accepted
+  interim cost of leaving the gate decision open.
 
 ## Follow-ups
 
-- [x] **Keycloak** `kensan` realm: `SSO Session Max = 30d`, `SSO Session Idle = 7d`
+- [x] **Keycloak** `kensan` realm: `SSO Session Max = 30d`, `SSO Session Idle = 3d`
   (`bootstrap/keycloak/setup.sh` reconciles both values; kind applies the same policy in
   `scripts/explore-up.sh`).
 - [ ] **Decide the external-gate model** (A / B / C above). Until decided, CF Access OTP stays

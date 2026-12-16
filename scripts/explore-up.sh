@@ -58,7 +58,6 @@ WAIT_TIMEOUT=900
 # persistent environment. Keep the walkthrough memorable; callers may still
 # override it when exercising password handling itself.
 DEMO_PASSWORD="${DEMO_PASSWORD:-demo}"
-source "${REPO_ROOT}/bootstrap/keycloak/session-policy.sh"
 
 usage() {
   cat <<'EOF'
@@ -737,7 +736,7 @@ else
     -n >/dev/null
 fi
 
-apply_kensan_session_policy
+kcadm update realms/kensan -n -f - < "${REPO_ROOT}/bootstrap/keycloak/session-policy.json"
 
 # ---------------------------------------------------------------------------
 

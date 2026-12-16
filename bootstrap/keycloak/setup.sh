@@ -13,7 +13,17 @@ ADMIN_GROUP="platform-admin"
 DEV_GROUP="platform-dev"
 CLIENT_ID="vault"
 VAULT_HOSTNAME="vault.platform.yu-min3.com"
-source "$(dirname "${BASH_SOURCE[0]}")/session-policy.sh"
+SESSION_POLICY="$(dirname "${BASH_SOURCE[0]}")/session-policy.json"
+if [[ $# -gt 1 || ( $# -eq 1 && $1 != --session-only ) ]]; then
+  echo "Usage: $0 [--session-only]" >&2
+  exit 2
+fi
+
+apply_session_policy() {
+  kcadm update "realms/$REALM" -n -f - < "$SESSION_POLICY"
+  kcadm get "realms/$REALM" --fields "$(jq -r 'keys | join(",")' "$SESSION_POLICY")" |
+    jq -e --slurpfile expected "$SESSION_POLICY" 'select(. == $expected[0])'
+}
 
 for cmd in kubectl jq openssl; do
   command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }
@@ -23,6 +33,10 @@ echo "==> kubectl context: $KC_CONTEXT"
 echo "==> 続行する場合は Enter、違うなら Ctrl-C"
 read -r
 keycloak_open_session
+if [[ ${1:-} == --session-only ]]; then
+  apply_session_policy
+  exit 0
+fi
 
 # === Realm 作成 ===
 echo ""
@@ -40,7 +54,7 @@ else
   echo "    realm '$REALM' created"
 fi
 
-apply_kensan_session_policy
+apply_session_policy
 
 # === Groups 作成 ===
 ensure_group() {
