@@ -11,10 +11,6 @@ catalog:
       rules:
         - allow: [Template]
     - type: file
-      target: ../../catalog/domains/*.yaml
+      target: ../../catalog/explore/demo.yaml
       rules:
-        - allow: [Domain, System, Resource]
-    - type: file
-      target: ../../catalog/local/groups.yaml
-      rules:
-        - allow: [Group]
+        - allow: [Domain, System, Group, User]

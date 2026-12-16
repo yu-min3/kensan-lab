@@ -37,7 +37,7 @@ Keycloak 26.8.3 rejects. Check group imports and removal after upgrades.
   Use lowercase catalog-compatible usernames and slugs (up to 63 characters).
   A user's optional `backstageDisplayName` attribute overrides the login name.
 - Platform privilege groups remain independent. Local development and Explore
-  use their own fixtures. Do not configure the reader in those environments.
+  share the demo catalog. Do not configure the reader in those environments.
 
 ### Rollout
 

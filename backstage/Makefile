@@ -171,7 +171,7 @@ run: app-config.local.yaml build
 	@echo ""
 	$(CONTAINER_RUNTIME) run --rm -it -p 127.0.0.1:7007:7007 \
 		-e NODE_ENV=development -w /app/packages/backend \
-		-v $(CURDIR)/catalog/local:/app/catalog/local:ro \
+		-v $(CURDIR)/catalog/explore:/app/catalog/explore:ro \
 		-v $(CURDIR)/app-config.local.yaml:/app/app-config.local.yaml:ro \
 		-e GITHUB_TOKEN="$(GITHUB_TOKEN)" \
 		$(FULL_IMAGE) \

@@ -2,12 +2,12 @@
 
 | Environment | User and group source | Configuration |
 | --- | --- | --- |
-| Local | Guest login and owner groups from `local/groups.yaml` | `app-config.local.yaml` |
+| Local | Guest login and the demo catalog from `explore/demo.yaml` | `app-config.local.yaml` |
 | Explore | Disposable demo account and team in `explore/demo.yaml`, served by Gitea | Explore ConfigMap |
 | Production | Keycloak directory, refreshed every five minutes | `app-config.kubernetes.yaml` |
 
-Only `domains/` is copied into the runtime image. The local and production
-catalogs share those domain and system definitions. Manage production users
+Only `domains/` is copied into the runtime image. Local and Explore use the same demo team,
+user, domain and system. Manage production users
 and teams in [Keycloak](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/backstage/README.md#keycloak-directory).
 
 ## Adding a New Domain

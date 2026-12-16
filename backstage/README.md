@@ -30,7 +30,7 @@ make update-image TAG=v0.0.7   # build + push + bump kubernetes/backstage/backst
 
 `app-config.yaml` contains shared settings. Local commands (`make dev`, `yarn start`
 and `make run`) copy `app-config.local.example.yaml` to the ignored
-`app-config.local.yaml` if missing. Keep guest login and local owner groups there.
+`app-config.local.yaml` if missing. The example enables guest login and loads the Explore demo catalog.
 Existing overrides are preserved. Compare them with the example after upgrades.
 
 Kubernetes uses `app-config.kubernetes.yaml` and the external access overlay.

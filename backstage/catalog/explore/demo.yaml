@@ -1,4 +1,4 @@
-# Explore reads this disposable identity from the checkout in Gitea.
+# Local development reads this file directly. Explore reads it through Gitea.
 apiVersion: backstage.io/v1alpha1
 kind: Group
 metadata:

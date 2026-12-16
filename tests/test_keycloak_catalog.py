@@ -50,8 +50,7 @@ class CatalogBootstrapTest(unittest.TestCase):
     def run_setup(self, mode, owner, success=True):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
-            for name in ("setup.sh", "catalog-reader.sh"):
-                shutil.copy(ROOT / name, path / name)
+            shutil.copy(ROOT / "setup.sh", path)
             (path / "read-vault-client-secret.sh").write_text(STUB)
             (path / "grants").touch()
             result = subprocess.run(

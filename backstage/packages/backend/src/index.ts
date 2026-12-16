@@ -37,7 +37,7 @@ backend.add(import('@backstage/plugin-auth-backend-module-guest-provider'));
 // See https://backstage.io/docs/auth/guest/provider
 
 // Only the production Deployment supplies the directory reader credential.
-// Local development and Explore keep their own fixtures.
+// Local development and Explore share the demo catalog.
 if (process.env.KEYCLOAK_CATALOG_CLIENT_SECRET) {
   backend.add(
     import('@backstage-community/plugin-catalog-backend-module-keycloak'),
