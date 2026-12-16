@@ -5,12 +5,8 @@ const editor = (page: import("@playwright/test").Page) => page.getByLabel("日�
 async function createDiary(page: import("@playwright/test").Page, date: string) {
   await page.goto(`/daily?date=${date}`);
   const write = page.getByRole("button", { name: "日記を書く", exact: true });
-  if (await write.isVisible()) await write.click();
-  else {
-    await expect(page.getByRole("heading", { name: `${date} の日記` })).toBeVisible();
-    if (await write.isVisible()) await write.click();
-    else await page.getByRole("button", { name: "編集・追記", exact: true }).click();
-  }
+  const edit = page.getByRole("button", { name: "編集・追記", exact: true });
+  await write.or(edit).click();
   await expect(editor(page)).toBeVisible();
 }
 
@@ -293,7 +289,9 @@ test("常時表示は明示した欄だけを表示し、保存で日記を保�
   expect(content).toBe(original.replace("- 散歩する", "- 図書館へ行く"));
   expect(writes).toBe(1);
   await page.getByRole("link", { name: "日記を開く" }).click();
-  await expect(page.getByLabel("今日の日記の本文")).toContainText("個人的な感想");
+  await expect(page.getByLabel("日記を編集")).toContainText("個人的な感想");
+  await expect(page.locator(".ProseMirror").first()).toBeFocused();
+  expect(writes).toBe(1);
 });
 
 test("表示欄のない日やコード例だけの日は本文を出さず、取消でも保存しない", async ({ page }) => {
