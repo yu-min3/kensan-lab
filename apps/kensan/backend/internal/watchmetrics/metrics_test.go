@@ -30,7 +30,7 @@ func TestCollectPeriodsPaginationAndPreserve(t *testing.T) {
 		w.Write([]byte(`[{"number":1,"title":"マージ","html_url":"https://github.com/sample/repo/pull/1","created_at":"2026-11-01T13:00:00Z","updated_at":"2026-11-01T15:10:00Z","merged_at":"2026-11-01T15:00:00Z"},{"number":2,"title":"却下","html_url":"https://github.com/sample/repo/pull/2","created_at":"2026-11-01T13:00:00Z","updated_at":"2026-11-01T15:10:00Z","merged_at":null},{"number":3,"title":"先週","html_url":"https://github.com/sample/repo/pull/3","created_at":"2026-11-01T13:00:00Z","updated_at":"2026-11-01T15:10:00Z","merged_at":"2026-11-01T14:59:59Z"}]`))
 	}))
 	defer server.Close()
-	c := Collector{server.Client(), server.URL, server.URL}
+	c := Collector{Client: server.Client(), GitHubBase: server.URL, ZennBase: server.URL}
 	root := t.TempDir()
 	if e := c.Refresh(context.Background(), root, "sample/repo", "writer", now); e != nil {
 		t.Fatal(e)
@@ -77,7 +77,7 @@ func TestIncompleteArticlesNotZero(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]any{"articles": []any{}, "total_count": 10, "next_page": nil})
 	}))
 	defer server.Close()
-	c := Collector{server.Client(), server.URL, server.URL}
+	c := Collector{Client: server.Client(), GitHubBase: server.URL, ZennBase: server.URL}
 	if _, e := c.publications(context.Background(), "writer", time.Now()); e == nil {
 		t.Fatal("truncated result counted as zero")
 	}
@@ -101,9 +101,48 @@ func TestNullableZennTotal(t *testing.T) {
 		w.Write([]byte(`{"articles":[],"total_count":null,"next_page":null}`))
 	}))
 	defer server.Close()
-	c := Collector{server.Client(), server.URL, server.URL}
+	c := Collector{Client: server.Client(), GitHubBase: server.URL, ZennBase: server.URL}
 	v, e := c.publications(context.Background(), "writer", time.Now())
 	if e != nil || len(v.Items) != 0 {
 		t.Fatalf("legitimate null total: %+v %v", v, e)
+	}
+}
+
+func TestDevToAndSameTime(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, JST)
+	fail := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/articles":
+			w.Write([]byte(`{"articles":[],"next_page":null}`))
+		case "/dev/api/articles":
+			if fail {
+				w.WriteHeader(503)
+				return
+			}
+			w.Write([]byte(`[{"id":1,"title":"a","user":{"username":"writer"},"url":"https://dev.to/writer/a","published_at":"2026-11-30T15:00:00Z"},{"id":2,"title":"b","user":{"username":"writer"},"url":"https://dev.to/writer/b","published_at":"2026-11-30T14:59:59Z"}]`))
+		default:
+			w.Write([]byte(`[{"number":1,"url":"","html_url":"https://github.com/sample/repo/pull/1","created_at":"2026-11-24T00:00:00Z","updated_at":"2026-11-25T03:00:00Z","merged_at":"2026-11-25T03:00:00Z"},{"number":2,"html_url":"https://github.com/sample/repo/pull/2","created_at":"2026-11-24T00:00:00Z","updated_at":"2026-11-25T03:00:01Z","merged_at":"2026-11-25T03:00:01Z"}]`))
+		}
+	}))
+	defer server.Close()
+	c := Collector{server.Client(), server.URL, server.URL, server.URL + "/dev"}
+	dir := filepath.Join(root, "feeds", "watch-metrics")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "devto.txt"), []byte("writer\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, fail = range []bool{false, true} {
+		err := c.Refresh(context.Background(), root, "sample/repo", "writer", now)
+		if (err != nil) != fail {
+			t.Fatal(err)
+		}
+		v, err := Read(root, now)
+		if err != nil || !v.DevTo.CurrentPeriod || v.DevTo.Stale != fail || v.Publications.Stale || len(v.DevTo.Data.Items) != 1 || len(v.DevTo.Data.Catalog) != 2 || *v.Development.Data.PreviousAtSameTime != 1 {
+			t.Fatalf("%+v %v", v, err)
+		}
 	}
 }

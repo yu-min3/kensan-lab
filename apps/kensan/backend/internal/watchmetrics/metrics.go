@@ -41,11 +41,12 @@ type Publications struct {
 	Items   []Article     `json:"items"`
 }
 type Development struct {
-	History     []PeriodCount `json:"history,omitempty"`
-	Week        string        `json:"week"`
-	Items       []Pull        `json:"items"`
-	Days        [7]int        `json:"days"`
-	MedianHours *float64      `json:"medianHours"`
+	PreviousAtSameTime *int          `json:"previousAtSameTime,omitempty"`
+	History            []PeriodCount `json:"history,omitempty"`
+	Week               string        `json:"week"`
+	Items              []Pull        `json:"items"`
+	Days               [7]int        `json:"days"`
+	MedianHours        *float64      `json:"medianHours"`
 }
 type Section[T any] struct {
 	Data          *T        `json:"data"`
@@ -59,16 +60,18 @@ type View struct {
 	Version      int                   `json:"version"`
 	Repo         string                `json:"repo"`
 	Zenn         string                `json:"zenn"`
+	DevToUser    string                `json:"devToUser,omitempty"`
+	DevTo        Section[Publications] `json:"devTo"`
 	Publications Section[Publications] `json:"publications"`
 	Development  Section[Development]  `json:"development"`
 }
 type Collector struct {
-	Client               *http.Client
-	GitHubBase, ZennBase string
+	Client                          *http.Client
+	GitHubBase, ZennBase, DevToBase string
 }
 
 func NewCollector() Collector {
-	return Collector{Client: &http.Client{Timeout: 20 * time.Second}, GitHubBase: "https://api.github.com", ZennBase: "https://zenn.dev"}
+	return Collector{Client: &http.Client{Timeout: 20 * time.Second}, GitHubBase: "https://api.github.com", ZennBase: "https://zenn.dev", DevToBase: "https://dev.to"}
 }
 func Periods(now time.Time) (time.Time, time.Time) {
 	n := now.In(JST)
@@ -160,9 +163,52 @@ func (c Collector) publications(ctx context.Context, user string, now time.Time)
 	}
 	return nil, fmt.Errorf("article pagination limit")
 }
+func (c Collector) devTo(ctx context.Context, user string, now time.Time) (*Publications, error) {
+	month, _ := Periods(now)
+	out := &Publications{Month: month.Format("2006-01"), Items: []Article{}}
+	seen := map[int]bool{}
+	for page := 1; page <= 20; page++ {
+		var items []struct {
+			ID    int       `json:"id"`
+			Title string    `json:"title"`
+			At    time.Time `json:"published_at"`
+			URL   string    `json:"url"`
+			User  struct {
+				Username string `json:"username"`
+			} `json:"user"`
+		}
+		if err := c.get(ctx, fmt.Sprintf("%s/api/articles?username=%s&per_page=100&page=%d", c.DevToBase, user, page), &items); err != nil {
+			return nil, err
+		}
+		if items == nil {
+			return nil, fmt.Errorf("invalid dev.to response")
+		}
+		for _, a := range items {
+			if a.ID <= 0 || a.Title == "" || a.At.IsZero() || !strings.EqualFold(a.User.Username, user) || !strings.HasPrefix(a.URL, "https://dev.to/") {
+				return nil, fmt.Errorf("invalid dev.to article")
+			}
+			if seen[a.ID] || a.At.After(now) {
+				continue
+			}
+			seen[a.ID] = true
+			article := Article{a.Title, a.URL, a.At}
+			out.Catalog = append(out.Catalog, article)
+			if !a.At.Before(month) {
+				out.Items = append(out.Items, article)
+			}
+		}
+		if len(items) < 100 {
+			return out, nil
+		}
+	}
+	return nil, fmt.Errorf("dev.to pagination limit")
+}
+
 func (c Collector) development(ctx context.Context, repo string, now time.Time) (*Development, error) {
 	_, week := Periods(now)
-	out := &Development{Week: week.Format("2006-01-02"), Items: []Pull{}}
+	previous := 0
+	previousStart, previousEnd := week.AddDate(0, 0, -7), now.AddDate(0, 0, -7)
+	out := &Development{PreviousAtSameTime: &previous, Week: week.Format("2006-01-02"), Items: []Pull{}}
 	seen := map[int]bool{}
 	start := week.AddDate(0, 0, -28)
 	for offset := 0; offset <= 4; offset++ {
@@ -201,6 +247,9 @@ func (c Collector) development(ctx context.Context, repo string, now time.Time) 
 			}
 			seen[p.Number] = true
 			out.History[int(p.Merged.Sub(start)/(7*24*time.Hour))].Count++
+			if !p.Merged.Before(previousStart) && !p.Merged.After(previousEnd) {
+				previous++
+			}
 			if p.Merged.Before(week) {
 				continue
 			}
@@ -256,6 +305,8 @@ func Read(root string, now time.Time) (View, error) {
 		return View{}, e
 	}
 	month, week := Periods(now)
+	v.DevTo.CurrentPeriod = v.DevTo.Data != nil && v.DevTo.Data.Month == month.Format("2006-01")
+	v.DevTo.Stale = v.DevTo.Error != "" || now.Sub(v.DevTo.UpdatedAt) > 3*time.Hour || v.DevTo.UpdatedAt.After(now.Add(time.Minute))
 	v.Publications.CurrentPeriod = v.Publications.Data != nil && v.Publications.Data.Month == month.Format("2006-01")
 	v.Development.CurrentPeriod = v.Development.Data != nil && v.Development.Data.Week == week.Format("2006-01-02")
 	v.Publications.Stale = v.Publications.Error != "" || now.Sub(v.Publications.UpdatedAt) > 3*time.Hour || v.Publications.UpdatedAt.After(now.Add(time.Minute))
@@ -317,6 +368,30 @@ func (c Collector) Refresh(ctx context.Context, root, repo, user string, now tim
 		v.Development.Data = data
 		v.Development.UpdatedAt = now
 		v.Development.Error = ""
+	}
+	// Keep the optional publishing account in the workspace, outside the image.
+	raw, configErr := r.ReadFile("feeds/watch-metrics/devto.txt")
+	account := strings.TrimSpace(string(raw))
+	if configErr == nil && valid(account) {
+		if account != v.DevToUser {
+			v.DevTo = Section[Publications]{}
+		}
+		v.DevToUser = account
+		v.DevTo.CheckedAt = now
+		if data, err := c.devTo(ctx, account, now); err != nil {
+			v.DevTo.Error = "dev.to の取得に失敗"
+			failed = true
+		} else {
+			v.DevTo.Data = data
+			v.DevTo.UpdatedAt = now
+			v.DevTo.Error = ""
+		}
+	} else if os.IsNotExist(configErr) {
+		v.DevToUser = ""
+		v.DevTo = Section[Publications]{}
+	} else {
+		v.DevTo = Section[Publications]{CheckedAt: now, Error: "dev.to の設定を確認してください"}
+		failed = true
 	}
 	b, e := json.MarshalIndent(v, "", "  ")
 	if e != nil {
