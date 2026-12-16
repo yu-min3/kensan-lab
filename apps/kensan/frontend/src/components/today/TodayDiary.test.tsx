@@ -44,7 +44,7 @@ it("shows only explicit intentions and keeps private diary text out of the dashb
   mount(true);
   await screen.findByText("散歩する");
   expect(screen.queryByText(/秘密/)).toBeNull();
-  expect(screen.getByRole("link", { name: "日記を開く" }).getAttribute("href")).toBe("/daily");
+  expect(screen.getByRole("link", { name: "日記を開く" }).getAttribute("href")).toBe("/daily?edit=1");
   fireEvent.click(screen.getByRole("button", { name: "今日やりたいことを編集" }));
   expect((screen.getByLabelText("今日やりたいこと（ダッシュボードに表示）") as HTMLTextAreaElement).value).toBe("散歩する");
   expect(screen.queryByText(/秘密/)).toBeNull();

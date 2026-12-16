@@ -339,3 +339,19 @@ func TestHeadlineUpgradeKeepsLegacyPendingJobs(t *testing.T) {
 		})
 	}
 }
+
+func TestLogCountsDoNotChangeAgentInput(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "projects/demo/README.md", "---\nstatus: active\n---\n## ログ\n- 2026-10-01: a\n- 2026-10-01: b\n- 2026-10-02: c\n- 2026-10-03: d\n")
+	v, err := collect(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ai, err := Collect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Projects) != 1 || v.Projects[0].LogCounts["2026-10-01"] != 2 || ai.Hash != v.Hash || ai.Projects[0].LogCounts != nil {
+		t.Fatalf("%+v", v)
+	}
+}
