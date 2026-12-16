@@ -21,15 +21,24 @@ absolute limits in both modes. Preserve the short access-token lifetime.
 | --- | --- |
 | Shared realm | Preserves client mappings and user management. A remembered login can follow a device off LAN after the external gate grants access |
 | Separate LAN realm, declined | Would duplicate client, routing and identity management for stronger separation |
-| Partial realm JSON via the existing Admin CLI | One editable policy for both environments. Startup import skips existing realms |
-| Additional reconciliation controller, declined | Adds a privileged runtime dependency for five settings already applied by bootstrap |
+| ConfigMap and PostSync Job | Startup import skips existing realms. The Job applies a small Admin API update after full sync. Explore uses the same data through its existing CLI |
+| Additional reconciliation controller, declined | Adds a privileged runtime dependency for five settings that change infrequently |
 
 ## Consequences
 
 The initial migration invalidates memory-only sessions and requires a database
 recovery plan. Subsequent restarts may interrupt login while the server recovers.
-Changing the policy file requires applying it to the existing realm. Disabling
-Remember Me can revoke remembered sessions.
+The one-time bootstrap provisions a confidential service account with the
+`kc-admin-api` client scope and `realm-management/manage-realm` on both its
+role mapping and token scope. This permission extends beyond session settings.
+Keep the client secret isolated in Vault and restrict changes to the Job and
+its inputs. The five-field check limits accidental updates, not the underlying
+Keycloak permission. The Job uses HTTPS to the internal gateway. Its backend
+hop follows the existing gateway policy.
+
+A failed hook does not roll back the realm. Manual changes outside Git can
+persist until the next full sync. Disabling Remember Me can revoke remembered
+sessions.
 
 [Current login behavior](../auth/gateway-oidc.md#keycloak-login) ·
 [Migration runbook](../bootstrapping/keycloak-migration.md) ·

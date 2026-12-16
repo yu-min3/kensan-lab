@@ -18,9 +18,12 @@ Keep a recovery path to the cluster and database independent of Keycloak.
    readiness check to recover. The production startup probe allows five minutes
    before a retry. If it stays down, check for overlapping writers, database
    connectivity and cluster health before proceeding. Keep the readiness gate.
-4. Apply just the session policy to the existing realm from a trusted terminal:
+4. Once the Pod is ready, set `VAULT_ADDR` and authenticate to Vault with write
+   access to the writer path. Provision the existing realm from a trusted terminal:
    `bash bootstrap/keycloak/setup.sh --session-only`. Confirm the target context.
-   Check the readback. Argo CD does not run this step. Fresh installs use setup.sh.
+   Fresh installs use setup.sh. Check [first sync](keycloak-bootstrap.md#first-sync)
+   for the bootstrap order, ExternalSecret readiness and PostSync recovery.
+   The hook applies and verifies the five configuration values.
    The shared realm offers Remember Me both on LAN and externally. Choose it only on
    personal devices. Both modes keep the 7-day idle and 30-day absolute timeouts.
 5. Verify a fresh browser login through the gateway and an independent OIDC client.
@@ -33,8 +36,8 @@ Keep a recovery path to the cluster and database independent of Keycloak.
 If migration or login fails, stop reconciliation and all Keycloak writers, restore the
 pre-upgrade database and matching Git revision together, then resume sync and verify
 discovery and login. Do not start 23 on the migrated schema. Restoring discards changes
-since backup. For a policy-only rollback, restore the captured realm settings and
-update the bootstrap policy before re-running it. Disabling Remember Me can invalidate
+since backup. For a policy-only rollback, revert the policy ConfigMap in Git and
+verify the next full sync. Disabling Remember Me can invalidate
 remembered sessions.
 
 See the [upgrade guide](https://www.keycloak.org/docs/latest/upgrading/) and

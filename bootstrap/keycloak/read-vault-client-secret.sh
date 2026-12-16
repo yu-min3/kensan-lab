@@ -24,9 +24,9 @@ keycloak_open_session() {
   trap keycloak_close_session EXIT
   # Accept the previous Pod environment during the upgrade.
   keycloak_exec sh -ec '
-    printf "%s\n" "${KC_BOOTSTRAP_ADMIN_PASSWORD:-${KEYCLOAK_ADMIN_PASSWORD:?}}" |
-      /opt/keycloak/bin/kcadm.sh config credentials --config "$1/kcadm.config" \
-        --server http://localhost:8080 --realm master --user admin
+    export KC_CLI_PASSWORD="${KC_BOOTSTRAP_ADMIN_PASSWORD:-${KEYCLOAK_ADMIN_PASSWORD:?}}"
+    exec /opt/keycloak/bin/kcadm.sh config credentials --config "$1/kcadm.config" \
+      --server http://localhost:8080 --realm master --user admin
   ' sh "$KC_CONFIG_DIR" </dev/null >/dev/null
 }
 

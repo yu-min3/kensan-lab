@@ -736,7 +736,8 @@ else
     -n >/dev/null
 fi
 
-kcadm update realms/kensan -n -f - < "${REPO_ROOT}/bootstrap/keycloak/session-policy.json"
+kubectl -n platform-auth-prod get configmap keycloak-session-policy \
+  -o 'go-template={{index .data "session-policy.json"}}' | kcadm update realms/kensan -n -f -
 
 # ---------------------------------------------------------------------------
 

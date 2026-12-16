@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-session-policy
+  namespace: platform-auth-prod
+data:
+  session-policy.json: |
+    {
+      "ssoSessionIdleTimeout": 604800,
+      "ssoSessionMaxLifespan": 2592000,
+      "rememberMe": true,
+      "ssoSessionIdleTimeoutRememberMe": 0,
+      "ssoSessionMaxLifespanRememberMe": 0
+    }
