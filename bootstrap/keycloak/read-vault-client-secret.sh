@@ -22,11 +22,11 @@ keycloak_open_session() {
     echo 'Unable to allocate a private Keycloak admin session' >&2; return 1;
   }
   trap keycloak_close_session EXIT
-  # KEYCLOAK_ADMIN_PASSWORD is already supplied to Keycloak via envFrom.
+  # Accept the previous Pod environment during the upgrade.
   keycloak_exec sh -ec '
-    printf "%s\n" "${KEYCLOAK_ADMIN_PASSWORD:?}" |
-      /opt/keycloak/bin/kcadm.sh config credentials --config "$1/kcadm.config" \
-        --server http://localhost:8080 --realm master --user admin
+    export KC_CLI_PASSWORD="${KC_BOOTSTRAP_ADMIN_PASSWORD:-${KEYCLOAK_ADMIN_PASSWORD:?}}"
+    exec /opt/keycloak/bin/kcadm.sh config credentials --config "$1/kcadm.config" \
+      --server http://localhost:8080 --realm master --user admin
   ' sh "$KC_CONFIG_DIR" </dev/null >/dev/null
 }
 

@@ -13,8 +13,10 @@ ADMIN_GROUP="platform-admin"
 DEV_GROUP="platform-dev"
 CLIENT_ID="vault"
 VAULT_HOSTNAME="vault.platform.yu-min3.com"
-SSO_SESSION_IDLE_SECONDS=259200   # 3 days
-SSO_SESSION_MAX_SECONDS=2592000  # 30 days
+if [[ $# -gt 1 || ( $# -eq 1 && ${1:-} != --session-only ) ]]; then
+  echo "Usage: $0 [--session-only]" >&2
+  exit 2
+fi
 
 for cmd in kubectl jq openssl; do
   command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }
@@ -24,6 +26,88 @@ echo "==> kubectl context: $KC_CONTEXT"
 echo "==> 続行する場合は Enter、違うなら Ctrl-C"
 read -r
 keycloak_open_session
+
+# Publish a client secret. Compare-and-set preserves concurrent
+# changes and prevents silently re-creating a deleted KV version.
+sync_client_to_vault() {
+  local client=$1 uuid=$2 path=$3 session_field=${4:-}
+  local current version old next session='' client_secret
+  if current=$(vault kv get -format=json -mount=secret "$path" 2>&1); then
+    version=$(printf '%s' "$current" | jq -er '.data.metadata.version | numbers | select(. > 0)')
+    old=$(printf '%s' "$current" | jq -ceS '.data.data | objects')
+    if [[ -n "$session_field" ]]; then
+      session=$(printf '%s' "$old" | jq -er --arg key "$session_field" '.[$key] | strings | select(length > 0)') || {
+        echo "Expected $session_field at secret/$path; restore the existing value before retrying" >&2
+        return 1
+      }
+    fi
+  elif [[ "$current" == "No value found at secret/data/$path" ]]; then
+    version=0
+    old='{}'
+    case "$session_field" in
+      cookie-secret) session=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n');;
+      session-secret) session=$(openssl rand -hex 32);;
+    esac
+  else
+    echo "Unable to read secret/$path; check Vault access and retry" >&2
+    return 1
+  fi
+  client_secret=$(keycloak_client_secret "$uuid")
+  # Build on existing fields so a sync never discards another consumer's data.
+  next=$(printf '%s' "$old" | jq -cSe --arg client "$client" --arg field "$session_field" \
+    --rawfile credential <(printf '%s' "$client_secret") --rawfile session <(printf '%s' "$session") '
+    .["client-id"] = $client | .["client-secret"] = $credential |
+    if $field != "" then .[$field] = $session else . end')
+  if [[ "$old" == "$next" ]]; then
+    echo "    secret/$path already current"
+    return
+  fi
+  printf '%s' "$next" | vault kv put -mount=secret -cas="$version" "$path" - >/dev/null
+  echo "    synced secret/$path"
+}
+
+# Provision only our own confidential client. Never elevate an unrelated client
+# that happens to have the same name. Reconcile partial runs without rotating keys.
+ensure_session_writer() {
+  local client=session-writer uuid scope management role service_user
+  scope=$(kcadm get client-scopes -r "$REALM" --fields id,name |
+    jq -er '[.[] | select(.name=="kc-admin-api")] | select(length==1) | .[0].id')
+  uuid=$(kcadm get clients -r "$REALM" -q "clientId=$client" --fields id,clientId |
+    jq -r --arg id "$client" '.[] | select(.clientId==$id) | .id')
+  if [[ -z $uuid ]]; then
+    uuid=$(kcadm create clients -r "$REALM" -i \
+      -s "clientId=$client" -s protocol=openid-connect -s enabled=true \
+      -s publicClient=false -s serviceAccountsEnabled=true -s fullScopeAllowed=false \
+      -s standardFlowEnabled=false -s implicitFlowEnabled=false -s directAccessGrantsEnabled=false \
+      -s 'attributes."kensan.owner"=session-policy')
+  fi
+  kcadm get "clients/$uuid" -r "$REALM" | jq -e '
+    .attributes["kensan.owner"] == "session-policy" and .enabled == true and
+    .protocol == "openid-connect" and .clientAuthenticatorType == "client-secret" and
+    .serviceAccountsEnabled == true and .fullScopeAllowed == false and
+    .publicClient == false and .standardFlowEnabled == false and
+    .implicitFlowEnabled == false and .directAccessGrantsEnabled == false' >/dev/null || {
+      echo "Unexpected session-writer configuration. Refusing to grant realm access." >&2
+      return 1
+    }
+  management=$(kcadm get clients -r "$REALM" -q clientId=realm-management --fields id,clientId |
+    jq -er '.[] | select(.clientId=="realm-management") | .id')
+  role=$(kcadm get "clients/$management/roles/manage-realm" -r "$REALM" |
+    jq -ce '[{id,name}]')
+  service_user=$(kcadm get "clients/$uuid/service-account-user" -r "$REALM" | jq -er '.id')
+  kcadm update "clients/$uuid/default-client-scopes/$scope" -r "$REALM" -n >/dev/null
+  # Both the service account and its token scope must include manage-realm.
+  printf '%s' "$role" | kcadm create "clients/$uuid/scope-mappings/clients/$management" -r "$REALM" -f - >/dev/null
+  printf '%s' "$role" | kcadm create "users/$service_user/role-mappings/clients/$management" -r "$REALM" -f - >/dev/null
+  sync_client_to_vault "$client" "$uuid" platform-auth/prod/keycloak-session-writer
+}
+
+if [[ ${1:-} == --session-only ]]; then
+  : "${VAULT_ADDR:?Set VAULT_ADDR and sign in to Vault}"
+  vault token lookup >/dev/null
+  ensure_session_writer
+  exit 0
+fi
 
 # === Realm 作成 ===
 echo ""
@@ -38,17 +122,15 @@ else
     -s "displayName=Kensan Lab" \
     -s loginWithEmailAllowed=true \
     -s registrationAllowed=false > /dev/null
+  # A fresh Keycloak 26 realm requires three characters by default. Match
+  # the configured bootstrap login without changing any existing realm.
+  kcadm get users/profile -r "$REALM" |
+    jq -ce --argjson length "${#USER_NAME}" '
+      (.attributes[] | select(.name=="username") | .validations.length.min)
+        |= ([., $length] | min)' |
+    kcadm update users/profile -r "$REALM" -n -f - >/dev/null
   echo "    realm '$REALM' created"
 fi
-
-# ADR-016 defines the inner identity session as idle 3 days / max 30 days.
-# This used to be an imperative Admin Console setting, which meant a recreated
-# realm silently fell back to Keycloak's 30 minute / 10 hour defaults. Reconcile
-# it on every run so bare metal and kind intentionally share the same policy.
-kcadm update "realms/$REALM" \
-  -s "ssoSessionIdleTimeout=$SSO_SESSION_IDLE_SECONDS" \
-  -s "ssoSessionMaxLifespan=$SSO_SESSION_MAX_SECONDS" > /dev/null
-echo "    SSO session policy: idle=3d, max=30d"
 
 # === Groups 作成 ===
 ensure_group() {
@@ -280,50 +362,12 @@ BACKSTAGE_CLIENT_UUID=$(ensure_oidc_client \
   "$BACKSTAGE_WEB_ORIGINS" \
   "https://$BACKSTAGE_HOSTNAME")
 
-# Publish the four current client secrets. Compare-and-set preserves concurrent
-# changes and prevents silently re-creating a deleted KV version.
-sync_client_to_vault() {
-  local client=$1 uuid=$2 path=$3 session_field=${4:-}
-  local current version old next session='' client_secret
-  if current=$(vault kv get -format=json -mount=secret "$path" 2>&1); then
-    version=$(printf '%s' "$current" | jq -er '.data.metadata.version | numbers | select(. > 0)')
-    old=$(printf '%s' "$current" | jq -ceS '.data.data | objects')
-    if [[ -n "$session_field" ]]; then
-      session=$(printf '%s' "$old" | jq -er --arg key "$session_field" '.[$key] | strings | select(length > 0)') || {
-        echo "Expected $session_field at secret/$path; restore the existing value before retrying" >&2
-        return 1
-      }
-    fi
-  elif [[ "$current" == "No value found at secret/data/$path" ]]; then
-    version=0
-    old='{}'
-    case "$session_field" in
-      cookie-secret) session=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n');;
-      session-secret) session=$(openssl rand -hex 32);;
-    esac
-  else
-    echo "Unable to read secret/$path; check Vault access and retry" >&2
-    return 1
-  fi
-  client_secret=$(keycloak_client_secret "$uuid")
-  # Build on existing fields so a sync never discards another consumer's data.
-  next=$(printf '%s' "$old" | jq -cSe --arg client "$client" --arg field "$session_field" \
-    --rawfile credential <(printf '%s' "$client_secret") --rawfile session <(printf '%s' "$session") '
-    .["client-id"] = $client | .["client-secret"] = $credential |
-    if $field != "" then .[$field] = $session else . end')
-  if [[ "$old" == "$next" ]]; then
-    echo "    secret/$path already current"
-    return
-  fi
-  printf '%s' "$next" | vault kv put -mount=secret -cas="$version" "$path" - >/dev/null
-  echo "    synced secret/$path"
-}
-
 if [[ -z ${VAULT_ADDR:-} ]]; then
-  echo 'Keycloak clients ready. App KV sync pending: set VAULT_ADDR, sign in to Vault, and rerun.'
+  echo 'Session writer and app KV sync pending: set VAULT_ADDR, sign in to Vault, and rerun.'
   exit 0
 fi
 vault token lookup >/dev/null
+ensure_session_writer
 sync_client_to_vault istio-gateway-platform "$GATEWAY_CLIENT_UUID" platform-auth/istio-gateway/platform cookie-secret
 sync_client_to_vault grafana "$GRAFANA_CLIENT_UUID" observability/grafana/oidc
 sync_client_to_vault argocd "$ARGOCD_CLIENT_UUID" security/argocd/oidc

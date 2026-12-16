@@ -15,12 +15,10 @@ data:
   #   - 外部: Cloudflare Tunnel（TLS は edge 終端、CF Access が前段ゲート）
   # この flip に全 OIDC client（oauth2-proxy / istio RequestAuthentication / argocd / grafana /
   # backstage / Vault OIDC config）の issuer 追随が必須（同一 PR + Vault は runtime write）。
-  KC_HOSTNAME: auth.yu-mins.com
-  KC_HOSTNAME_ADMIN: auth.yu-mins.com
+  KC_HOSTNAME: https://auth.yu-mins.com
   KC_HOSTNAME_STRICT: "true"
-  KC_HOSTNAME_STRICT_HTTPS: "true"
   KC_HTTP_ENABLED: "true"
-  KC_PROXY: "edge"
+  KC_PROXY_HEADERS: xforwarded
   KC_HEALTH_ENABLED: "true"
   KC_METRICS_ENABLED: "true"
-  KEYCLOAK_ADMIN: admin
+  KC_BOOTSTRAP_ADMIN_USERNAME: admin

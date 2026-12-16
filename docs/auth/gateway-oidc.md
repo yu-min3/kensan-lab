@@ -55,7 +55,7 @@ Corresponds to the rules in `kubernetes/network/istio/authorizationpolicy-gatewa
 
 | Host | Category | Allowed groups | Auth method |
 |---|---|---|---|
-| `auth.platform.yu-min3.com` | 1: bypass | (no claim check) | Keycloak itself |
+| `auth.yu-mins.com` | 1: bypass | (no claim check) | Keycloak itself |
 | `oauth2-proxy.platform.yu-min3.com` | 1: bypass | (no claim check) | Callback-only, not protected |
 | `vault.platform.yu-min3.com` | 1: bypass | (no claim check) | Vault native OIDC + Vault token |
 | `argocd.platform.yu-min3.com` | 1: bypass | (no claim check) | ArgoCD native OIDC + its own JWT |
@@ -101,32 +101,34 @@ Not recommended. This breaks the CLI for Vault/ArgoCD (see [ADR-010](../adr/010-
 
 ## SSO behavior
 
-### Single Sign-On (one login covers everything)
+### Keycloak login
 
-When Yu opens some UI for the first time in the morning:
+A protected request without a usable gateway cookie redirects to Keycloak.
+With an active SSO session the browser returns without a password prompt.
+Otherwise sign in and select **Remember Me** only on a trusted personal device.
 
-1. `backstage.platform.yu-min3.com` (say) → oauth2-proxy detects no cookie → 302 to Keycloak
-2. Keycloak login (Yu / password)
-3. oauth2-proxy sets a cookie (cookie_domain `.platform.yu-min3.com`)
-4. From then on, `prometheus.platform...`, `hubble.platform...`, `longhorn.platform...` all pass through on that one cookie (Grafana goes through its own native OIDC separately, but shares the same Keycloak session)
+| Setting | Behavior |
+| --- | --- |
+| Idle timeout | 7 days since the last authentication or token refresh |
+| Maximum lifetime | 30 days from login, including remembered sessions |
+| Remember Me | Keeps the Keycloak login cookie across browser restarts when selected |
+| Server restart | PostgreSQL retains online sessions. Explore uses disposable H2 storage |
+| Gateway | The cookie lasts up to 720 hours. Requests trigger a refresh after 4 minutes |
 
-Opening `vault.platform...`:
-1. The Vault UI sends the browser to "Login with OIDC"
-2. Vault redirects to Keycloak → **the Keycloak session is still alive**, so the login screen is skipped → a token is issued
-3. Into the Vault UI
+Each gateway cookie covers one configured domain. Native OIDC clients such as
+Grafana and Backstage keep their own sessions and can reuse the same Keycloak SSO.
+On external routes Cloudflare Access evaluates its own policy first. A remembered
+SSO session can still be used after that check.
 
-In practice, this means Yu logs into Keycloak once each morning and every UI is accessible from there.
+### Sign out
 
-### Single Logout (and its limits)
+The gateway sign-out endpoint clears its own cookie. Sign out of Keycloak and
+any independently authenticated applications as well. Closing the browser does
+not reliably end a session. Administrators can revoke the realm session to
+prevent further token refreshes.
 
-Hitting oauth2-proxy's `/sign_out` clears the cookie and logs out of Category 2/3 UIs. **However**, Vault sessions and ArgoCD sessions **survive unless killed individually** (each holds its own token surface).
-
-To log out completely:
-
-- Kill the realm session from the Keycloak admin console (invalidates it for every app on its next refresh)
-- Or log out of each app individually
-
-At homelab scale, just closing the laptop or letting cookies expire naturally is operationally sufficient.
+[Apply session settings](../bootstrapping/keycloak-bootstrap.md#session-configuration)
+· [Design decision](../adr/024-keycloak-session-persistence.md)
 
 ## Troubleshooting
 
