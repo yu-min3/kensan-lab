@@ -1,6 +1,4 @@
-# Production Organization Structure
-# This defines the actual teams and users in the platform
-
+# Local fixtures only. Production reads teams from Keycloak.
 # --- Groups: Teams and Roles ---
 apiVersion: backstage.io/v1alpha1
 kind: Group
@@ -25,17 +23,6 @@ spec:
 # Note: These are demo users. In production, use external auth provider (OIDC/SAML)
 
 # Platform Engineering Team Members
----
-apiVersion: backstage.io/v1alpha1
-kind: User
-metadata:
-  name: yu
-spec:
-  profile:
-    displayName: Yu Misaki
-    email: ymisaki00@gmail.com
-  memberOf: [platform-engineering]
-
 ---
 apiVersion: backstage.io/v1alpha1
 kind: User

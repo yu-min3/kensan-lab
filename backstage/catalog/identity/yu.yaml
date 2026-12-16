@@ -1,0 +1,10 @@
+# Local example only. Production reads identities from Keycloak.
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: yu
+spec:
+  profile:
+    displayName: yu-min3
+    email: yu@example.com
+  memberOf: [platform-engineering]

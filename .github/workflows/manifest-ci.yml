@@ -18,6 +18,8 @@ on:
       - "tests/test_explore_ci_paths.py"
       - "tests/test_keycloak_session_policy.py"
       - "bootstrap/keycloak/setup.sh"
+      - "bootstrap/keycloak/catalog-reader.sh"
+      - "tests/test_keycloak_catalog.py"
       - ".github/workflows/explore-ci.yml"
       - "scripts/cluster-watch/**"
       - ".github/workflows/manifest-ci.yml"
@@ -38,6 +40,8 @@ on:
       - "tests/test_explore_ci_paths.py"
       - "tests/test_keycloak_session_policy.py"
       - "bootstrap/keycloak/setup.sh"
+      - "bootstrap/keycloak/catalog-reader.sh"
+      - "tests/test_keycloak_catalog.py"
       - ".github/workflows/explore-ci.yml"
       - "scripts/cluster-watch/**"
       - ".github/workflows/manifest-ci.yml"
@@ -136,7 +140,8 @@ jobs:
       - run: python3 scripts/check-explore-ci-paths.py
       - run: python3 -m unittest discover -s tests -p test_explore_ci_paths.py
       - run: bash -n bootstrap/keycloak/setup.sh
-      - run: python3 -m unittest discover -s tests -p test_keycloak_session_policy.py
+      - run: bash -n bootstrap/keycloak/catalog-reader.sh
+      - run: python3 -m unittest discover -s tests -p 'test_keycloak_*.py'
 
   cluster-watch:
     name: Cluster Watch app state

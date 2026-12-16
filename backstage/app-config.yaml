@@ -81,7 +81,7 @@ catalog:
         - allow: [Template]
 
     # --- Local development: production catalog を読む ---
-    # (Backstage scaffold 由来の examples/ デモデータは削除済み。dev/prod で同じ実データを見る)
+    # Local fixtures. Production replaces the locations array.
     # File locations are relative to the backend execution directory
     # When running 'make dev', the working directory is packages/backend/dist/packages/backend
     # So we need to go up 5 levels: packages/backend/dist/packages/backend -> backstage-app/
@@ -94,6 +94,11 @@ catalog:
       target: ../../../../../catalog/organizations/*.yaml
       rules:
         - allow: [Group, User]
+
+    - type: file
+      target: ../../../../../catalog/identity/yu.yaml
+      rules:
+        - allow: [User]
 
   providers:
     github:

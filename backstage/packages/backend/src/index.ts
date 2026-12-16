@@ -36,6 +36,15 @@ backend.add(import('@backstage/plugin-auth-backend-module-oidc-provider'));
 backend.add(import('@backstage/plugin-auth-backend-module-guest-provider'));
 // See https://backstage.io/docs/auth/guest/provider
 
+// Only the production Deployment supplies the directory reader credential.
+// Local development and Explore keep their own fixtures.
+if (process.env.KEYCLOAK_CATALOG_CLIENT_SECRET) {
+  backend.add(
+    import('@backstage-community/plugin-catalog-backend-module-keycloak'),
+  );
+  backend.add(import('./modules/keycloakCatalog'));
+}
+
 // catalog plugin
 backend.add(import('@backstage/plugin-catalog-backend'));
 backend.add(import('@backstage/plugin-catalog-backend-module-github'));
