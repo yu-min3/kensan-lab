@@ -113,7 +113,7 @@ user fails closed at sign-in.
 | `catalog/organizations/teams.yaml` | Add `user:default/yu` with the real email and `platform-engineering` membership |
 
 Local development has no Gateway headers, so the guest provider is configured
-only in `app-config.development.yaml`. The production image does not load that
+only in `app-config.local.yaml`. The production image does not load that
 config, and the frontend uses `ProxiedSignInPage` on production hosts. The guest
 module's code may therefore ship in the bundle without a guest provider endpoint
 existing in production.

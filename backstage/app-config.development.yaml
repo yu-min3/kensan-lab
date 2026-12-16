@@ -1,5 +1,0 @@
-# Local development only. Production uses the OIDC provider from
-# app-config.kubernetes.yaml and does not expose the guest provider.
-auth:
-  providers:
-    guest: {}

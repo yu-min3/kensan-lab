@@ -1,0 +1,20 @@
+# Local fixtures only. Production reads teams from Keycloak.
+# --- Groups: Teams and Roles ---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform-engineering
+  description: Platform Engineering team responsible for infrastructure and tooling
+spec:
+  type: team
+  children: []
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: application-developers
+  description: Application development teams
+spec:
+  type: team
+  children: []

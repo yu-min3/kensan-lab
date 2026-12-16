@@ -79,7 +79,10 @@ install:
 	$(YARN) install
 
 .PHONY: dev
-dev: build-backend
+app-config.local.yaml:
+	cp app-config.local.example.yaml $@
+
+dev: app-config.local.yaml build-backend
 	@echo "Extracting backend bundle..."
 	@cd packages/backend/dist && tar -xzf bundle.tar.gz 2>/dev/null
 	@echo "Starting Backstage backend (with frontend on port 7007)..."
@@ -87,10 +90,9 @@ dev: build-backend
 	@echo ""
 	@echo "Press Ctrl+C to stop"
 	@echo ""
-	cd packages/backend/dist/packages/backend && \
-		NODE_OPTIONS=--no-node-snapshot node dist/index.cjs.js \
+	cd packages/backend && \
+		APP_CONFIG_backend_listen_host=127.0.0.1 NODE_ENV=development NODE_OPTIONS=--no-node-snapshot node dist/packages/backend/dist/index.cjs.js \
 		--config $(CURDIR)/app-config.yaml \
-		--config $(CURDIR)/app-config.development.yaml \
 		--config $(CURDIR)/app-config.local.yaml
 
 #==============================================================================
@@ -163,15 +165,17 @@ push-multiarch: build-backend login
 		.
 
 .PHONY: run
-run: build
+run: app-config.local.yaml build
 	@echo "Running container image for local testing..."
 	@echo "Access at: http://localhost:7007"
 	@echo ""
-	$(CONTAINER_RUNTIME) run --rm -it -p 7007:7007 \
-		-v $(CURDIR)/app-config.local.yaml:/app/app-config.local.yaml \
+	$(CONTAINER_RUNTIME) run --rm -it -p 127.0.0.1:7007:7007 \
+		-e NODE_ENV=development -w /app/packages/backend \
+		-v $(CURDIR)/catalog/local:/app/catalog/local:ro \
+		-v $(CURDIR)/app-config.local.yaml:/app/app-config.local.yaml:ro \
 		-e GITHUB_TOKEN="$(GITHUB_TOKEN)" \
 		$(FULL_IMAGE) \
-		node packages/backend --config app-config.yaml --config app-config.kubernetes.yaml --config app-config.local.yaml
+		node . --config /app/app-config.yaml --config /app/app-config.local.yaml
 
 .PHONY: clean
 clean:

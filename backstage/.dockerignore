@@ -16,7 +16,8 @@ plugins
 
 # Local config
 *.local.yaml
-app-config.local.yaml
+app-config.local.example.yaml
+catalog/local
 
 # Examples and docs (not needed in image)
 examples
