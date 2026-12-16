@@ -4,7 +4,11 @@ metadata:
   name: keycloak
   namespace: platform-auth-prod
 spec:
-  replicas: 1
+  replicas: 2
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
   selector:
     matchLabels:
       app: keycloak
@@ -14,19 +18,33 @@ spec:
         app: keycloak
     spec:
       affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app: keycloak
+            topologyKey: kubernetes.io/hostname
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
               - matchExpressions:
-                  - key: hardware-class
+                  - key: kubernetes.io/hostname
                     operator: In
                     values:
-                      - high-performance
+                      - m4neo
+                      - sense
       containers:
       - name: keycloak
         image: quay.io/keycloak/keycloak:23.0
         args:
         - start
+        env:
+        - name: KC_CACHE
+          value: ispn
+        - name: KC_CACHE_STACK
+          value: kubernetes
+        - name: JAVA_OPTS_APPEND
+          value: "-Djgroups.dns.query=keycloak-discovery.platform-auth-prod.svc.cluster.local"
         envFrom:
         - configMapRef:
             name: keycloak-env-config
@@ -35,6 +53,10 @@ spec:
         ports:
         - name: http
           containerPort: 8080
+        - name: tcp-jgroups
+          containerPort: 7800
+        - name: tcp-fd
+          containerPort: 57800
         readinessProbe:
           httpGet:
             path: /health/ready

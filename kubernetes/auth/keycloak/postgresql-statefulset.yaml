@@ -19,10 +19,11 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
               - matchExpressions:
-                  - key: hardware-class
+                  - key: kubernetes.io/hostname
                     operator: In
                     values:
-                      - high-performance
+                      - m4neo
+                      - sense
       containers:
       - name: postgresql
         image: postgres:16-alpine

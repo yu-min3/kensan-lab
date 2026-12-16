@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak-discovery
+  namespace: platform-auth-prod
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: keycloak
+  ports:
+  - name: tcp-jgroups
+    port: 7800
+    targetPort: tcp-jgroups
+  - name: tcp-fd
+    port: 57800
+    targetPort: tcp-fd
