@@ -33,7 +33,7 @@ spec:
             path: config.yaml
       containers:
       - name: backstage
-        image: ghcr.io/yu-min3/kensan-lab/backstage@sha256:c409c5d64acc7313c708b53b404543ba9d73d06b65bb7e1717bbf5ee7af58a93
+        image: ghcr.io/yu-min3/kensan-lab/backstage@sha256:72e0b2782486797810cecf43b080386b0f14a5b3582a558ccde4b21d308a4f42
         imagePullPolicy: Always
         volumeMounts:
         - name: external-service-access
@@ -79,6 +79,11 @@ spec:
             secretKeyRef:
               name: backstage-secret
               key: AUTH_OIDC_CLIENT_SECRET
+        - name: KEYCLOAK_CATALOG_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: backstage-catalog-reader
+              key: KEYCLOAK_CATALOG_CLIENT_SECRET
         - name: AUTH_SESSION_SECRET
           valueFrom:
             secretKeyRef:
