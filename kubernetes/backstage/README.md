@@ -18,6 +18,53 @@ The Internal Developer Platform (IDP) surface — service catalog, TechDocs, and
 
 Source code lives at [`backstage/`](https://github.com/yu-min3/kensan-lab/tree/main/backstage) (integrated in this repo, not a separate one); scaffolding templates at [`backstage/templates/`](https://github.com/yu-min3/kensan-lab/tree/main/backstage/templates).
 
+## Keycloak directory
+
+The production backend imports the kensan realm every five minutes. Sign-in
+keeps the OIDC email resolver. The directory client uses client credentials
+and only needs query-groups, query-users and view-users on realm-management.
+The reader can see the realm directory. The catalog imports a subset.
+Keep the admin client resolution in `backstage/package.json` until the provider
+ships a compatible client. Version 26.3.4 requests `//admin/serverinfo`, which
+Keycloak 26.8.3 rejects. Check group imports and removal after upgrades.
+
+- Add enabled users with a verified, unique email to the top-level
+  `backstage-users` group. Permission checks are disabled in this installation,
+  so grant this only to trusted users. Existing sessions may outlive changes.
+- Create top-level groups named `team-<slug>`. For instance,
+  `team-platform-engineering` owns catalog entries as `platform-engineering`.
+  Assign members directly. Reserve `backstage-users` as an access group.
+  Use lowercase catalog-compatible usernames and slugs (up to 63 characters).
+  A user's optional `backstageDisplayName` attribute overrides the login name.
+- Platform privilege groups remain independent. Local development and Explore
+  share the demo catalog. Do not configure the reader in those environments.
+
+### Rollout
+
+1. After upgrading to Keycloak 26, run [the directory bootstrap](https://github.com/yu-min3/kensan-lab/blob/main/bootstrap/keycloak/README.md#backstage-directory-on-keycloak-26)
+   with `--catalog-only` and Vault available. Verify the reader roles and initial membership in Keycloak.
+   Confirm the user's email is verified and matches the login claim.
+2. Sync the reader ExternalSecret and check Ready. The current image keeps
+   its existing Deployment until the new release is ready.
+3. In the image promotion PR, add this required variable to the Backstage
+   container together with the new digest. Restart pods after credential rotation.
+
+   ```yaml
+   - name: KEYCLOAK_CATALOG_CLIENT_SECRET
+     valueFrom:
+       secretKeyRef:
+         name: backstage-catalog-reader
+         key: KEYCLOAK_CATALOG_CLIENT_SECRET
+   ```
+
+
+   Check provider processing, owner links and fresh sign-in. If an old static
+   location still owns an entity, resolve the source conflict before proceeding.
+   Check that an unassigned user cannot sign in. Removing directory membership
+   takes a successful sync. Revoke sessions in the IdP for urgent offboarding.
+4. If the transition fails, restore the previous image and Deployment together.
+   Keep a separate operator session until the new login has been verified.
+
 ## Golden Path: form → running app
 
 ```mermaid

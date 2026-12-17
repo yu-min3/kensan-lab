@@ -30,11 +30,20 @@ backend.add(import('@backstage/plugin-techdocs-backend'));
 // auth plugin
 backend.add(import('@backstage/plugin-auth-backend'));
 backend.add(import('@backstage/plugin-auth-backend-module-oidc-provider'));
-// Guest is configured only by app-config.development.yaml. Production has no
+// Guest is configured only by app-config.local.yaml. Production has no
 // guest provider endpoint.
 // See https://backstage.io/docs/backend-system/building-backends/migrating#the-auth-plugin
 backend.add(import('@backstage/plugin-auth-backend-module-guest-provider'));
 // See https://backstage.io/docs/auth/guest/provider
+
+// Only the production Deployment supplies the directory reader credential.
+// Local development and Explore share the demo catalog.
+if (process.env.KEYCLOAK_CATALOG_CLIENT_SECRET) {
+  backend.add(
+    import('@backstage-community/plugin-catalog-backend-module-keycloak'),
+  );
+  backend.add(import('./modules/keycloakCatalog'));
+}
 
 // catalog plugin
 backend.add(import('@backstage/plugin-catalog-backend'));

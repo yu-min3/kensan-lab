@@ -6,15 +6,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/read-vault-client-secret.sh"
 
 REALM="kensan"
 USER_NAME="yu"
-USER_EMAIL="ymisaki00@gmail.com"
-USER_FIRST="Yu"
-USER_LAST="Misaki"
+USER_FIRST="yu"
+USER_LAST="min3"
 ADMIN_GROUP="platform-admin"
 DEV_GROUP="platform-dev"
 CLIENT_ID="vault"
 VAULT_HOSTNAME="vault.platform.yu-min3.com"
-if [[ $# -gt 1 || ( $# -eq 1 && ${1:-} != --session-only ) ]]; then
-  echo "Usage: $0 [--session-only]" >&2
+if [[ $# -gt 1 || ( $# -eq 1 && ${1:-} != --session-only && ${1:-} != --catalog-only ) ]]; then
+  echo "Usage: $0 [--session-only | --catalog-only]" >&2
   exit 2
 fi
 
@@ -109,6 +108,74 @@ if [[ ${1:-} == --session-only ]]; then
   exit 0
 fi
 
+# === Groups 作成 ===
+ensure_group() {
+  local g="$1"
+  echo ""
+  echo "==> Ensuring group '$g' in realm '$REALM'..."
+  local existing
+  existing=$(kcadm get groups -r "$REALM" --fields name \
+    | jq -r --arg g "$g" '.[] | select(.name == $g) | .name')
+  if [ -n "$existing" ]; then
+    echo "    group '$g' already exists, skip"
+  else
+    kcadm create groups -r "$REALM" -s "name=$g" > /dev/null
+    echo "    group '$g' created"
+  fi
+}
+
+# Backstage directory access is independent of the session writer.
+ensure_catalog_groups() {
+  ensure_group backstage-users
+  ensure_group team-platform-engineering
+  ensure_group team-application-developers
+}
+
+ensure_catalog_reader() {
+  local client=backstage-catalog uuid scope management account roles
+  scope=$(kcadm get client-scopes -r "$REALM" --fields id,name |
+    jq -er '[.[] | select(.name=="kc-admin-api")] | select(length==1) | .[0].id')
+  uuid=$(kcadm get clients -r "$REALM" -q "clientId=$client" --fields id,clientId |
+    jq -er --arg id "$client" 'map(select(.clientId==$id)) |
+      if length == 0 then "" elif length == 1 then .[0].id else error("Duplicate catalog client") end')
+  if [[ -z $uuid ]]; then
+    uuid=$(kcadm create clients -r "$REALM" -i \
+      -s "clientId=$client" -s protocol=openid-connect -s enabled=true \
+      -s publicClient=false -s serviceAccountsEnabled=true -s fullScopeAllowed=false \
+      -s standardFlowEnabled=false -s implicitFlowEnabled=false -s directAccessGrantsEnabled=false \
+      -s 'attributes."kensan.owner"=backstage-catalog')
+  fi
+  kcadm get "clients/$uuid" -r "$REALM" | jq -e '
+    .attributes["kensan.owner"] == "backstage-catalog" and .enabled == true and
+    .protocol == "openid-connect" and .clientAuthenticatorType == "client-secret" and
+    .serviceAccountsEnabled == true and .fullScopeAllowed == false and
+    .publicClient == false and .standardFlowEnabled == false and
+    .implicitFlowEnabled == false and .directAccessGrantsEnabled == false' >/dev/null || {
+      echo "Unexpected backstage-catalog configuration. Refusing to grant directory access." >&2
+      return 1
+    }
+  management=$(kcadm get clients -r "$REALM" -q clientId=realm-management --fields id,clientId |
+    jq -er '.[] | select(.clientId=="realm-management") | .id')
+  roles=$(kcadm get "clients/$management/roles" -r "$REALM" --fields id,name |
+    jq -ce '[.[] | select(.name=="query-groups" or .name=="query-users" or .name=="view-users") | {id,name}]
+      | select(length==3)')
+  account=$(kcadm get "clients/$uuid/service-account-user" -r "$REALM" | jq -er '.id')
+  kcadm update "clients/$uuid/default-client-scopes/$scope" -r "$REALM" -n >/dev/null
+  local mapping
+  for mapping in "clients/$uuid/scope-mappings" "users/$account/role-mappings"; do
+    printf '%s' "$roles" | kcadm create "$mapping/clients/$management" -r "$REALM" -f - >/dev/null
+  done
+  sync_client_to_vault "$client" "$uuid" backstage/catalog-reader
+}
+
+if [[ ${1:-} == --catalog-only ]]; then
+  : "${VAULT_ADDR:?Set VAULT_ADDR and sign in to Vault}"
+  vault token lookup >/dev/null
+  ensure_catalog_groups
+  ensure_catalog_reader
+  exit 0
+fi
+
 # === Realm 作成 ===
 echo ""
 echo "==> Ensuring realm '$REALM'..."
@@ -132,23 +199,9 @@ else
   echo "    realm '$REALM' created"
 fi
 
-# === Groups 作成 ===
-ensure_group() {
-  local g="$1"
-  echo ""
-  echo "==> Ensuring group '$g' in realm '$REALM'..."
-  local existing
-  existing=$(kcadm get groups -r "$REALM" --fields name \
-    | jq -r --arg g "$g" '.[] | select(.name == $g) | .name')
-  if [ -n "$existing" ]; then
-    echo "    group '$g' already exists, skip"
-  else
-    kcadm create groups -r "$REALM" -s "name=$g" > /dev/null
-    echo "    group '$g' created"
-  fi
-}
 ensure_group "$ADMIN_GROUP"
 ensure_group "$DEV_GROUP"
+ensure_catalog_groups
 
 # === User 作成 ===
 echo ""
@@ -158,15 +211,16 @@ USER_ID=$(kcadm get users -r "$REALM" --query "username=$USER_NAME" --query exac
 if [[ -n "$USER_ID" ]]; then
   echo "    existing user; preserving password and memberships"
 else
+  : "${KENSAN_USER_EMAIL:?Set KENSAN_USER_EMAIL to the verified login email for the new user}"
   : "${KENSAN_OP_VAULT:?Set KENSAN_OP_VAULT to the dedicated 1Password vault}"
   # Create user, credential and membership in one request. A failed lookup
   # must never result in a passwordless user that a retry would skip.
   user_json=$(op read --no-newline "op://${KENSAN_OP_VAULT}/keycloak-user-yu/password" |
-    jq -Rsec --arg user "$USER_NAME" --arg email "$USER_EMAIL" --arg first "$USER_FIRST" \
+    jq -Rsec --arg user "$USER_NAME" --arg email "$KENSAN_USER_EMAIL" --arg first "$USER_FIRST" \
       --arg last "$USER_LAST" --arg group "/$ADMIN_GROUP" '
         select(length > 0) |
         {username:$user, email:$email, firstName:$first, lastName:$last,
-         enabled:true, emailVerified:true, groups:[$group],
+         enabled:true, emailVerified:true, groups:[$group, "/backstage-users", "/team-platform-engineering"],
          credentials:[{type:"password", temporary:false, value:.}] }')
   printf '%s' "$user_json" | kcadm create users -r "$REALM" -f - >/dev/null
   unset user_json
@@ -363,11 +417,12 @@ BACKSTAGE_CLIENT_UUID=$(ensure_oidc_client \
   "https://$BACKSTAGE_HOSTNAME")
 
 if [[ -z ${VAULT_ADDR:-} ]]; then
-  echo 'Session writer and app KV sync pending: set VAULT_ADDR, sign in to Vault, and rerun.'
+  echo 'Session writer, catalog reader and app KV sync pending: set VAULT_ADDR, sign in to Vault, and rerun.'
   exit 0
 fi
 vault token lookup >/dev/null
 ensure_session_writer
+ensure_catalog_reader
 sync_client_to_vault istio-gateway-platform "$GATEWAY_CLIENT_UUID" platform-auth/istio-gateway/platform cookie-secret
 sync_client_to_vault grafana "$GRAFANA_CLIENT_UUID" observability/grafana/oidc
 sync_client_to_vault argocd "$ARGOCD_CLIENT_UUID" security/argocd/oidc
