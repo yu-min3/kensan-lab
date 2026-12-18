@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, ApiError, dailyPath, dailySkeleton, todayISO } from "../../lib/api";
@@ -57,6 +57,7 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   setBase({content,mtime});setDraft(text);save.reset();setEditing(true);onEditing(true);
  }
  const intentions=readIntentions(file.data?.content??"");
+ const newTaskInput=useRef<HTMLInputElement>(null);
  const addKey=storageKey+":new";
  const [adding,setAdding]=useState(()=>{try{return sessionStorage.getItem(addKey)??"";}catch{return "";}});
  useEffect(()=>{if(adding)onEditing(true);},[onEditing]);
@@ -76,8 +77,8 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   },
   onMutate:()=>onBusy(true),
   onSuccess:async(_, {added})=>{
-   if(added)changeNew("");
    await Promise.all([client.invalidateQueries({queryKey:["file",path]}),client.invalidateQueries({queryKey:["dailyList"]})]);
+   if(added)changeNew("");
   },
   onError:()=>{void file.refetch();},
   onSettled:()=>onBusy(false),
@@ -108,9 +109,11 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   </div>
    {!recoverable&&<form className="flex gap-2" onSubmit={e=>{
     e.preventDefault();
-    if(adding.trim()&&!update.isPending)update.mutate({text:[intentions,"- [ ] "+adding.trim()].filter(Boolean).join("\n"),added:true});
+    if(!adding.trim()||update.isPending)return;
+    newTaskInput.current?.focus();
+    update.mutate({text:[intentions,"- [ ] "+adding.trim()].filter(Boolean).join("\n"),added:true});
    }}>
-    <input aria-label="新しい予定" placeholder="やりたいことを追加" className="min-w-0 flex-1 ds-control border border-border bg-background rounded-md px-3" disabled={update.isPending} value={adding}
+    <input ref={newTaskInput} aria-label="新しい予定" placeholder="やりたいことを追加" className="min-w-0 flex-1 ds-control border border-border bg-background rounded-md px-3" readOnly={update.isPending} value={adding}
       onChange={e=>{changeNew(e.target.value);}}/>
     <Button type="submit" variant="outline" disabled={update.isPending||!adding.trim()}>＋ 追加</Button>
    </form>}
