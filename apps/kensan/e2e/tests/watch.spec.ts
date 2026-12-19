@@ -156,21 +156,39 @@ test("予定を追加・完了・取り消ししても日記と他の節を保�
  await page.clock.install({time:new Date("2031-05-12T03:00:00Z")});
  await seedDashboardDay(page,"2031-05-12","---\ntype: daily\n---\n## 今日やりたいこと\n\n- 読書\n\n## 日記\n\n非公開の本文\n\n## 他の節\n\n保つ\n");
  await page.goto("/");
- await page.getByLabel("新しい予定").fill("散歩");
+ const input=page.getByLabel("新しい予定");
+ await input.fill("散歩");
  await page.getByRole("button",{name:"＋ 追加"}).click();
+ await expect(input).toHaveValue("");
+ await expect(input).toBeFocused();
+ await page.keyboard.insertText("買い物");
+ await page.keyboard.press("Enter");
+ await expect(input).toHaveValue("");
+ await expect(input).toBeFocused();
  const task=page.getByRole("checkbox",{name:"散歩"});
  await task.click();await expect(task).toBeChecked();
- await expect(page.getByText("1 / 2 完了")).toBeVisible();
+ await expect(page.getByText("1 / 3 完了")).toBeVisible();
  await page.reload();await expect(task).toBeChecked();
  await task.click();await expect(task).not.toBeChecked();
  await expect(page.getByText("非公開の本文")).toHaveCount(0);
  const read=async()=>(await (await page.request.get("/api/v1/files/daily/2031/05/12.md")).json()).content;
- expect(await read()).toContain("- 読書\n- [ ] 散歩\n\n## 日記\n\n非公開の本文\n\n## 他の節\n\n保つ");
+ expect(await read()).toContain("- 読書\n- [ ] 散歩\n- [ ] 買い物\n\n## 日記\n\n非公開の本文\n\n## 他の節\n\n保つ");
  await page.getByRole("link",{name:"日記を開く"}).click();
  await expect(page.locator(".ProseMirror").first()).toBeFocused();
  await page.keyboard.type(" added");
  await page.getByRole("button",{name:"編集を終える"}).click();
  await expect.poll(read).toContain("非公開の本文 added");
+});
+
+test("日記のない日も最初の予定から連続入力できる",async({page})=>{
+ await page.clock.install({time:new Date("2034-02-03T03:00:00Z")});
+ await page.goto("/");
+ const input=page.getByLabel("新しい予定");
+ await input.fill("読書");
+ await input.press("Enter");
+ await expect(page.getByRole("checkbox",{name:"読書"})).toBeVisible();
+ await expect(input).toHaveValue("");
+ await expect(input).toBeFocused();
 });
 
 test("未作成の日記は直接入力でき、保存するまで作成しない",async({page})=>{

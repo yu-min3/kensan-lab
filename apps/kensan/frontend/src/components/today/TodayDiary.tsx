@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, ApiError, dailyPath, dailySkeleton, todayISO } from "../../lib/api";
@@ -57,6 +57,7 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   setBase({content,mtime});setDraft(text);save.reset();setEditing(true);onEditing(true);
  }
  const intentions=readIntentions(file.data?.content??"");
+ const newTaskInput=useRef<HTMLInputElement>(null);
  const addKey=storageKey+":new";
  const [adding,setAdding]=useState(()=>{try{return sessionStorage.getItem(addKey)??"";}catch{return "";}});
  useEffect(()=>{if(adding)onEditing(true);},[onEditing]);
@@ -76,19 +77,21 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   },
   onMutate:()=>onBusy(true),
   onSuccess:async(_, {added})=>{
-   if(added)changeNew("");
    await Promise.all([client.invalidateQueries({queryKey:["file",path]}),client.invalidateQueries({queryKey:["dailyList"]})]);
+   if(added)changeNew("");
   },
   onError:()=>{void file.refetch();},
   onSettled:()=>onBusy(false),
  });
+ // Keep the input mounted while the newly created daily file is fetched.
+ const loading=file.isPending&&!update.isPending;
  return editing?<form className="ds-stack" onSubmit={e=>{e.preventDefault();if(!save.isPending){onBusy(true);save.mutate();}}}>
   <label htmlFor={`intentions-${date}`} className="text-sm">{label}（ダッシュボードに表示）</label>
   <textarea id={`intentions-${date}`} value={draft} rows={4} autoFocus disabled={save.isPending} placeholder="例：午前は記事を書く。午後は散歩に出る。" className="w-full rounded-md border border-border bg-card p-3 text-base focus-visible:ring-2 focus-visible:ring-ring"
    onChange={e=>{const text=e.target.value;setDraft(text);try{sessionStorage.setItem(storageKey,JSON.stringify({text,mtime:base?.mtime??""}));setRecoverable(true);}catch{/* Optional cache. */}}}/>
   <div className="flex flex-wrap gap-2"><Button type="submit" variant="primary" className="min-h-11" loading={save.isPending}>保存する</Button><Button type="button" variant="ghost" className="min-h-11" disabled={save.isPending} onClick={()=>{try{sessionStorage.removeItem(storageKey);}catch{/* Optional cache. */}setRecoverable(false);setEditing(false);onEditing(false);}}>キャンセル</Button></div>
   {save.isError&&<div className="ds-stack"><p role="alert" className="text-sm text-destructive">保存できませんでした。入力は残っています。最新の内容を取り込んでから、保存をやり直せます。</p><Button type="button" variant="outline" className="min-h-11" onClick={async()=>{const latest=await file.refetch();if(latest.isError||!latest.data)return;const mtime=latest.data.doc.mtime;setBase({content:latest.data.content,mtime});try{sessionStorage.setItem(storageKey,JSON.stringify({text:draft,mtime}));}catch{/* Optional cache. */}save.reset();}}>入力を残して最新の内容を取り込む</Button></div>}
- </form>:file.isPending?<Skeleton className="h-20 w-full"/>:file.isError&&!missing?<ErrorState error={file.error} onRetry={()=>file.refetch()}/>:<>
+ </form>:loading?<Skeleton className="h-20 w-full"/>:file.isError&&!missing?<ErrorState error={file.error} onRetry={()=>file.refetch()}/>:<>
   <div aria-label={label+"の本文"} className="ds-stack min-w-0">
    {rows.tasks.length>0&&<div><div className="flex justify-between text-sm text-muted-foreground"><span className="font-mono tnum">{done} / {rows.tasks.length} 完了</span><span>残り {rows.tasks.length-done} 件</span></div>
     <div role="progressbar" aria-label="予定の進捗" aria-valuemin={0} aria-valuemax={rows.tasks.length} aria-valuenow={done} className="w-full mt-2 h-2 rounded-full bg-muted overflow-hidden">
@@ -108,9 +111,11 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   </div>
    {!recoverable&&<form className="flex gap-2" onSubmit={e=>{
     e.preventDefault();
-    if(adding.trim()&&!update.isPending)update.mutate({text:[intentions,"- [ ] "+adding.trim()].filter(Boolean).join("\n"),added:true});
+    if(!adding.trim()||update.isPending)return;
+    newTaskInput.current?.focus();
+    update.mutate({text:[intentions,"- [ ] "+adding.trim()].filter(Boolean).join("\n"),added:true});
    }}>
-    <input aria-label="新しい予定" placeholder="やりたいことを追加" className="min-w-0 flex-1 ds-control border border-border bg-background rounded-md px-3" disabled={update.isPending} value={adding}
+    <input ref={newTaskInput} aria-label="新しい予定" placeholder="やりたいことを追加" className="min-w-0 flex-1 ds-control border border-border bg-background rounded-md px-3" readOnly={update.isPending} value={adding}
       onChange={e=>{changeNew(e.target.value);}}/>
     <Button type="submit" variant="outline" disabled={update.isPending||!adding.trim()}>＋ 追加</Button>
    </form>}
