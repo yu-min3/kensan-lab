@@ -44,12 +44,13 @@ git worktree add ~/kensan-lab.worktrees/<name> -b <branch-name> origin/main
 
 # 3. その worktree dir で作業 / commit
 cd ~/kensan-lab.worktrees/<name>
-ln -s CLAUDE.md AGENTS.md   # Codex 用 symlink (gitignored) を再作成。忘れると codex review が規約なしで走る
+cat .github/pull_request_template.md .claude/rules/collaboration.md
 # ... edit, commit ...
 
 # 4. push + PR (worktree dir から)
 git push -u origin <branch-name>
-gh pr create ...
+# テンプレートに沿って temp/pr.md に記入し、検証結果を含める
+gh pr create --base main --title "<title>" --body-file temp/pr.md
 
 # 5. PR merge 後、worktree を片付ける
 cd <元 repo の path>
