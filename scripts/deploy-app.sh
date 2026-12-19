@@ -132,22 +132,25 @@ $APP の新しいイメージを本番に反映するため、Argo CD が参照�
 EOF
   )
 fi
-if ! gh pr create --base main --head "$BRANCH" --title "deploy($APP): $VERSION" --body-file - <<<"$PR_BODY"; then
+if PR_URL=$(gh pr create --base main --head "$BRANCH" --title "deploy($APP): $VERSION" --body-file - <<<"$PR_BODY"); then
+  echo "$PR_URL"
+else
   # 別の親ブランチを持つ積み上げ PR は出荷対象にしない。
-  existing=$(gh pr view "$BRANCH" --json state,baseRefName,isCrossRepository,body \
-    --jq 'select(.state == "OPEN" and .baseRefName == "main" and .isCrossRepository == false) | "open:" + .body') \
+  PR_URL=$(gh pr view "$BRANCH" --json state,baseRefName,isCrossRepository,url \
+    --jq 'select(.state == "OPEN" and .baseRefName == "main" and .isCrossRepository == false) | .url') \
     || die "PR 作成に失敗"
-  [[ "$existing" == open:* ]] || die "main 向けの既存 PR を確認できません"
-  if [[ "$existing" != "open:$PR_BODY" ]] && { $AUTO_MERGE || [[ -n ${PR_BODY_FILE:-} ]]; }; then
-    die "既存 PR の本文が異なるため、上書きもマージもせず停止しました。内容を確認してください"
+  [[ -n "$PR_URL" ]] || die "main 向けの既存 PR を確認できません"
+  if $AUTO_MERGE || [[ -n ${PR_BODY_FILE:-} ]]; then
+    existing=$(gh pr view "$PR_URL" --json body --jq .body) || die "既存 PR の本文を確認できません"
+    [[ "$existing" == "$PR_BODY" ]] || die "既存 PR の本文が異なるため、上書きもマージもせず停止しました。内容を確認してください"
   fi
-  echo "  (既存 PR の本文は維持)"
+  echo "  (既存 PR の本文は維持) $PR_URL"
 fi
 
 # 6. merge (optional) → ArgoCD auto-sync
 if $AUTO_MERGE; then
   step "gh pr merge --squash"
-  gh pr merge "$BRANCH" --squash --delete-branch=false
+  gh pr merge "${PR_URL:?PR URL が必要です}" --match-head-commit "$(git -C "$REPO_ROOT" rev-parse HEAD)" --squash --delete-branch=false
   echo "✓ merge 完了。ArgoCD(app-$APP) が main を sync して反映します"
   echo "  確認: kubectl -n app-$APP rollout status deploy/$APP"
 else
