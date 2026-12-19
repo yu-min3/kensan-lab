@@ -55,6 +55,7 @@ if [[ -n ${PR_BODY_FILE:-} ]]; then
   for section in Why 概要 検証結果; do
     grep -qx "## $section" <<<"$PR_BODY" || die "PR 本文に ## $section が必要です"
   done
+  "$SCRIPT_DIR/check-pr-mermaid.py" - <<<"$PR_BODY"
 fi
 command -v gh >/dev/null      || die "gh CLI が必要"
 docker buildx version >/dev/null 2>&1 || die "docker buildx が必要"
@@ -145,6 +146,10 @@ else
     [[ "$existing" == "$PR_BODY" ]] || die "既存 PR の本文が異なるため、上書きもマージもせず停止しました。内容を確認してください"
   fi
   echo "  (既存 PR の本文は維持) $PR_URL"
+fi
+
+if [[ -n ${PR_BODY_FILE:-} ]]; then
+  "$SCRIPT_DIR/check-pr-mermaid.py" - --pr "$PR_URL" <<<"$PR_BODY"
 fi
 
 # 6. merge (optional) → ArgoCD auto-sync
