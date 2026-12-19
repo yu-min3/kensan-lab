@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sense-longhorn-disk
+  namespace: longhorn-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  disk.yaml: |
+    spec:
+      disks:
+        data-hdd:
+          path: /data/longhorn
+          diskType: filesystem
+          allowScheduling: true
+          evictionRequested: false
+          # Reserve 275 GiB before applying the cluster-wide allocation limit.
+          storageReserved: 295279001600
+          tags: []

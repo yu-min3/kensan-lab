@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: peer
+  namespace: longhorn-ha-test
+spec:
+  automountServiceAccountToken: false
+  nodeSelector:
+    kubernetes.io/hostname: sense
+  containers:
+    - name: client
+      image: busybox:1.37.0
+      command: [sleep, "86400"]
+      resources:
+        requests: {cpu: 5m, memory: 8Mi}
+        limits: {memory: 32Mi}
+      volumeMounts:
+        - {name: rwx, mountPath: /rwx}
+  volumes:
+    - name: rwx
+      persistentVolumeClaim: {claimName: rwx}
