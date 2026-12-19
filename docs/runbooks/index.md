@@ -12,4 +12,5 @@ Operational runbooks for recurring tasks and known failure modes on the kensan-l
 | [Cilium WiFi stability](cilium-wifi-stability.md) | Keeping Cilium healthy on WiFi-attached nodes |
 | [Cilium update strategy](cilium-update-strategy.md) | Safely upgrading Cilium without dropping the cluster network |
 | [Longhorn restore test](longhorn-restore-test.md) | Verifying Longhorn backups by restoring a volume |
+| [Longhorn replica migration](longhorn-replica-migration.md) | Adding and verifying one physical copy for an existing claim |
 | [ArgoCD repo-server tuning](argocd-repo-server-tuning.md) | Tuning the Argo CD repo-server for large repos |
