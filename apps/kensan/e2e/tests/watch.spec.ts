@@ -227,6 +227,7 @@ test("昨日の未完了だけを選んで今日に持ち越し、両日の日�
  await page.goto("/");
  await page.getByRole("tab",{name:"昨日やりたかったこと"}).click();
  await expect(page.getByText("未完了（2）")).toBeVisible();
+ await expect(page.getByRole("tabpanel").getByRole("button",{name:/を削除$/})).toHaveCount(0);
  await expect(page.getByRole("button",{name:/今日に持ち越す/})).toHaveCount(1);
  await page.getByRole("button",{name:"読書を今日に持ち越す"}).click();
  await expect(page.getByText("今日に登録済み")).toHaveCount(2);
@@ -235,4 +236,25 @@ test("昨日の未完了だけを選んで今日に持ち越し、両日の日�
  const read=async(path:string)=>(await (await page.request.get("/api/v1/files/daily/"+path+".md")).json()).content;
  expect(await read("2035/12/31")).toBe(yesterday);
  expect(await read("2036/01/01")).toBe("## 今日やりたいこと\n\n- [x] 散歩\n- [ ] 読書\n\n## 日記\n\n今日の本文\n");
+});
+
+test("今日と明日の予定を削除し、タブを移っても元の日に復元する",async({page})=>{
+ await page.clock.install({time:new Date("2037-05-10T01:00:00Z")});
+ const body="## 今日やりたいこと\n\n- [x] 散歩\n- 読書\n\n## 日記\n\n残す本文\n";
+ await seedDashboardDay(page,"2037-05-10",body);
+ await seedDashboardDay(page,"2037-05-11","## 今日やりたいこと\n\n- 買い物\n");
+ await page.goto("/");
+ const read=async(day:number)=>(await (await page.request.get("/api/v1/files/daily/2037/05/"+day+".md")).json()).content;
+ await page.getByRole("button",{name:"散歩を削除"}).click();
+ const undo=page.getByRole("button",{name:"元に戻す"});
+ await expect(undo).toBeVisible();
+ expect(await read(10)).toBe(body.replace("- [x] 散歩\n",""));
+ await page.getByRole("tab",{name:"明日やりたいことを書く"}).click();
+ await undo.click();
+ await expect.poll(()=>read(10)).toBe(body);
+ await page.getByRole("button",{name:"買い物を削除"}).click();
+ await expect(undo).toBeVisible();
+ await page.clock.fastForward(8500);
+ await expect(undo).toHaveCount(0);
+ expect(await read(11)).not.toContain("買い物");
 });

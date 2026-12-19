@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
+import { useToast } from "../ui/toast";
 import { Link } from "react-router-dom";
 import { api, ApiError, dailyPath, dailySkeleton, todayISO } from "../../lib/api";
 import { intentionRows, readIntentions, writeIntentions } from "../../lib/dailyIntentions";
@@ -123,6 +125,7 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   onEditing(!!value);
  }
  const rows=intentionRows(intentions);
+ const toast=useToast();
  const done=rows.tasks.filter(t=>t.done).length;
  const update=useMutation({
   mutationFn:async({text}:{text:string;added:boolean})=>{
@@ -139,6 +142,23 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   onError:()=>{void file.refetch();},
   onSettled:()=>onBusy(false),
  });
+ function remove(index:number,text:string){
+  const {remaining,restore}=rows.remove(index);
+  async function undo(){
+   try{
+    const latest=await api.file(path);
+    const content=writeIntentions(latest.content,restore(readIntentions(latest.content)));
+    await api.putFile(path,content,latest.doc.mtime);
+    await Promise.all([client.invalidateQueries({queryKey:["file",path]}),client.invalidateQueries({queryKey:["dailyList"]})]);
+   }catch{
+    toast({title:"予定を戻せませんでした",desc:date+" の予定を確認してください。",action:{label:"再試行",onClick:undo}});
+   }
+  }
+  update.mutate({text:remaining,added:false},{onSuccess:()=>toast({
+   title:"予定を削除しました",desc:text.length>32?text.slice(0,32)+"…":text,durationMs:8000,
+   action:{label:"元に戻す",onClick:undo},
+  })});
+ }
  // Keep the input mounted while the newly created daily file is fetched.
  const loading=file.isPending&&!update.isPending;
  return editing?<form className="ds-stack" onSubmit={e=>{e.preventDefault();if(!save.isPending){onBusy(true);save.mutate();}}}>
@@ -158,10 +178,16 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
     const group=rows.tasks.filter(t=>t.done===complete);
     return group.length>0&&<div key={String(complete)} className="divide-y divide-border">
       {complete&&<p className="text-xs text-muted-foreground pb-1">完了（{done}）</p>}
-      {group.map(t=><label key={t.index} className="flex gap-3 min-h-11 py-2 items-center cursor-pointer">
+      {group.map(t=><div key={t.index} className="flex items-center gap-1">
+       <label className="flex flex-1 min-w-0 gap-3 min-h-11 py-2 items-center cursor-pointer">
        <input type="checkbox" checked={t.done} disabled={update.isPending||recoverable} className="size-5 shrink-0 accent-brand" onChange={()=>update.mutate({text:rows.toggle(t.index),added:false})}/>
        <span className={"text-sm min-w-0 [overflow-wrap:anywhere] "+(complete?"line-through text-muted-foreground":"")}>{t.text}</span>
-      </label>)}</div>;
+       </label>
+       <Button type="button" iconOnly variant="ghost" className="shrink-0 min-h-11 text-muted-foreground hover:text-destructive"
+        aria-label={t.text+"を削除"} disabled={update.isPending||recoverable} onClick={()=>remove(t.index,t.text)}>
+        <Trash2 size={16} aria-hidden="true"/>
+       </Button>
+      </div>)}</div>;
    })}
    {!intentions&&<p className="text-sm text-muted-foreground">{label}は、まだ書いていません。</p>}
   </div>
