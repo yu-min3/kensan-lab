@@ -10,8 +10,8 @@ import { ErrorState, Skeleton } from "../ui/states";
 import { MarkdownView } from "../MarkdownView";
 import { QuickDiary } from "./QuickDiary";
 
-type Tab="today"|"tomorrow";
-const tabs: {id:Tab;label:string;name:string}[]=[{id:"today",label:"今日",name:"今日やりたいこと"},{id:"tomorrow",label:"明日",name:"明日やりたいことを書く"}];
+type Tab="yesterday"|"today"|"tomorrow";
+const tabs: {id:Tab;label:string;name:string}[]=[{id:"yesterday",label:"昨日",name:"昨日やりたかったこと"},{id:"today",label:"今日",name:"今日やりたいこと"},{id:"tomorrow",label:"明日",name:"明日やりたいことを書く"}];
 export function TodayDiary({className}:{className?:string}={}) {
  const [today,setToday]=useState(todayISO);const [tab,setTab]=useState<Tab>("today");
  const [editing,setEditing]=useState(false);const [busy,setBusy]=useState(false);const [frozen,setFrozen]=useState(today);
@@ -21,10 +21,10 @@ export function TodayDiary({className}:{className?:string}={}) {
  const onDiaryEditing=useCallback((value:boolean)=>{if(value)setDiaryFrozen(diaryDate);setDiaryEditing(value);},[diaryDate]);
  const onDiaryBusy=useCallback((_value:boolean)=>{},[]);
  useEffect(()=>{const update=()=>setToday(todayISO());const timer=window.setInterval(update,30_000);window.addEventListener("focus",update);return()=>{window.clearInterval(timer);window.removeEventListener("focus",update);};},[]);
- const requested=tab==="tomorrow"?shiftDailyDate(today,1):today;
+ const requested=tab==="yesterday"?shiftDailyDate(today,-1):tab==="tomorrow"?shiftDailyDate(today,1):today;
  const date=editing?frozen:requested;
  const onEditing=useCallback((value:boolean)=>{if(value)setFrozen(date);setEditing(value);},[date]);
- const label=date===today?"今日やりたいこと":date===shiftDailyDate(today,1)?"明日やりたいこと":`${date} やりたいこと`;
+ const label=tab==="yesterday"?"昨日やりたかったこと":date===today?"今日やりたいこと":date===shiftDailyDate(today,1)?"明日やりたいこと":`${date} やりたいこと`;
  function select(next:Tab){if(busy||(next===tab&&date===requested))return;setEditing(false);setTab(next);}
  return <Card className={className}>
   <header className="ds-card flex flex-col xl:flex-row justify-between xl:items-center flex-wrap gap-3 border-b border-border">
@@ -37,16 +37,72 @@ export function TodayDiary({className}:{className?:string}={}) {
   </header>
   <CardBody className="ds-stack"><div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="ds-stack">
    {editing&&date!==requested&&<p className="text-xs text-warning" role="status">日付が変わりました。入力中の {date} に保存します。</p>}
-   <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy}/>
+   {tab==="yesterday"?<YesterdayIntentions key={date} date={date} today={today} onBusy={setBusy}/>:
+    <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy}/>}
   </div><section aria-label="一行日記を残す" className="ds-stack rounded-md bg-accent/40 p-3 min-w-0">
    {diaryEditing&&diaryDate!==today&&<p className="text-xs text-warning" role="status">日付が変わりました。一行日記は入力を始めた {diaryDate} に保存します。</p>}
    <QuickDiary key={`diary-${diaryDate}`} date={diaryDate} onEditing={onDiaryEditing} onBusy={onDiaryBusy}/>
   </section></CardBody>
  </Card>;
 }
+function useDailyFile(path:string) {
+ return useQuery({queryKey:["file",path],queryFn:()=>api.file(path),retry:(count,error)=>!(error instanceof ApiError&&error.status===404)&&count<2,refetchInterval:60_000,refetchIntervalInBackground:true});
+}
+
+function YesterdayIntentions({date,today,onBusy}:{date:string;today:string;onBusy:(busy:boolean)=>void}) {
+ const client=useQueryClient();
+ const yesterday=useDailyFile(dailyPath(date));
+ const path=dailyPath(today);
+ const target=useDailyFile(path);
+ const rows=intentionRows(readIntentions(yesterday.data?.content??""));
+ const pending=rows.tasks.filter(t=>!t.done);
+ const completed=rows.tasks.filter(t=>t.done);
+ const missing=target.error instanceof ApiError&&target.error.status===404;
+ const content=missing?dailySkeleton(today):target.data?.content;
+ const intentions=readIntentions(content??"");
+ const existing=new Set(intentionRows(intentions).tasks.map(t=>t.text.trim()));
+ const carry=useMutation({
+  mutationFn:async(text:string)=>{
+   if(todayISO()!==today||content===undefined||existing.has(text))throw new Error("予定を再確認してください");
+   const updated=writeIntentions(content,[intentions,"- [ ] "+text].filter(Boolean).join("\n"));
+   if(missing)await api.createFile(path,updated);
+   else await api.putFile(path,updated,target.data!.doc.mtime);
+  },
+  onMutate:()=>onBusy(true),
+  onSettled:async()=>{
+   await Promise.all([client.invalidateQueries({queryKey:["file",path]}),client.invalidateQueries({queryKey:["dailyList"]})]);
+   onBusy(false);
+  },
+ });
+ if(yesterday.isPending)return <Skeleton className="h-20 w-full"/>;
+ if(yesterday.isError&&!(yesterday.error instanceof ApiError&&yesterday.error.status===404))
+  return <ErrorState error={yesterday.error} onRetry={()=>yesterday.refetch()}/>;
+ if(yesterday.isError||(!rows.tasks.length&&!rows.rest))
+  return <p className="text-sm text-muted-foreground">昨日の予定はありません。</p>;
+ return <div className="ds-stack min-w-0">
+  {pending.length>0&&<div className="divide-y divide-border">
+   <p className="text-sm font-semibold pb-2">未完了（{pending.length}）</p>
+   {pending.map(({index,text})=><div key={index} className="flex items-center justify-between gap-3 py-2 min-h-11">
+    <span className="text-sm min-w-0 [overflow-wrap:anywhere]">{text}</span>
+    {existing.has(text.trim())?<span className="text-xs text-muted-foreground shrink-0">今日に登録済み</span>:
+     <Button size="sm" variant="outline" className="shrink-0 text-brand" aria-label={text+"を今日に持ち越す"}
+      disabled={carry.isPending||target.isPending||(target.isError&&!missing)}
+      loading={carry.isPending&&carry.variables===text.trim()} onClick={()=>carry.mutate(text.trim())}>今日に持ち越す</Button>}
+   </div>)}
+  </div>}
+  {target.isError&&!missing&&<ErrorState error={target.error} onRetry={()=>target.refetch()}/>}
+  {carry.isError&&<p role="alert" className="text-sm text-destructive">持ち越せませんでした。今日の予定を確認してから再度お試しください。</p>}
+  {completed.length>0&&<div className="text-sm text-muted-foreground">
+   <p className="pb-1">完了（{completed.length}）</p>
+   {completed.map(t=><p key={t.index} className="line-through py-1 [overflow-wrap:anywhere]">{t.text}</p>)}
+  </div>}
+  {rows.rest&&<MarkdownView content={rows.rest}/>}
+ </div>;
+}
+
 function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string;onEditing:(v:boolean)=>void;onBusy:(v:boolean)=>void}) {
  const path=dailyPath(date);const client=useQueryClient();
- const file=useQuery({queryKey:["file",path],queryFn:()=>api.file(path),retry:(count,error)=>!(error instanceof ApiError&&error.status===404)&&count<2,refetchInterval:60_000,refetchIntervalInBackground:true});
+ const file=useDailyFile(path);
  const missing=file.error instanceof ApiError&&file.error.status===404;const storageKey=`kensan:intentions:${date}`;
  const [recoverable,setRecoverable]=useState(()=>{try{return !!sessionStorage.getItem(storageKey);}catch{return false;}});
  const [editing,setEditing]=useState(false);const [draft,setDraft]=useState("");const [base,setBase]=useState<{content:string;mtime:string}|null>(null);

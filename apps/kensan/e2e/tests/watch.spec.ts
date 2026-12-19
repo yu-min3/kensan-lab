@@ -218,3 +218,21 @@ test("片方の取得失敗で当月合計を過小表示しない",async({page}
  await expect(card).toContainText("1 本");
  await expect(card).toContainText("取得失敗");
 });
+
+test("昨日の未完了だけを選んで今日に持ち越し、両日の日記を保持する",async({page})=>{
+ await page.clock.install({time:new Date("2036-01-01T01:00:00Z")});
+ const yesterday="## 今日やりたいこと\n\n- [ ] 読書\n- 散歩\n- [x] 掃除\n\n## 日記\n\n昨日の本文\n";
+ await seedDashboardDay(page,"2035-12-31",yesterday);
+ await seedDashboardDay(page,"2036-01-01","## 今日やりたいこと\n\n- [x] 散歩\n\n## 日記\n\n今日の本文\n");
+ await page.goto("/");
+ await page.getByRole("tab",{name:"昨日やりたかったこと"}).click();
+ await expect(page.getByText("未完了（2）")).toBeVisible();
+ await expect(page.getByRole("button",{name:/今日に持ち越す/})).toHaveCount(1);
+ await page.getByRole("button",{name:"読書を今日に持ち越す"}).click();
+ await expect(page.getByText("今日に登録済み")).toHaveCount(2);
+ await page.getByRole("tab",{name:"今日やりたいこと"}).click();
+ await expect(page.getByRole("checkbox",{name:"読書"})).not.toBeChecked();
+ const read=async(path:string)=>(await (await page.request.get("/api/v1/files/daily/"+path+".md")).json()).content;
+ expect(await read("2035/12/31")).toBe(yesterday);
+ expect(await read("2036/01/01")).toBe("## 今日やりたいこと\n\n- [x] 散歩\n- [ ] 読書\n\n## 日記\n\n今日の本文\n");
+});
