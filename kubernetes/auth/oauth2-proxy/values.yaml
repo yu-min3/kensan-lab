@@ -1,6 +1,19 @@
 # Gateway-level OIDC auth front (Istio ext_authz). 詳細: docs/auth/oauth2-proxy.md
 
 replicaCount: 2
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1
+
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - topologyKey: kubernetes.io/hostname
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/instance: oauth2-proxy
 
 image:
   # chart は image.registry (default quay.io) を repository に prepend する。

@@ -8,6 +8,11 @@ metadata:
     argocd.argoproj.io/sync-wave: "2" # Deploy after istiod (CRDs must be installed first)
 spec:
   gatewayClassName: istio
+  infrastructure:
+    parametersRef:
+      group: ""
+      kind: ConfigMap
+      name: gateway-prod-options
   # IP pin (Cilium L2 IPAM 並び替え防止、Cloudflare DNS 整合)
   addresses:
     - type: IPAddress
@@ -79,3 +84,40 @@ spec:
     port: 80
     targetPort: 80
     protocol: TCP
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-prod-options
+  namespace: istio-system
+data:
+  deployment: |
+    spec:
+      replicas: 2
+      strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
+      template:
+        spec:
+          nodeSelector:
+            hardware-class: raspberry-pi
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      gateway.networking.k8s.io/gateway-name: gateway-prod
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway-prod
+  namespace: istio-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: gateway-prod

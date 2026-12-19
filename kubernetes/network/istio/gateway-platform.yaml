@@ -87,7 +87,23 @@ metadata:
 data:
   deployment: |
     spec:
+      replicas: 2
+      strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
       template:
+        spec:
+          nodeSelector:
+            hardware-class: raspberry-pi
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      gateway.networking.k8s.io/gateway-name: gateway-platform
         metadata:
           annotations:
             kensan-lab.platform/auth-config-revision: "2026-08-11-backstage-sso"
@@ -113,3 +129,14 @@ spec:
     port: 443
     targetPort: 443
     protocol: TCP
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway-platform
+  namespace: istio-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: gateway-platform
