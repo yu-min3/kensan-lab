@@ -83,13 +83,15 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   onError:()=>{void file.refetch();},
   onSettled:()=>onBusy(false),
  });
+ // Keep the input mounted while the newly created daily file is fetched.
+ const loading=file.isPending&&!update.isPending;
  return editing?<form className="ds-stack" onSubmit={e=>{e.preventDefault();if(!save.isPending){onBusy(true);save.mutate();}}}>
   <label htmlFor={`intentions-${date}`} className="text-sm">{label}（ダッシュボードに表示）</label>
   <textarea id={`intentions-${date}`} value={draft} rows={4} autoFocus disabled={save.isPending} placeholder="例：午前は記事を書く。午後は散歩に出る。" className="w-full rounded-md border border-border bg-card p-3 text-base focus-visible:ring-2 focus-visible:ring-ring"
    onChange={e=>{const text=e.target.value;setDraft(text);try{sessionStorage.setItem(storageKey,JSON.stringify({text,mtime:base?.mtime??""}));setRecoverable(true);}catch{/* Optional cache. */}}}/>
   <div className="flex flex-wrap gap-2"><Button type="submit" variant="primary" className="min-h-11" loading={save.isPending}>保存する</Button><Button type="button" variant="ghost" className="min-h-11" disabled={save.isPending} onClick={()=>{try{sessionStorage.removeItem(storageKey);}catch{/* Optional cache. */}setRecoverable(false);setEditing(false);onEditing(false);}}>キャンセル</Button></div>
   {save.isError&&<div className="ds-stack"><p role="alert" className="text-sm text-destructive">保存できませんでした。入力は残っています。最新の内容を取り込んでから、保存をやり直せます。</p><Button type="button" variant="outline" className="min-h-11" onClick={async()=>{const latest=await file.refetch();if(latest.isError||!latest.data)return;const mtime=latest.data.doc.mtime;setBase({content:latest.data.content,mtime});try{sessionStorage.setItem(storageKey,JSON.stringify({text:draft,mtime}));}catch{/* Optional cache. */}save.reset();}}>入力を残して最新の内容を取り込む</Button></div>}
- </form>:file.isPending?<Skeleton className="h-20 w-full"/>:file.isError&&!missing?<ErrorState error={file.error} onRetry={()=>file.refetch()}/>:<>
+ </form>:loading?<Skeleton className="h-20 w-full"/>:file.isError&&!missing?<ErrorState error={file.error} onRetry={()=>file.refetch()}/>:<>
   <div aria-label={label+"の本文"} className="ds-stack min-w-0">
    {rows.tasks.length>0&&<div><div className="flex justify-between text-sm text-muted-foreground"><span className="font-mono tnum">{done} / {rows.tasks.length} 完了</span><span>残り {rows.tasks.length-done} 件</span></div>
     <div role="progressbar" aria-label="予定の進捗" aria-valuemin={0} aria-valuemax={rows.tasks.length} aria-valuenow={done} className="w-full mt-2 h-2 rounded-full bg-muted overflow-hidden">

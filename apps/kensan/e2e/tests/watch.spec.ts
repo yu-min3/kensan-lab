@@ -180,6 +180,17 @@ test("予定を追加・完了・取り消ししても日記と他の節を保�
  await expect.poll(read).toContain("非公開の本文 added");
 });
 
+test("日記のない日も最初の予定から連続入力できる",async({page})=>{
+ await page.clock.install({time:new Date("2034-02-03T03:00:00Z")});
+ await page.goto("/");
+ const input=page.getByLabel("新しい予定");
+ await input.fill("読書");
+ await input.press("Enter");
+ await expect(page.getByRole("checkbox",{name:"読書"})).toBeVisible();
+ await expect(input).toHaveValue("");
+ await expect(input).toBeFocused();
+});
+
 test("未作成の日記は直接入力でき、保存するまで作成しない",async({page})=>{
  await page.clock.install({time:new Date("2034-02-02T03:00:00Z")});
  await page.goto("/");
