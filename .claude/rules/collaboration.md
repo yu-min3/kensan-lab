@@ -21,6 +21,12 @@ description: Agent collaboration rules — PR conventions, design/status reporti
 - アプリの出荷に実装変更も含む場合は `PR_BODY_FILE="$PWD/temp/pr.md" scripts/deploy-app.sh <app>` で変更理由と検証結果を渡す。タグ更新だけならスクリプトの短い本文を使える。
 - 作成・更新後に `gh pr view <number> --json body --jq .body` または API で本文を読み戻す。追コミットで変更範囲や検証結果が変わったら本文にも反映する。レビュー時は理由の抜けと、実測・未確認の混同を確認する。
 
+### Mermaid の描画確認
+
+- コードフェンスを本文全体で一括置換しない。図中の `before ~~~ after` は位置を整える不可視の接続なので、そのまま残す。
+- 図がある場合は提出直前に `scripts/check-pr-mermaid.py temp/pr.md` を実行する。作成・更新後は `scripts/check-pr-mermaid.py temp/pr.md --pr <番号>` で GitHub の本文を照合し、読み戻した図を再描画する。出力件数が予定した図の数と一致し、全図がライト・ダーク両方で成功するまで完了としない。`deploy-app.sh` は本文指定時に両方を実行する。
+- 必要なものは Python の `requirements-lint.txt` と Mermaid CLI。`mmdc` が PATH にない場合は `npx` が指定版を取得する。検査はローカルでの SVG 生成まで。GitHub 画面での表示確認とは区別する。
+
 ### テンプレートの図の例
 
 全体構成は変更前後を同じ粒度で描く。例のラベルは実際の名称に置き換える。
