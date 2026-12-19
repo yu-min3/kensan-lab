@@ -15,6 +15,7 @@
 #   scripts/deploy-app.sh konro                # 現タグから patch を +1 して出荷
 #   scripts/deploy-app.sh konro v0.2.0         # バージョン明示
 #   scripts/deploy-app.sh konro v0.2.0 --merge # PR を squash merge まで実行
+#   PR_BODY_FILE=...: 実装変更を含む場合は .github/pull_request_template.md に沿った本文を指定
 #   --yes: 確認プロンプトを省略（エージェント・CI 用）
 #
 # 前提: docker login ghcr.io 済 / gh CLI 認証済 / アプリのコード変更は commit 済（clean tree）。
@@ -48,6 +49,13 @@ for a in "$@"; do
 done
 
 # --- preflight ---
+if [[ -n ${PR_BODY_FILE:-} ]]; then
+  [[ -f "$PR_BODY_FILE" && -r "$PR_BODY_FILE" && -s "$PR_BODY_FILE" ]] || die "PR 本文を読み込めません: $PR_BODY_FILE"
+  PR_BODY=$(cat "$PR_BODY_FILE")
+  for section in Why 概要 検証結果; do
+    grep -qx "## $section" <<<"$PR_BODY" || die "PR 本文に ## $section が必要です"
+  done
+fi
 command -v gh >/dev/null      || die "gh CLI が必要"
 docker buildx version >/dev/null 2>&1 || die "docker buildx が必要"
 [[ -f "$VALUES" ]]           || die "values.yaml が見つからない: $VALUES"
@@ -103,8 +111,30 @@ make -C "$APP_DIR" k8s-build TAG="$VERSION"
 # 5. push + PR
 step "git push + PR"
 git -C "$REPO_ROOT" push -u origin "$BRANCH"
-gh pr create --base main --head "$BRANCH" --fill 2>/dev/null \
-  || echo "  (PR は既存 — そのまま利用)"
+if [[ -z ${PR_BODY_FILE:-} ]]; then
+  PR_BODY=$(cat <<EOF
+## Why
+
+$APP の新しいイメージを本番に反映するため、Argo CD が参照するタグを更新する。
+
+## 概要
+
+| 対象 | Before | After |
+| --- | --- | --- |
+| $APP の image.tag | $CUR | $VERSION |
+
+## 検証結果
+
+- apps/$APP で make test が成功した。
+- values.yaml のタグが $VERSION と一致し、make k8s-build TAG=$VERSION が成功した。
+- 本番での起動はマージ前のため未確認。
+EOF
+  )
+fi
+if ! gh pr create --base main --head "$BRANCH" --title "deploy($APP): $VERSION" --body-file - <<<"$PR_BODY"; then
+  gh pr view "$BRANCH" --json state --jq .state | grep -qx OPEN || die "PR 作成に失敗"
+  echo "  (既存 PR の本文は維持)"
+fi
 
 # 6. merge (optional) → ArgoCD auto-sync
 if $AUTO_MERGE; then
