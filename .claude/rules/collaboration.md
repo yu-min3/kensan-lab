@@ -17,7 +17,7 @@ description: Agent collaboration rules — PR conventions, design/status reporti
 - 着手時にテンプレートを読み、検証結果と、主目的から理由を読み取れない修正の背景を作業中に残す。
 - 提出前に `git diff --stat origin/<base>...HEAD` と実際の差分を見比べる。積み上げた PR は直前の親ブランチを基準にする。関連するファイルは理由ごとにまとめ、該当差分・検査・CI へリンクする。
 - 本文は目安 2,000 字、上限 4,000 字。詳細設計はリポジトリ内の文書へリンクする。テンプレートのコメント、記入例、不要な節は削る。
-- CLI では完成した本文を `temp/pr.md` に保存し、`gh pr create --title "<title>" --body-file temp/pr.md` で渡す。API でも同じ本文を渡す。コミットの自動要約だけで提出しない。
+- CLI では `mkdir -p temp` を実行し、完成した本文を `temp/pr.md` に保存し、`gh pr create --title "<title>" --body-file temp/pr.md` で渡す。API でも同じ本文を渡す。コミットの自動要約だけで提出しない。
 - アプリの出荷に実装変更も含む場合は `PR_BODY_FILE="$PWD/temp/pr.md" scripts/deploy-app.sh <app>` で変更理由と検証結果を渡す。タグ更新だけならスクリプトの短い本文を使える。
 - 作成・更新後に `gh pr view <number> --json body --jq .body` または API で本文を読み戻す。追コミットで変更範囲や検証結果が変わったら本文にも反映する。レビュー時は理由の抜けと、実測・未確認の混同を確認する。
 

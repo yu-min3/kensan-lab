@@ -49,6 +49,7 @@ cat .github/pull_request_template.md .claude/rules/collaboration.md
 
 # 4. push + PR (worktree dir から)
 git push -u origin <branch-name>
+mkdir -p temp
 # テンプレートに沿って temp/pr.md に記入し、検証結果を含める
 gh pr create --base main --title "<title>" --body-file temp/pr.md
 

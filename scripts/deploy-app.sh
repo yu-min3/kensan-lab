@@ -112,6 +112,7 @@ make -C "$APP_DIR" k8s-build TAG="$VERSION"
 step "git push + PR"
 git -C "$REPO_ROOT" push -u origin "$BRANCH"
 if [[ -z ${PR_BODY_FILE:-} ]]; then
+  # タグ更新用の簡易本文。実装を含む出荷は PR_BODY_FILE で背景と検証を補う。
   PR_BODY=$(cat <<EOF
 ## Why
 
@@ -132,7 +133,14 @@ EOF
   )
 fi
 if ! gh pr create --base main --head "$BRANCH" --title "deploy($APP): $VERSION" --body-file - <<<"$PR_BODY"; then
-  gh pr view "$BRANCH" --json state --jq .state | grep -qx OPEN || die "PR 作成に失敗"
+  # 別の親ブランチを持つ積み上げ PR は出荷対象にしない。
+  existing=$(gh pr view "$BRANCH" --json state,baseRefName,isCrossRepository,body \
+    --jq 'select(.state == "OPEN" and .baseRefName == "main" and .isCrossRepository == false) | "open:" + .body') \
+    || die "PR 作成に失敗"
+  [[ "$existing" == open:* ]] || die "main 向けの既存 PR を確認できません"
+  if [[ "$existing" != "open:$PR_BODY" ]] && { $AUTO_MERGE || [[ -n ${PR_BODY_FILE:-} ]]; }; then
+    die "既存 PR の本文が異なるため、上書きもマージもせず停止しました。内容を確認してください"
+  fi
   echo "  (既存 PR の本文は維持)"
 fi
 
