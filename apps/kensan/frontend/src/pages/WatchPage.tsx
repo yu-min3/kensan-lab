@@ -96,9 +96,9 @@ export function WatchPage() {
   const hasDevTo = !!(metrics.data?.devToUser || metrics.data?.devTo?.error || devTo);
   const total = publicationTotal(metrics.data);
   const prior = dev?.previousAtSameTime;
+  // A failed refetch keeps the cached feed, so it does not make today's items old.
   const oldFeed =
-    !!feed.data?.feed &&
-    (feed.data.feed.date !== todayISO() || !!feed.data.stale || feed.isError || !!feed.data.stateError);
+    !!feed.data?.feed && (feed.data.feed.date !== todayISO() || !!feed.data.stale || !!feed.data.stateError);
   const sections = splitFeedSections(feed.data?.feed?.content ?? "");
   const acknowledged = new Map(ack.data?.items.map((i) => [i.key, i.version]) ?? []);
   const inbox = sections
@@ -265,7 +265,7 @@ export function WatchPage() {
           />
           {oldFeed ? feed.data?.feed?.date + " の要確認" : "要確認"}{" "}
           <Badge variant={!oldFeed && unconfirmed.length ? "warning" : "muted"}>
-            {ack.isError || feed.isError || !ack.data || !feed.data ? "件数未確認" : `${unconfirmed.length}件`}
+            {ack.isError || !ack.data || !feed.data ? "件数未確認" : `${unconfirmed.length}件`}
           </Badge>
         </Link>
         {ack.isError && (
