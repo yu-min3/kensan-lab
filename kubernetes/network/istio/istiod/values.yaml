@@ -9,13 +9,14 @@ global:
 
 pilot:
   autoscaleMin: 2
-  rollingMaxUnavailable: 1
+  # Each replica requests 2Gi. Add one at a time instead of the chart's 100% surge.
   rollingMaxSurge: 1
+  # Spread replicas evenly across nodes. Taints are honored so master is not counted.
   topologySpreadConstraints:
     - maxSkew: 1
-      minDomains: 2
       topologyKey: kubernetes.io/hostname
       whenUnsatisfiable: DoNotSchedule
+      nodeTaintsPolicy: Honor
       labelSelector:
         matchLabels:
           istio: pilot

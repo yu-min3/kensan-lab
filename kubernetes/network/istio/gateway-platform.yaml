@@ -88,29 +88,17 @@ data:
   deployment: |
     spec:
       replicas: 2
-      strategy:
-        type: RollingUpdate
-        rollingUpdate:
-          maxSurge: 0
-          maxUnavailable: 1
       template:
         spec:
-          affinity:
-            nodeAffinity:
-              # Prefer the Pis, but fall back to another worker when both are unavailable.
-              preferredDuringSchedulingIgnoredDuringExecution:
-                - weight: 100
-                  preference:
-                    matchExpressions:
-                      - key: hardware-class
-                        operator: In
-                        values: [raspberry-pi]
-            podAntiAffinity:
-              requiredDuringSchedulingIgnoredDuringExecution:
-                - topologyKey: kubernetes.io/hostname
-                  labelSelector:
-                    matchLabels:
-                      gateway.networking.k8s.io/gateway-name: gateway-platform
+          # Two copies on different nodes. Taints are honored so master is not counted.
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              nodeTaintsPolicy: Honor
+              labelSelector:
+                matchLabels:
+                  gateway.networking.k8s.io/gateway-name: gateway-platform
         metadata:
           annotations:
             kensan-lab.platform/auth-config-revision: "2026-08-11-backstage-sso"
