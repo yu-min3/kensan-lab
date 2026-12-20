@@ -20,9 +20,16 @@ spec:
       labels:
         app: cloudflared
     spec:
-      nodeSelector:
-        hardware-class: raspberry-pi
       affinity:
+        nodeAffinity:
+          # Prefer the Pis, but fall back to another worker when both are unavailable.
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: hardware-class
+                    operator: In
+                    values: [raspberry-pi]
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
