@@ -21,7 +21,7 @@ if python3 "$tool" render "$ns" "$claim" > "$out"; then
 fi
 ```
 
-Review the generated Role's single target, the Job's UID/health checks, hard node anti-affinity and the change from one to two. Commit the manifest and open a PR. Argo CD creates the RBAC before the Job. If the Job fails, inspect the current state and events before retrying. When a retry finds two configured replicas, proceed to verification. Reverting the promotion manifest removes the Job and its RBAC, leaving the live Volume and replica count in place.
+Review the generated Role's single target, the Job's UID/health checks, hard node anti-affinity and the change from one to two. Commit the manifest and open a PR. Render refuses unless the sense dedicated disk is the only schedulable target outside m4neo and fits Longhorn's over-provisioning limit. Argo CD creates the RBAC before the Job. If the Job fails, inspect the current state and events, then render again with `--attempt 2` and replace the manifest, because Argo CD does not re-run an existing Job. When a retry finds two configured replicas, proceed to verification. Reverting the promotion manifest removes the Job and its RBAC, leaving the live Volume and replica count in place.
 
 ```sh
 python3 "$tool" verify "$ns" "$claim"
@@ -33,7 +33,7 @@ Verify requires a healthy attached Volume and exactly two running, connected RW 
 
 | Stage | Claims | Check after each promotion |
 |---|---|---|
-| Login | Authentication PostgreSQL | Realm query, new login and token refresh |
+| Login | Authentication PostgreSQL | Realm query, new login and token refresh. Keycloak 26 stores sessions in this database, so measure login and refresh latency during the rebuild |
 | Workspace | Shared workspace, then Syncthing configuration | Write and reopen a test file, verify sync and markport read |
 | Vault | Data and audit for each Raft member, one claim at a time | Active endpoint and at least two healthy voting members, successful audit writes |
 | Remaining applications | Canary, Konro, Backstage DB | PVC-backed application read and write |

@@ -23,7 +23,7 @@ def require(ok, reason):
         raise SystemExit(reason)
 
 
-def objects(vol):
+def objects(vol, attempt):
     name = vol["metadata"]["name"]
     account = f"replicate-{name}"
     meta = {"name": account, "namespace": NS}
@@ -58,9 +58,11 @@ def objects(vol):
                            name, "--type=json", "-p", json.dumps(ops)],
                            "securityContext": {"allowPrivilegeEscalation": False,
                                                "capabilities": {"drop": ["ALL"]}}}]}
+    # Argo CD never re-runs an existing Job, so each retry gets a new name.
     yield {"apiVersion": "batch/v1", "kind": "Job",
-           "metadata": {**meta, "annotations": {"argocd.argoproj.io/sync-wave": "1"}},
-           "spec": {"backoffLimit": 0, "activeDeadlineSeconds": 90, "template": {"spec": pod}}}
+           "metadata": {"name": f"{account}-{attempt}", "namespace": NS,
+                        "annotations": {"argocd.argoproj.io/sync-wave": "1"}},
+           "spec": {"backoffLimit": 0, "activeDeadlineSeconds": 300, "template": {"spec": pod}}}
 
 
 def main():
@@ -68,6 +70,7 @@ def main():
     parser.add_argument("action", choices=["inspect", "render", "verify"])
     parser.add_argument("namespace")
     parser.add_argument("claim")
+    parser.add_argument("--attempt", type=int, default=1, help="render: Job name suffix for a retry")
     args = parser.parse_args()
     pvc = get("pvc", args.claim, args.namespace)
     require(pvc["status"]["phase"] == "Bound", "PVC is not bound")
@@ -102,17 +105,25 @@ def main():
         print("Two connected RW replicas verified on m4neo and sense.")
         return
     require(count == len(copies) == len(modes) == 1 and hosts == {"m4neo"}, "unexpected source copies")
-    peer = get("nodes.longhorn.io", "sense", NS)
-    require(peer["spec"]["allowScheduling"] and not peer["spec"]["evictionRequested"], "sense unavailable")
-    for key, disk in peer["spec"]["disks"].items():
-        ds = peer["status"]["diskStatus"].get(key, {})
-        good = {c["type"] for c in ds.get("conditions", []) if c["status"] == "True"}
-        if (disk["path"] == "/data/longhorn" and disk["allowScheduling"] and not disk["evictionRequested"]
-                and {"Ready", "Schedulable"} <= good and ds["storageAvailable"] >= int(vol["spec"]["size"])):
-            break
-    else:
-        raise SystemExit("sense dedicated disk missing, unschedulable or short of space")
-    print("\n---\n".join(json.dumps(obj, indent=2) for obj in objects(vol)))
+    # The patch does not pin the second copy, so the sense HDD must be its only possible target.
+    targets = []
+    for node in get("nodes.longhorn.io", namespace=NS)["items"]:
+        if node["metadata"]["name"] == "m4neo" or not node["spec"]["allowScheduling"] \
+                or node["spec"]["evictionRequested"]:
+            continue
+        for key, disk in node["spec"]["disks"].items():
+            ds = node["status"]["diskStatus"].get(key, {})
+            good = {c["type"] for c in ds.get("conditions", []) if c["status"] == "True"}
+            if disk["allowScheduling"] and not disk["evictionRequested"] and {"Ready", "Schedulable"} <= good:
+                targets.append((node["metadata"]["name"], disk["path"], ds))
+    require([t[:2] for t in targets] == [("sense", "/data/longhorn")],
+             f"second copy target must be only sense:/data/longhorn, found {[t[:2] for t in targets]}")
+    ds = targets[0][2]
+    # Same scheduling-space condition as Longhorn: (size + scheduled) <= (max - reserved) * over-provisioning%.
+    percent = int(get("settings.longhorn.io", "storage-over-provisioning-percentage", NS)["value"])
+    limit = (ds["storageMaximum"] - (ds.get("storageReserved") or 0)) * percent // 100
+    require(int(vol["spec"]["size"]) + (ds.get("storageScheduled") or 0) <= limit, "sense dedicated disk short of space")
+    print("\n---\n".join(json.dumps(obj, indent=2) for obj in objects(vol, args.attempt)))
 
 
 if __name__ == "__main__":
