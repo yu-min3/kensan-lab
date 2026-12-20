@@ -2,14 +2,21 @@
 
 replicaCount: 2
 
+# Two copies on different nodes. Taints are honored so master is not counted.
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+    nodeTaintsPolicy: Honor
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/instance: oauth2-proxy
+
 image:
   # chart は image.registry (default quay.io) を repository に prepend する。
   # `quay.io/...` と書くと double prefix になるので registry なしで書く。
   repository: oauth2-proxy/oauth2-proxy
   tag: v7.15.2
-
-nodeSelector:
-  kubernetes.io/arch: amd64
 
 # Pod Disruption Budget — drain で全 replica が同時に落ちないように
 podDisruptionBudget:
