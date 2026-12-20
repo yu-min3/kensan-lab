@@ -31,3 +31,42 @@ export function writeIntentions(content: string, value: string): string {
   if (readIntentions(updated) !== body) throw new Error("今日やりたいことの欄を確認してください。大見出しはこの欄では使えません。");
   return updated;
 }
+
+// Only single-line, top-level bullets are interactive. Keep prose, code and
+// nested lists as Markdown, and do not reorder the original file on toggle.
+export function intentionRows(body: string) {
+  const lines = body.split(/\r?\n/);
+  const tasks: { index: number; text: string; done: boolean; prefix:string }[] = [];
+  for (const node of unified().use(remarkParse).parse(body).children) {
+    if (node.type !== "list" || node.ordered) continue;
+    for (const item of node.children) {
+      const pos = item.position;
+      if (!pos || pos.start.line !== pos.end.line) continue;
+      const index = pos.start.line - 1;
+      const match = lines[index].match(/^([-*+]\s+)(?:\[([ xX])\]\s+)?(.+)$/);
+      if (match) tasks.push({index, prefix:match[1], done:match[2]?.toLowerCase()==="x",text:match[3]});
+    }
+  }
+  const taken=new Set(tasks.map(t=>t.index));
+  return {
+    tasks,
+    rest:lines.map((l,i)=>taken.has(i)?"":l).join("\n").trim(),
+    remove(index:number){
+      if(!taken.has(index))throw new Error("対象の予定がありません");
+      const remaining=lines.filter((_,i)=>i!==index).join("\n").trim();
+      return {
+        remaining,
+        restore(current:string){
+          // Preserve later edits. Only use the original position when the list still matches.
+          if(current.replace(/\r\n/g,"\n")===remaining)return body;
+          return [lines[index],current].filter(Boolean).join("\n\n");
+        },
+      };
+    },
+    toggle(index:number){
+      const task=tasks.find(t=>t.index===index);
+      if(!task)throw new Error("対象の予定がありません");
+      return lines.map((line,i)=>i===index?task.prefix+(task.done?"[ ] ":"[x] ")+task.text:line).join("\n");
+    },
+  };
+}

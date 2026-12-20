@@ -18,7 +18,7 @@ metadata:
 spec:
   project: platform-project
   sources:
-    ## The namespace and the Service come from bare metal unmodified. The
+    ## The namespace, session policy and Service come from bare metal unmodified. The
     ## Deployment, the env config and the route do not — those are the three
     ## files in environments/kind/resources/keycloak, and each says in its
     ## header what it changed and why.
@@ -27,7 +27,7 @@ spec:
       path: kubernetes/auth/keycloak
       directory:
         recurse: false
-        include: '{namespace,keycloak-service}.yaml'
+        include: '{namespace,keycloak-service,keycloak-session-policy}.yaml'
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.targetRevision }}
       path: environments/kind/resources/keycloak

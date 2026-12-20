@@ -26,11 +26,12 @@ type Source struct {
 	Hash    string `json:"hash"`
 }
 type Project struct {
-	Name string `json:"name"`
-	Path string `json:"path"`
-	Date string `json:"date"`
-	Text string `json:"text"`
-	Next string `json:"next"`
+	LogCounts map[string]int `json:"logCounts,omitempty"`
+	Name      string         `json:"name"`
+	Path      string         `json:"path"`
+	Date      string         `json:"date"`
+	Text      string         `json:"text"`
+	Next      string         `json:"next"`
 }
 type Snapshot struct {
 	Warnings []string  `json:"warnings,omitempty"`
@@ -168,6 +169,12 @@ func collect(root string, forAI bool) (Snapshot, error) {
 		}
 		sort.SliceStable(ls, func(i, j int) bool { return ls[i].date > ls[j].date })
 		p := Project{Name: name, Path: path}
+		if !forAI {
+			p.LogCounts = map[string]int{}
+			for _, entry := range ls {
+				p.LogCounts[entry.date]++
+			}
+		}
 		if len(ls) > 0 {
 			p.Date = ls[0].date
 			p.Text = ls[0].text

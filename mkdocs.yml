@@ -120,6 +120,9 @@ plugins:
           - getting-started/explore-layer.md
         Architecture:
           - architecture/*.md
+          - architecture/llmops/index.md
+          - architecture/agent-platform/index.md
+          - architecture/llmops/evaluation.md
         Auth & secrets:
           - auth/*.md
           - secret-management/*.md
@@ -206,6 +209,10 @@ nav:
       - Observability (Prometheus / Loki / Tempo):
           - architecture/observability/index.md
           - Cluster health monitoring: architecture/cluster-health-monitoring.md
+      - LLMOps (Agent Platform):
+          - architecture/llmops/index.md
+          - Request and data flows: architecture/agent-platform/index.md
+          - Evaluate a release: architecture/llmops/evaluation.md
       - Policy (Kyverno):
           - architecture/policy/index.md
           - Policy enforcement: architecture/policy-enforcement.md
@@ -237,6 +244,7 @@ nav:
           - 021 — gateway-prod Default-Protected Authorization: adr/021-gateway-prod-default-protected.md
           - 022 — Backstage Native OIDC: adr/022-backstage-native-oidc.md
           - 023 — App Host Ownership & Chart Surface: adr/023-app-host-ownership-and-chart-surface.md
+          - 024 — Keycloak Session Persistence: adr/024-keycloak-session-persistence.md
   - Reference:
       - reference/index.md
       - Bare-metal bootstrap:
@@ -248,6 +256,7 @@ nav:
           - Add worker node (M4 Neo): bootstrapping/add-worker-node-m4neo.md
           - Vault root of trust (Terraform): bootstrapping/vault-root-of-trust.md
           - Keycloak bootstrap: bootstrapping/keycloak-bootstrap.md
+          - Keycloak migration: bootstrapping/keycloak-migration.md
       - Operations:
           - Runbooks:
               - runbooks/index.md

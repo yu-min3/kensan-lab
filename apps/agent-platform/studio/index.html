@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja" data-density="comfortable">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Evaluation Studio</title>
+    <link rel="stylesheet" href="/tokens.css">
+    <link rel="stylesheet" href="/studio.css">
+    <script type="module" src="/studio.js"></script>
+  </head>
+  <body>
+    <main class="ds-page ds-section">
+      <header class="page-header">
+        <div class="ds-stack">
+          <h1 class="h-serif">Evaluation Studio</h1>
+          <p>固定データセットで実行した Agent の比較結果</p>
+        </div>
+        <button type="button" class="ds-control" id="refresh">最新を取得</button>
+      </header>
+      <p id="status" role="status"></p>
+      <section id="controls" hidden aria-label="表示条件" class="ds-stack">
+        <label class="ds-stack" for="comparison">
+          比較する実行
+          <select id="comparison" class="ds-control" aria-describedby="dataset"></select>
+        </label>
+        <p id="dataset" class="ds-label"></p>
+        <nav class="views" aria-label="表示切替">
+          <a href="#overview" data-view="overview">全体</a>
+          <a href="#pair" data-view="pair">1対1</a>
+          <a href="#models" data-view="models">モデル別</a>
+        </nav>
+      </section>
+      <section id="view" class="ds-section" aria-label="評価結果" hidden></section>
+    </main>
+  </body>
+</html>

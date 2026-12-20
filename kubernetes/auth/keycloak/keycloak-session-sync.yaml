@@ -1,0 +1,107 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-session-sync
+  namespace: platform-auth-prod
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  activeDeadlineSeconds: 120
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        sidecar.istio.io/inject: "false"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: apply
+          image: python:3.13-alpine@sha256:3937bd7695668541723d8a034107e9a54b3b709dea5d2b6921a5bff06949171b
+          env:
+            - name: KC_HOSTNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: keycloak-env-config
+                  key: KC_HOSTNAME
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 96Mi}
+          command: ["python", "-I", "-B", "-c"]
+          args:
+            - |
+              import json
+              from pathlib import Path
+              from http.client import HTTPSConnection
+              from os import environ
+              from urllib.parse import urlencode, urlsplit
+
+              policy = json.loads(Path("/policy/session-policy.json").read_text())
+              fields = {"ssoSessionIdleTimeout", "ssoSessionMaxLifespan", "rememberMe",
+                        "ssoSessionIdleTimeoutRememberMe", "ssoSessionMaxLifespanRememberMe"}
+              if set(policy) != fields or type(policy["rememberMe"]) is not bool:
+                  raise SystemExit("Unexpected realm settings")
+              if any(type(policy[k]) is not int for k in fields - {"rememberMe"}):
+                  raise SystemExit("Expected integer durations")
+              if not (0 < policy["ssoSessionIdleTimeout"] <= policy["ssoSessionMaxLifespan"] <= 2592000):
+                  raise SystemExit("Invalid session bounds")
+              if policy["ssoSessionIdleTimeoutRememberMe"] or policy["ssoSessionMaxLifespanRememberMe"]:
+                  raise SystemExit("Remember Me must inherit the standard limits")
+
+              # Use the same split-DNS HTTPS endpoint as other OIDC clients.
+              # HTTPSConnection validates certificates and never follows redirects.
+              issuer = urlsplit(environ["KC_HOSTNAME"])
+              if issuer.scheme != "https" or not issuer.hostname or issuer.path not in ("", "/"):
+                  raise SystemExit("Expected an HTTPS issuer origin")
+
+              def request(method, path, headers, body=None):
+                  conn = HTTPSConnection(issuer.hostname, issuer.port, timeout=10)
+                  try:
+                      conn.request(method, path, body=body, headers=headers)
+                      response = conn.getresponse()
+                      if response.status != (204 if method == "PUT" else 200):
+                          raise SystemExit(f"{method} {path} failed: HTTP {response.status}")
+                      if method != "PUT":
+                          return json.load(response)
+                  finally:
+                      conn.close()
+
+              form = urlencode(dict(grant_type="client_credentials", client_id="session-writer",
+                                    client_secret=Path("/auth/client-secret").read_text().strip()))
+              token = request("POST", "/realms/kensan/protocol/openid-connect/token",
+                              {"Content-Type": "application/x-www-form-urlencoded"}, form)["access_token"]
+              endpoint = "/admin/realms/kensan"
+              headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+
+              def matches():
+                  current = request("GET", endpoint, headers)
+                  return all(current.get(k) == v for k, v in policy.items())
+
+              if not matches():
+                  request("PUT", endpoint, headers, json.dumps(policy))
+                  if not matches():
+                      raise SystemExit("Realm readback mismatch")
+                  print("Session settings updated and verified")
+              else:
+                  print("Session settings already match")
+          volumeMounts:
+            - {name: policy, mountPath: /policy, readOnly: true}
+            - {name: auth, mountPath: /auth, readOnly: true}
+      volumes:
+        - name: policy
+          configMap:
+            name: keycloak-session-policy
+        - name: auth
+          secret:
+            secretName: keycloak-session-writer

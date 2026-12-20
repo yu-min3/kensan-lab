@@ -24,15 +24,10 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "0"
 data:
-  KC_HOSTNAME: auth.127-0-0-1.sslip.io
-  KC_HOSTNAME_ADMIN: auth.127-0-0-1.sslip.io
+  KC_HOSTNAME: https://auth.127-0-0-1.sslip.io
   KC_HOSTNAME_STRICT: "false"
-  KC_HOSTNAME_STRICT_HTTPS: "false"
   KC_HTTP_ENABLED: "true"
-  ## The gateway terminates TLS and forwards plain HTTP, exactly as on bare
-  ## metal. Without `edge` Keycloak would build redirect URLs with http:// and
-  ## the login round trip would drop out of TLS halfway through.
-  KC_PROXY: "edge"
+  KC_PROXY_HEADERS: xforwarded
   KC_HEALTH_ENABLED: "true"
   KC_METRICS_ENABLED: "true"
-  KEYCLOAK_ADMIN: admin
+  KC_BOOTSTRAP_ADMIN_USERNAME: admin

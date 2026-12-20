@@ -12,36 +12,71 @@ description: Agent collaboration rules — PR conventions, design/status reporti
 - **本文の構成は `.github/pull_request_template.md` に従う**（見出しの意味と必須条件はテンプレート内のコメントが SoT）
 - **日本語で書く** — タイトルは Conventional Commits、本文は日本語
 
-### 本文に何を書くか
+### 作成・更新・レビュー
 
-読み手は**人間の Yu と レビューエージェントの 2 者**で、どちらも「diff を読まずに判断できるか」を求めている。したがって本文の役割は**要約ではなく判断材料の提供**。
+- 着手時にテンプレートを読み、検証結果と、主目的から理由を読み取れない修正の背景を作業中に残す。
+- 提出前に `git diff --stat origin/<base>...HEAD` と実際の差分を見比べる。積み上げた PR は直前の親ブランチを基準にする。関連するファイルは理由ごとにまとめ、該当差分・検査・CI へリンクする。
+- 本文は目安 2,000 字、上限 4,000 字。詳細設計はリポジトリ内の文書へリンクする。テンプレートのコメント、記入例、不要な節は削る。
+- CLI では `mkdir -p temp` を実行し、完成した本文を `temp/pr.md` に保存し、`gh pr create --title "<title>" --body-file temp/pr.md` で渡す。API でも同じ本文を渡す。コミットの自動要約だけで提出しない。
+- アプリの出荷に実装変更も含む場合は `PR_BODY_FILE="$PWD/temp/pr.md" scripts/deploy-app.sh <app>` で変更理由と検証結果を渡す。タグ更新だけならスクリプトの短い本文を使える。
+- 作成・更新後に `gh pr view <number> --json body --jq .body` または API で本文を読み戻す。追コミットで変更範囲や検証結果が変わったら本文にも反映する。レビュー時は理由の抜けと、実測・未確認の混同を確認する。
 
-- **変更点を列挙しない。** Files changed に出ているものを散文に直しても情報は増えない
-- **分かれ道があったなら、選んだ理由と却下した案を書く。** これが無いと、レビュアーが同じ検討を最初からやり直す
-- **検証は「やったこと」と「やっていないこと」の両方を書く。** 未検証を書かないと、レビュアーは検証済みだと解釈する
-- **詳細な設計は repo 内の docs に置いてリンクする。** PR 本文に設計文書を丸ごと書くと、マージ後に読まれない場所へ知識が沈む
+### UI の変更を共有する
 
-### 長さ
+- 表示や操作を変更したら、変更後のアプリで対象の画面を開き、PR テンプレートの「画面の変更」に沿って実画面を共有する。表示や操作に影響しない内部変更では省略する。
+- 既存のブラウザテストや手元の実行環境を活用する。公開前に画像や録画の全体を確認し、個人情報、認証情報、非公開の接続先が映っていないことを確かめる。
+- 提出後は本文を読み戻し、画像やリンクをレビューする人が開けることを確認する。公開 PR には手元や組織内だけで開ける URL を載せない。画面を再修正したら、掲載内容と最新の動作を照合する。
 
-**目安 2,000 字、上限 4,000 字。** 実績値は 400〜3,300 字（中央値 1,300 字）で、これがこの repo の読める長さ。
+### Mermaid の描画確認
 
-長くなる原因はほぼ 2 つで、どちらも本文を削る前に構造で解く:
+- コードフェンスを本文全体で一括置換しない。図中の `before ~~~ after` は位置を整える不可視の接続なので、そのまま残す。
+- 図がある場合は提出直前に `scripts/check-pr-mermaid.py temp/pr.md` を実行する。作成・更新後は `scripts/check-pr-mermaid.py temp/pr.md --pr <番号>` で GitHub の本文を照合し、読み戻した図を再描画する。出力件数が予定した図の数と一致し、全図がライト・ダーク両方で成功するまで完了としない。`deploy-app.sh` は本文指定時に両方を実行する。
+- 必要なものは Python の `requirements-lint.txt` と Mermaid CLI。`mmdc` が PATH にない場合は `npx` が指定版を取得する。検査はローカルでの SVG 生成まで。GitHub 画面での表示確認とは区別する。
 
-1. repo 内の docs と重複している → docs へリンクする
-2. 変更点を列挙している → 消す
+### テンプレートの図の例
 
-バグ修正は 背景 / 何がどう変わるか / 確認 の 3 見出しで足りる。原因と修正点だけ書けばよく、diff の再記述は不要。
+全体構成は変更前後を同じ粒度で描く。例のラベルは実際の名称に置き換える。
 
-### 「壊れうるもの / 戻し方」を必ず書く変更
+```mermaid
+flowchart LR
+  subgraph before["Before"]
+    direction TB
+    U1[管理者] -->|登録| S1[管理元]
+    U1 -->|再入力| D1[(利用先)]
+    D1 --> C1[既存機能]
+  end
+  subgraph after["After"]
+    direction TB
+    U2[管理者] -->|登録| S2[管理元]
+    S2 -->|① 取得| B[② 変換]
+    B --> D2[(利用先)]
+    D2 --> C2[③ 既存機能]
+  end
+  before ~~~ after
+```
 
-過去に本番を壊した経路。この repo では**削除は明示的な操作ではなく、rename や path 変更の副作用として起きる**ため、レビュー時に個別に確認する:
+ユースケースは利用者の操作から結果までを追い、図の番号を実装へのリンクと揃える。
+
+```mermaid
+flowchart TD
+  T[起点となる操作] --> A[① 取得]
+  A --> B{② 反映条件を満たすか}
+  B -->|はい| Y[保存]
+  B -->|いいえ| N[対象外]
+  Y --> C[③ 既存機能で利用]
+  N --> E[利用者に見える結果]
+```
+
+### 影響範囲の確認
+
+次の変更は、影響の有無を概要か検証結果に含める。通常の GitOps の切り戻し手順は省く。Git だけで復旧できない場合は、必要な復旧条件と手順へのリンクを残す。
 
 | 触るもの | 典型的な壊れ方 |
 |---|---|
 | Argo CD の Application / ApplicationSet | rename = 旧 prune + 新 create。destination namespace ごと消える。ApplicationSet の同名 takeover は ownerRef 経由で子ごと cascade prune |
 | namespace / PVC / StorageClass / PV | reclaim policy 次第で物理データが消え、復元手段が無くなる。`Prune=false` は**リソース個別**に付ける必要がある |
 | Gateway / HTTPRoute / AuthorizationPolicy / RequestAuthentication | host の追加漏れが**無認証の素通し**になる。逆に消し忘れると到達不能になる |
-| Keycloak / Vault / Sealed Secrets | 信頼の根。鍵を失うと git 履歴からしか戻せない |
+| Keycloak / Vault / Sealed Secrets | 信頼の根。鍵や移行前の DB を Git から復元できない場合がある |
 
 無害なら「prune されるリソースなし」の 1 行でよい。**書かないことと、無害であることは違う。**
 
@@ -55,8 +90,7 @@ description: Agent collaboration rules — PR conventions, design/status reporti
 
 ## Multi-Agent Setup（Codex 等の他エージェント）
 
-- repo 規約の SoT は `CLAUDE.md`。Codex 等の AGENTS.md 系エージェントには **`AGENTS.md` → `CLAUDE.md` の symlink**（gitignored、ローカルのみ）で同じ内容を読ませる
-- 新しい clone / worktree で Codex を使う場合は symlink を再作成する: `ln -s CLAUDE.md AGENTS.md`
+- `AGENTS.md` は Git で管理する `CLAUDE.md` への symlink。共通の指示は `CLAUDE.md` を編集する。
 - レビュー観点の優先度基準は `CLAUDE.md` の `## Review Guidelines` に定義（`codex exec review` が自動適用）
 
 ## Script Output Rule
