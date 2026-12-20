@@ -51,6 +51,18 @@ export function intentionRows(body: string) {
   return {
     tasks,
     rest:lines.map((l,i)=>taken.has(i)?"":l).join("\n").trim(),
+    remove(index:number){
+      if(!taken.has(index))throw new Error("対象の予定がありません");
+      const remaining=lines.filter((_,i)=>i!==index).join("\n").trim();
+      return {
+        remaining,
+        restore(current:string){
+          // Preserve later edits. Only use the original position when the list still matches.
+          if(current.replace(/\r\n/g,"\n")===remaining)return body;
+          return [lines[index],current].filter(Boolean).join("\n\n");
+        },
+      };
+    },
     toggle(index:number){
       const task=tasks.find(t=>t.index===index);
       if(!task)throw new Error("対象の予定がありません");

@@ -36,3 +36,11 @@ it("checks one bullet without editing nested, quoted, or fenced examples",()=>{
  expect(rows.toggle(1)).toBe(source.replace("[x]","[ ]"));
  expect(rows.rest).toContain("- 親\n  - 子");
 });
+
+it("同名の完了行だけを削除し、復元時には後から書いた内容も残す",()=>{
+ const source="- 散歩\n* [X] 散歩\n- 読書";
+ const removed=intentionRows(source).remove(1);
+ expect(removed.remaining).toBe("- 散歩\n- 読書");
+ expect(removed.restore(removed.remaining)).toBe(source);
+ expect(removed.restore("- 散歩\n- [x] 読書")).toBe("* [X] 散歩\n\n- 散歩\n- [x] 読書");
+});
