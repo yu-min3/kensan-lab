@@ -28,7 +28,7 @@ kubectl -n longhorn-system get nodes.longhorn.io sense -o json |
 
 `diskPath=/data/longhorn`、`Ready=True`、`Schedulable=True`、空でない `diskUUID` と HDD 相当の `storageMaximum` を確認する。予約は275 GiB。現在の予約上限50%を適用すると、約916 GiBのファイルシステムに割り当てられる容量は約320 GiB。空き容量25%の条件も別に適用される。
 
-登録後は新規・再構築対象のレプリカがこの HDD を使える。既存ボリュームのコピー数はボリュームごとに別途設定する。処理中断時は Git 上の `data-hdd.allowScheduling` を false に変えて全体同期し、新規配置を止める。使用中のレプリカがあれば正常な別ディスクへの退避を確認する。Application や Node の削除は退避操作にならない。唯一の健全コピーが残る間はディスクを撤去しない。
+登録後は新規・再構築対象のレプリカがこの HDD を使える。既存ボリュームのコピー数はボリュームごとに別途設定する。処理中断時は Git 上の `data-hdd.allowScheduling` を false に変えて全体同期し、新規配置を止める。使用中のレプリカがあれば Longhorn の画面で退避を要求し、正常な別ディスクへの移動を確認する。全体同期は退避の要求を変更しない。Application や Node の削除は退避操作にならない。唯一の健全コピーが残る間はディスクを撤去しない。
 
 ## 試験用 RWO / RWX の引き継ぎ
 

@@ -13,7 +13,7 @@ data:
           path: /data/longhorn
           diskType: filesystem
           allowScheduling: true
-          evictionRequested: false
+          # evictionRequested is left to the Longhorn UI so a full sync does not cancel an eviction.
           # Reserve 275 GiB before applying the cluster-wide allocation limit.
           storageReserved: 295279001600
           tags: []
