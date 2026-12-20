@@ -106,6 +106,9 @@ test("スマホで今日・明日の予定と一行日記を保存・編集し�
  await page.clock.install({time:new Date("2030-12-31T13:00:00Z")});await page.setViewportSize({width:390,height:844});await feed(page);await metrics(page);
  const date="2030-12-31",tomorrow="2031-01-01";const before=await seedDashboardDay(page,date,"---\ntype: daily\n---\n## 今日やりたいこと\n\n今日の予定\n\n## 日記\n\nPRIVATE KEEP\n");
  await page.goto("/watch");await expect(page.getByText("今日の予定",{exact:true})).toBeVisible();
+ const diaryCard=page.getByRole("form",{name:"一行日記を残す"});
+ await expect(diaryCard.getByRole("link",{name:"日記を開く"})).toHaveAttribute("href","/daily?edit=1");
+ await expect(page.getByRole("tabpanel").getByRole("textbox",{name:"一行日記"})).toHaveCount(0);
  const tabs=await page.getByRole("tablist",{name:"記入する内容"}).boundingBox();const metric=await page.getByRole("link",{name:/今月公開した記事/}).boundingBox();expect(tabs!.y).toBeGreaterThan(metric!.y);
  await page.getByRole("tab",{name:"明日やりたいことを書く"}).click();await page.getByRole("button",{name:"明日やりたいことを書く",exact:true}).click();
  await page.getByLabel("明日やりたいこと（ダッシュボードに表示）").fill("新年は読書する");await page.getByRole("button",{name:"保存する",exact:true}).click();await expect(page.getByRole("button",{name:"明日やりたいことを編集"})).toBeVisible();
