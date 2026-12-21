@@ -38,7 +38,6 @@ spec:
     syncOptions:
     - CreateNamespace=false
     - FailOnSharedResource=true
-    - ApplyOutOfSyncOnly=true
     retry:
       limit: 4
       backoff:

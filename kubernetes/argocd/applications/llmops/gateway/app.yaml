@@ -17,7 +17,6 @@ spec:
     syncOptions:
     - CreateNamespace=false
     - FailOnSharedResource=true
-    - ApplyOutOfSyncOnly=true
     - ServerSideApply=true
     retry:
       limit: 4

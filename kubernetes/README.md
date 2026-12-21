@@ -10,7 +10,7 @@ The Git source for every platform component synced by Argo CD.
 | `network/` | CNI (Cilium), Service Mesh (Istio), Gateway API, CoreDNS, Cloudflare Tunnel, NetworkPolicy |
 | `apps/` | App components under platform management (e.g. `apps/app-kensan` = the new kensan's namespace/PVC/syncthing, etc.) |
 | `observability/` | Prometheus, Grafana, Loki, Tempo, OTel Collector |
-| [`llmops/`](llmops/README.md) | Agent gateway, runtimes, trace archive and Langfuse |
+| [`llmops/`](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/llmops) | Agent gateway, runtimes, trace archive and Langfuse |
 | `auth/` | Keycloak (OIDC IdP), oauth2-proxy (Gateway ext_authz), Vault OIDC auth |
 | `secrets/` | Vault + Vault Config Operator + Vault Database/Transit engines, External Secrets, Sealed Secrets, cert-manager, Reloader |
 | `storage/` | Longhorn |
