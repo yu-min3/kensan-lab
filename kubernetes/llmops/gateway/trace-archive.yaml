@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trace-archive
+  namespace: ai-gateway-lab
+spec:
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: trace-archive
+  template:
+    metadata:
+      labels:
+        app: trace-archive
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: collector
+        image: otel/opentelemetry-collector-contrib:0.167.0
+        args:
+        - --config=/config/collector.yaml
+        envFrom:
+        - secretRef:
+            name: trace-store-writer
+        - secretRef:
+            name: lf-export
+        env:
+        - name: LISTEN_IP
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: status.podIP
+        - name: UPSTREAM_OTLP
+          value: otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4317
+        - name: UPSTREAM_INSECURE
+          value: 'true'
+        - name: QUEUE_DIR
+          value: /queue
+        - name: S3_ENDPOINT
+          value: http://trace-store:9000
+        - name: RAW_FLUSH
+          value: 5m
+        - name: AWS_EC2_METADATA_DISABLED
+          value: 'true'
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 13133
+          periodSeconds: 3
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 512Mi
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+        - name: queue
+          mountPath: /queue
+      volumes:
+      - name: config
+        configMap:
+          name: raw-collector-d19cd5cce46c
+      - name: queue
+        persistentVolumeClaim:
+          claimName: trace-otlp-queue
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trace-archive
+  namespace: ai-gateway-lab
+spec:
+  selector:
+    app: trace-archive
+  ports:
+  - name: grpc
+    port: 4317
+  - name: http-otlp
+    port: 4318

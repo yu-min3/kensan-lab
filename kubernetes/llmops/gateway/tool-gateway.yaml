@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tool-gateway
+  namespace: ai-gateway-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tool-gateway
+  template:
+    metadata:
+      labels:
+        app: tool-gateway
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: gateway
+        image: cr.agentgateway.dev/agentgateway:v1.8.1
+        env:
+        - name: OTEL_SERVICE_NAME
+          value: kensan-gateway-lab
+        args:
+        - -f
+        - /lab/config.yaml
+        securityContext:
+          runAsUser: 10001
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        ports:
+        - name: mcp
+          containerPort: 3000
+        readinessProbe:
+          tcpSocket:
+            port: mcp
+          periodSeconds: 3
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 500m
+            memory: 192Mi
+        volumeMounts:
+        - name: config
+          mountPath: /lab
+          readOnly: true
+      - name: sample
+        image: nginxinc/nginx-unprivileged:1.28-alpine
+        securityContext:
+          runAsUser: 101
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 5m
+            memory: 8Mi
+          limits:
+            cpu: 100m
+            memory: 32Mi
+        volumeMounts:
+        - name: config
+          mountPath: /usr/share/nginx/html/sample.json
+          subPath: sample.json
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: tool-demo

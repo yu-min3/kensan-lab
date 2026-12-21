@@ -30,6 +30,7 @@ and its Addendum (2026-06-07) for the reasoning.
 | **storage/** | Individual Application | Longhorn carries many specific settings, `Prune=false` among them |
 | **gitops/** | Individual Application | Argo CD manages itself; complex `ignoreDifferences` |
 | **backstage/** | Individual Application | A single app |
+| **llmops/** | Individual Application | Gateway and runtimes use raw manifests. Langfuse uses the upstream chart with a separate values source. |
 | **apps/** | Individual Application | One `app.yaml` per app, with image tags updated individually (the in-repo app-kensan is the working example) |
 
 ## Adding a new component

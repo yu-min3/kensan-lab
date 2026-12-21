@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lf
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  project: platform-project
+  sources:
+  - repoURL: https://langfuse.github.io/langfuse-k8s
+    chart: langfuse
+    targetRevision: 2.4.0
+    helm:
+      releaseName: lf
+      skipTests: true
+      valueFiles:
+      - $values/kubernetes/llmops/langfuse/values.yaml
+      # 初回のみ。既存の env.value を残さず valueFrom に移行し、同期後に削除する。
+      valuesObject:
+        langfuse:
+          deployment:
+            annotations:
+              argocd.argoproj.io/sync-options: Replace=true
+  - repoURL: https://github.com/yu-min3/kensan-lab
+    targetRevision: main
+    ref: values
+  - repoURL: https://github.com/yu-min3/kensan-lab
+    targetRevision: main
+    path: kubernetes/llmops/langfuse/resources
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: langfuse-lab
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=false
+    - FailOnSharedResource=true
+    - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 4
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 2m
