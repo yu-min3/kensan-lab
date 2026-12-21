@@ -1,8 +1,9 @@
 # Chart config: kubernetes/argocd/applications/storage/longhorn/app.yaml
-# Phase 1: m4neo only, replica=1, /opt/longhorn (root 同居)
+# Disks: m4neo /opt/longhorn (root 同居) と sense の HDD /data/longhorn。
+# 追加手順: docs/runbooks/longhorn-add-disk.md
 # Reference: projects/kensan-lab/storage-plan.md §4 Phase 1
 
-# Phase 1: replica は m4neo のみに置く (Pi5 microSD は寿命懸念で除外)。
+# Pi5 の microSD はレプリカ配置対象外。
 # ただし DaemonSet (manager / csi-plugin / engine-image / instance-manager) は
 # **全 node に展開する必要がある**。csi-plugin が居ない node の pod は
 # longhorn PVC を attach できないため。
@@ -38,8 +39,12 @@ defaultSettings:
   # SD/USB ストレージへの書き込みゼロ (microSD 寿命温存)。
   createDefaultDiskLabeledNodes: true
 
-  # Phase 1: replica=1 (HA なし)。Phase 3 で 3 に上げる
-  defaultReplicaCount: 1
+  # m4neo と sense に1つずつ。ディスクのあるノードは2台なので2が上限
+  defaultReplicaCount: 2
+
+  # ノード停止時、そのノードに残った Pod を強制削除して別ノードで起動させる。
+  # 既定の do-nothing では StatefulSet の Pod が Terminating のまま止まる
+  nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
 
   # Phase 1: root 同居。Phase 3 で /mnt/longhorn (専用 SSD) に切替
   defaultDataPath: /opt/longhorn
@@ -65,10 +70,10 @@ defaultSettings:
   backupConcurrentLimit: 2
   restoreConcurrentLimit: 2
 
-# StorageClass: longhorn (Phase 1 = replica=1)
+# StorageClass: longhorn。既存 Volume のコピー数は変わらない (新規作成時のみ適用)
 persistence:
   defaultClass: true                 # local-path 全廃済み (2026-07)。longhorn が唯一の default
-  defaultClassReplicaCount: 1
+  defaultClassReplicaCount: 2
   reclaimPolicy: Retain              # 誤削除対策
   defaultDataLocality: best-effort
   # 全 longhorn-SC volume を recurring-jobs.yaml の "default" group に自動加入させる。
