@@ -5,6 +5,8 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-options: Prune=false
+    # 初回移行のみ。SSA による事前比較では旧 value と valueFrom が共存してしまう。
+    argocd.argoproj.io/compare-options: ServerSideDiff=false
 spec:
   project: platform-project
   sources:
@@ -33,7 +35,7 @@ spec:
     namespace: langfuse-lab
   syncPolicy:
     automated:
-      prune: false
+      # prune は省略して無効のままにする。明示した false は正規化で消える。
       selfHeal: true
     syncOptions:
     - CreateNamespace=false

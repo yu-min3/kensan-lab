@@ -12,7 +12,7 @@ spec:
     namespace: ai-gateway-lab
   syncPolicy:
     automated:
-      prune: false
+      # prune は省略して無効のままにする。明示した false は正規化で消える。
       selfHeal: true
     syncOptions:
     - CreateNamespace=false
