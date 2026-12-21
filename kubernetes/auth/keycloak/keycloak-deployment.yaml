@@ -43,9 +43,10 @@ spec:
           containerPort: 8080
         - name: management
           containerPort: 9000
+        # started ignores DB and cluster checks, so a slow migration is not killed.
         startupProbe:
           httpGet:
-            path: /health/ready
+            path: /health/started
             port: management
           periodSeconds: 5
           failureThreshold: 60
