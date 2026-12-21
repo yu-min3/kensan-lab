@@ -1,0 +1,74 @@
+{{- if .Values.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-gateway
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "agent-platform.selector" (dict "root" . "component" "gateway") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 8080, protocol: TCP }]
+      from:
+        - podSelector:
+            matchLabels:
+              {{- include "agent-platform.selector" (dict "root" . "component" "runtime") | nindent 14 }}
+        {{- range .Values.gateway.callers }}
+        {{- include "agent-platform.peer" . | nindent 8 }}
+        {{- end }}
+    {{- with .Values.gateway.judges }}
+    - ports: [{ port: 8082, protocol: TCP }]
+      from:
+        {{- range . }}
+        {{- include "agent-platform.peer" . | nindent 8 }}
+        {{- end }}
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-runtime
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "agent-platform.selector" (dict "root" . "component" "runtime") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "agent-platform.selector" (dict "root" . "component" "gateway") | nindent 14 }}
+      ports: [{ port: http, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-otel
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "agent-platform.selector" (dict "root" . "component" "collector") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 4317, protocol: TCP }]
+      from:
+        - podSelector:
+            matchLabels:
+              {{- include "agent-platform.selector" (dict "root" . "component" "gateway") | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              {{- include "agent-platform.selector" (dict "root" . "component" "runtime") | nindent 14 }}
+        {{- range .Values.collector.internalSenders }}
+        {{- include "agent-platform.peer" . | nindent 8 }}
+        {{- end }}
+    - ports: [{ port: 4318, protocol: TCP }]
+      from:
+        - podSelector:
+            matchLabels:
+              {{- include "agent-platform.selector" (dict "root" . "component" "runtime") | nindent 14 }}
+              agent-platform.io/trusted-otlp: "true"
+        {{- range .Values.collector.trustedSenders }}
+        {{- include "agent-platform.peer" . | nindent 8 }}
+        {{- end }}
+{{- end }}

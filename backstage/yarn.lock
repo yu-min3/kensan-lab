@@ -1795,6 +1795,26 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@backstage-community/plugin-catalog-backend-module-keycloak@npm:3.15.0":
+  version: 3.15.0
+  resolution: "@backstage-community/plugin-catalog-backend-module-keycloak@npm:3.15.0"
+  dependencies:
+    "@backstage/backend-plugin-api": "npm:^1.4.4"
+    "@backstage/catalog-model": "npm:^1.7.5"
+    "@backstage/errors": "npm:^1.2.7"
+    "@backstage/plugin-catalog-backend-module-logs": "npm:^0.1.15"
+    "@backstage/plugin-catalog-node": "npm:^1.19.1"
+    "@keycloak/keycloak-admin-client": "npm:26.3.4"
+    "@opentelemetry/api": "npm:^1.9.0"
+    jsonwebtoken: "npm:^9.0.0"
+    lodash: "npm:^4.17.21"
+    p-limit: "npm:^6.1.0"
+    pg-format: "npm:^1.0.4"
+    uuid: "npm:^9.0.1"
+  checksum: 10c0/95b8211b79b8ee44e71dfa3cfe42bdfa2ada6dc0a769dce572a37d8b53b863a810488f976a8074737a511498ad4c7ff34462319d6d3a012649e185ad9d4ae260
+  languageName: node
+  linkType: hard
+
 "@backstage/app-defaults@npm:^1.7.1":
   version: 1.7.1
   resolution: "@backstage/app-defaults@npm:1.7.1"
@@ -6606,6 +6626,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@keycloak/keycloak-admin-client@npm:26.8.3":
+  version: 26.8.3
+  resolution: "@keycloak/keycloak-admin-client@npm:26.8.3"
+  dependencies:
+    "@microsoft/kiota-abstractions": "npm:1.0.0-preview.103"
+    "@microsoft/kiota-http-fetchlibrary": "npm:1.0.0-preview.103"
+    "@microsoft/kiota-serialization-form": "npm:1.0.0-preview.103"
+    "@microsoft/kiota-serialization-json": "npm:1.0.0-preview.103"
+    "@microsoft/kiota-serialization-multipart": "npm:1.0.0-preview.103"
+    "@microsoft/kiota-serialization-text": "npm:1.0.0-preview.103"
+    camelize-ts: "npm:^3.0.0"
+    url-template: "npm:^3.1.1"
+  checksum: 10c0/e2c6d338d780251daf964a05fc084bbb2637d2450952b9f6faf99fba747fc4af66223762f90d5f0be9989046b38e658127e69e1e071951ce2f1944af087327ae
+  languageName: node
+  linkType: hard
+
 "@keyv/memcache@npm:^2.0.1":
   version: 2.0.2
   resolution: "@keyv/memcache@npm:2.0.2"
@@ -6970,6 +7006,81 @@ __metadata:
   version: 2.0.1
   resolution: "@microsoft/fetch-event-source@npm:2.0.1"
   checksum: 10c0/38c69e9b9990e6cee715c7bbfa2752f943b42575acadb36facf19bb831f1520c469f854277439154258e0e1dc8650cc85038230d1f451e3f6b62e8faeaa1126c
+  languageName: node
+  linkType: hard
+
+"@microsoft/kiota-abstractions@npm:1.0.0-preview.103":
+  version: 1.0.0-preview.103
+  resolution: "@microsoft/kiota-abstractions@npm:1.0.0-preview.103"
+  dependencies:
+    "@opentelemetry/api": "npm:^1.7.0"
+    "@std-uritemplate/std-uritemplate": "npm:^2.0.0"
+    tinyduration: "npm:^3.3.0"
+    tslib: "npm:^2.6.2"
+  checksum: 10c0/4fc60215bd99e0595bfb700bc4e424d3dc693e7c40352fce65c999fb8d3a9a0c6334a3b3338be5c711496cb0c195b87aec8b8af4c296854000d115530bd7b0ac
+  languageName: node
+  linkType: hard
+
+"@microsoft/kiota-abstractions@npm:^1.0.0-preview.103":
+  version: 1.0.0-preview.117
+  resolution: "@microsoft/kiota-abstractions@npm:1.0.0-preview.117"
+  dependencies:
+    "@opentelemetry/api": "npm:^1.10.0"
+    "@std-uritemplate/std-uritemplate": "npm:^2.0.0"
+    tinyduration: "npm:^3.3.0"
+    tslib: "npm:^2.9.1"
+  checksum: 10c0/c4db8501cbfe184a5603e0d279350f9beb2e6d8614449685eb44fad8873f3e854e92b2682b47811be5b8278941f02a95f2d3c5b020a0857aa0e03cc2e2c7e61f
+  languageName: node
+  linkType: hard
+
+"@microsoft/kiota-http-fetchlibrary@npm:1.0.0-preview.103":
+  version: 1.0.0-preview.103
+  resolution: "@microsoft/kiota-http-fetchlibrary@npm:1.0.0-preview.103"
+  dependencies:
+    "@microsoft/kiota-abstractions": "npm:^1.0.0-preview.103"
+    "@opentelemetry/api": "npm:^1.7.0"
+    tslib: "npm:^2.6.2"
+  checksum: 10c0/e4cdea65ebee9756a92039556c525869b21046f017c553e1a9388763632551b64af584a65c61fb0370cfdd62cebfb456751eb85ab091c02ad82a599429940f1a
+  languageName: node
+  linkType: hard
+
+"@microsoft/kiota-serialization-form@npm:1.0.0-preview.103":
+  version: 1.0.0-preview.103
+  resolution: "@microsoft/kiota-serialization-form@npm:1.0.0-preview.103"
+  dependencies:
+    "@microsoft/kiota-abstractions": "npm:^1.0.0-preview.103"
+    tslib: "npm:^2.6.2"
+  checksum: 10c0/bb892bc2496646142150f2c32cd3483db47c74cc333293539244e2ba6620f047ea66ff54b0df11f35b777903e5ecd8f330a1b4c8f5318f9869969a8b73b7fef0
+  languageName: node
+  linkType: hard
+
+"@microsoft/kiota-serialization-json@npm:1.0.0-preview.103":
+  version: 1.0.0-preview.103
+  resolution: "@microsoft/kiota-serialization-json@npm:1.0.0-preview.103"
+  dependencies:
+    "@microsoft/kiota-abstractions": "npm:^1.0.0-preview.103"
+    tslib: "npm:^2.6.2"
+  checksum: 10c0/1309a29360fea7e8199c0a8aebbe9e9efc11d7429378238394488805f295155410f266fbf9717b80bbf62a77ee6021495137be0d206740741733ccabba6ba3da
+  languageName: node
+  linkType: hard
+
+"@microsoft/kiota-serialization-multipart@npm:1.0.0-preview.103":
+  version: 1.0.0-preview.103
+  resolution: "@microsoft/kiota-serialization-multipart@npm:1.0.0-preview.103"
+  dependencies:
+    "@microsoft/kiota-abstractions": "npm:^1.0.0-preview.103"
+    tslib: "npm:^2.6.2"
+  checksum: 10c0/1b8e00b1914020fc723d3976b016f51ebeacf7e12968e5f1baff18473f9374d47b8cf0b912e95e4ec20ca5e4b19ef2b7dabaa64f55c1305c52cad57f13f25c37
+  languageName: node
+  linkType: hard
+
+"@microsoft/kiota-serialization-text@npm:1.0.0-preview.103":
+  version: 1.0.0-preview.103
+  resolution: "@microsoft/kiota-serialization-text@npm:1.0.0-preview.103"
+  dependencies:
+    "@microsoft/kiota-abstractions": "npm:^1.0.0-preview.103"
+    tslib: "npm:^2.6.2"
+  checksum: 10c0/d9a2c3a5265ee168e54cc47a54033a17a5e380a5f9b946aee0ccdc8d82203ea4222b531ad88ef179212a4b594f78927d4c39c5f1809aade34a4790c0ad34184a
   languageName: node
   linkType: hard
 
@@ -8111,6 +8222,13 @@ __metadata:
   dependencies:
     fast-deep-equal: "npm:^3.1.3"
   checksum: 10c0/eb7a552bdc7d19fc2229373014b745399497c139301c71b8c889027620d74783fb483f661c204ac350e4942bb6661db7613dc08fce901902514e2800d67e1b77
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/api@npm:^1.10.0, @opentelemetry/api@npm:^1.7.0":
+  version: 1.10.0
+  resolution: "@opentelemetry/api@npm:1.10.0"
+  checksum: 10c0/c666f89d882e2e3ea3780b4e419de3ba7e00a80bf334269c3c8507a5e2b4e453e2bc8368f6230f894d789b206c14dde313ea6f51fa7bc629f0eff8480b5d356b
   languageName: node
   linkType: hard
 
@@ -11805,6 +11923,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@std-uritemplate/std-uritemplate@npm:^2.0.0":
+  version: 2.1.0
+  resolution: "@std-uritemplate/std-uritemplate@npm:2.1.0"
+  checksum: 10c0/cd72c54ee3b37474af099f2088d2c622889d4bff5d7353729ac68fd0063d4926d918cf44b81335c7ea44f6d462e16f985284d64ffcffec5b76e890bb82c9247a
+  languageName: node
+  linkType: hard
+
 "@stoplight/better-ajv-errors@npm:1.0.3":
   version: 1.0.3
   resolution: "@stoplight/better-ajv-errors@npm:1.0.3"
@@ -15111,6 +15236,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "backend@workspace:packages/backend"
   dependencies:
+    "@backstage-community/plugin-catalog-backend-module-keycloak": "npm:3.15.0"
     "@backstage/backend-defaults": "npm:^0.13.0"
     "@backstage/backend-plugin-api": "npm:^1.4.4"
     "@backstage/cli": "npm:^0.34.4"
@@ -15861,6 +15987,13 @@ __metadata:
   version: 6.3.0
   resolution: "camelcase@npm:6.3.0"
   checksum: 10c0/0d701658219bd3116d12da3eab31acddb3f9440790c0792e0d398f0a520a6a4058018e546862b6fba89d7ae990efaeb97da71e1913e9ebf5a8b5621a3d55c710
+  languageName: node
+  linkType: hard
+
+"camelize-ts@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "camelize-ts@npm:3.0.0"
+  checksum: 10c0/879a7a84a1c889eb71b46ad5933107324eeeda0b713367aebe22356e25039636b5ce2f460ff4f302621e3d3ed8b6b0f2bcd8baee5218a8a38ff2b71d2c2a0522
   languageName: node
   linkType: hard
 
@@ -26210,6 +26343,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"p-limit@npm:^6.1.0":
+  version: 6.2.0
+  resolution: "p-limit@npm:6.2.0"
+  dependencies:
+    yocto-queue: "npm:^1.1.1"
+  checksum: 10c0/448bf55a1776ca1444594d53b3c731e68cdca00d44a6c8df06a2f6e506d5bbd540ebb57b05280f8c8bff992a630ed782a69612473f769a7473495d19e2270166
+  languageName: node
+  linkType: hard
+
 "p-locate@npm:^3.0.0":
   version: 3.0.0
   resolution: "p-locate@npm:3.0.0"
@@ -31235,6 +31377,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tinyduration@npm:^3.3.0":
+  version: 3.4.1
+  resolution: "tinyduration@npm:3.4.1"
+  checksum: 10c0/06f0fbf5658c92a07d900208bb0bafad30a4c61cc914fdd72edeb5f02ce9f728eebd986da43b115f2b00d6dde06242a107c018e834db2d3a5ddca37b293a61ba
+  languageName: node
+  linkType: hard
+
 "tinyglobby@npm:^0.2.12, tinyglobby@npm:^0.2.9":
   version: 0.2.15
   resolution: "tinyglobby@npm:0.2.15"
@@ -31610,6 +31759,13 @@ __metadata:
   version: 2.8.1
   resolution: "tslib@npm:2.8.1"
   checksum: 10c0/9c4759110a19c53f992d9aae23aac5ced636e99887b51b9e61def52611732872ff7668757d4e4c61f19691e36f4da981cd9485e869b4a7408d689f6bf1f14e62
+  languageName: node
+  linkType: hard
+
+"tslib@npm:^2.9.1":
+  version: 2.9.1
+  resolution: "tslib@npm:2.9.1"
+  checksum: 10c0/8ff46e7a4d19fa62c23483c89cf5ccc3906e742ef6e6d60bd3826b686143b300b4f6f04161cc1cf31a6b11fe70e1058ae4d4e4a108b5c68326d469684736a83c
   languageName: node
   linkType: hard
 
@@ -32208,6 +32364,13 @@ __metadata:
   version: 2.0.8
   resolution: "url-template@npm:2.0.8"
   checksum: 10c0/56a15057eacbcf05d52b0caed8279c8451b3dd9d32856a1fdd91c6dc84dcb1646f12bafc756b7ade62ca5b1564da8efd7baac5add35868bafb43eb024c62805b
+  languageName: node
+  linkType: hard
+
+"url-template@npm:^3.1.1":
+  version: 3.1.1
+  resolution: "url-template@npm:3.1.1"
+  checksum: 10c0/0947f4978665ced04bb0fe456f8a60ca4e1db283ce36da15193ee52c4a5461633dc9b5116ef8cf34bae4a31285ac6e7079f309badf211fe8bd1428d6ac56d28a
   languageName: node
   linkType: hard
 
@@ -33209,6 +33372,13 @@ __metadata:
   version: 0.1.0
   resolution: "yocto-queue@npm:0.1.0"
   checksum: 10c0/dceb44c28578b31641e13695d200d34ec4ab3966a5729814d5445b194933c096b7ced71494ce53a0e8820685d1d010df8b2422e5bf2cdea7e469d97ffbea306f
+  languageName: node
+  linkType: hard
+
+"yocto-queue@npm:^1.1.1":
+  version: 1.2.2
+  resolution: "yocto-queue@npm:1.2.2"
+  checksum: 10c0/36d4793e9cf7060f9da543baf67c55e354f4862c8d3d34de1a1b1d7c382d44171315cc54abf84d8900b8113d742b830108a1434f4898fb244f9b7e8426d4b8f5
   languageName: node
   linkType: hard
 

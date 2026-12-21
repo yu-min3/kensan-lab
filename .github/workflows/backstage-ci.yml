@@ -131,6 +131,8 @@ jobs:
             -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
             -e GITHUB_TOKEN=ghp_0000000000000000000000000000000000ci \
             -e AUTH_OIDC_CLIENT_ID=ci -e AUTH_OIDC_CLIENT_SECRET=ci \
+            -e KEYCLOAK_CATALOG_CLIENT_SECRET=ci \
+            -e APP_CONFIG_catalog_providers_keycloakOrg_kensan_baseUrl=http://127.0.0.1:8080 \
             -e AUTH_SESSION_SECRET=ci \
             -e GITEA_ADMIN_USERNAME=ci -e GITEA_ADMIN_PASSWORD=ci \
             -e KEYCLOAK_ADMIN_USERNAME=ci -e KEYCLOAK_ADMIN_PASSWORD=ci \
@@ -249,6 +251,8 @@ jobs:
             -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
             -e GITHUB_TOKEN=ghp_0000000000000000000000000000000000ci \
             -e AUTH_OIDC_CLIENT_ID=ci -e AUTH_OIDC_CLIENT_SECRET=ci \
+            -e KEYCLOAK_CATALOG_CLIENT_SECRET=ci \
+            -e APP_CONFIG_catalog_providers_keycloakOrg_kensan_baseUrl=http://127.0.0.1:8080 \
             -e AUTH_SESSION_SECRET=ci \
             -e GITEA_ADMIN_USERNAME=ci -e GITEA_ADMIN_PASSWORD=ci \
             -e KEYCLOAK_ADMIN_USERNAME=ci -e KEYCLOAK_ADMIN_PASSWORD=ci \

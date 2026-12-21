@@ -1,0 +1,41 @@
+# Optional overlay for existing demo turn evaluation. Keep this receiver scoped
+# to workload senders that are allowed to opt turns into evaluation.
+processors:
+  filter/legacy-eval:
+    error_mode: propagate
+    traces:
+      span:
+        - >-
+          resource.attributes["service.name"] != "lab-demo" or name != "demo.turn"
+          or (attributes["lab.evaluation"] != "fixture" and attributes["lab.evaluation"] != "opt-in")
+          or attributes["http.response.status_code"] != 200 or not IsString(attributes["lab.body.answer"])
+  transform/legacy-eval:
+    error_mode: propagate
+    trace_statements:
+      - context: span
+        statements:
+          - set(span.attributes["langfuse.observation.input"], span.attributes["lab.body.question"])
+          - set(span.attributes["langfuse.observation.output"], span.attributes["lab.body.answer"])
+          - set(span.attributes["langfuse.trace.input"], span.attributes["lab.body.question"])
+          - set(span.attributes["langfuse.trace.output"], span.attributes["lab.body.answer"])
+          - set(span.attributes["langfuse.trace.name"], span.attributes["lab.route"])
+          - >-
+            keep_keys(span.attributes, ["lab.evaluation", "lab.release", "lab.route", "lab.turn.id",
+            "langfuse.observation.input", "langfuse.observation.output", "langfuse.trace.name",
+            "langfuse.trace.input", "langfuse.trace.output"])
+
+exporters:
+  otlphttp/eval:
+    endpoint: ${env:EVAL_OTLP_ENDPOINT}
+    headers:
+      Authorization: ${env:EVAL_OTLP_AUTHORIZATION}
+    timeout: 5s
+    sending_queue: {enabled: true, queue_size: 100}
+    retry_on_failure: {max_elapsed_time: 120s}
+
+service:
+  pipelines:
+    traces/eval:
+      receivers: [otlp/trusted]
+      processors: [filter/legacy-eval, transform/project, transform/mask-body, transform/legacy-eval]
+      exporters: [otlphttp/eval]

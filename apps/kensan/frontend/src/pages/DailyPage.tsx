@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api, todayISO, dailyPath, dailySkeleton } from "../lib/api";
+import { dailySection } from "../lib/dailyIntentions";
 import { prepareQuickLine } from "../lib/quickDiary";
 import { Card, CardBody, CardHead } from "../components/ui/card";
 import { Button } from "../components/ui/button";
@@ -36,19 +37,26 @@ export function DailyPage() {
     if (next === todayISO()) setDefaultDate(next);
     setParams(previous => {
       const result = new URLSearchParams(previous);
+      result.delete("edit");
       if (next === todayISO()) result.delete("date");
       else result.set("date", next);
       return result;
     });
   };
-  return <div className="ds-stack"><Link to="/" className="text-sm text-brand underline underline-offset-2">ダッシュボードへ戻る</Link><DailyJournal key={date} date={date} onDate={changeDate} /></div>;
+  return <div className="ds-stack"><Link to="/" className="text-sm text-brand underline underline-offset-2">ダッシュボードへ戻る</Link><DailyJournal key={date} date={date} autoEdit={params.get("edit")==="1"} onDate={changeDate} /></div>;
 }
 
 // The same free-form document is read and edited here. No separate intention/task schema.
-export function DailyJournal({ date, onDate }: { date: string; onDate: (date: string) => void }) {
+export function DailyJournal({ date, onDate, autoEdit=false }: { autoEdit?: boolean; date: string; onDate: (date: string) => void }) {
   const file = useAutosaveFile({ path: dailyPath(date) });
   const client = useQueryClient();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(autoEdit);
+  const newKey="kensan:new-diary:"+date;
+  const [firstEntry,setFirstEntry]=useState(()=>{try{return sessionStorage.getItem(newKey)??"";}catch{return "";}});
+  function draftFirstEntry(value:string){
+    setFirstEntry(value);
+    try{if(value)sessionStorage.setItem(newKey,value);else sessionStorage.removeItem(newKey);}catch{/* Optional cache. */}
+  }
   const lineKey = `kensan:diary-line:${date}`;
   const [line, setLineState] = useState(() => {
     try { return sessionStorage.getItem(lineKey) ?? ""; } catch { return ""; }
@@ -70,12 +78,13 @@ export function DailyJournal({ date, onDate }: { date: string; onDate: (date: st
   const [closing, setClosing] = useState(false);
   const today = todayISO();
   const create = useMutation({
-    mutationFn: () => api.createFile(dailyPath(date), dailySkeleton(date)),
+    mutationFn: () => api.createFile(dailyPath(date), dailySkeleton(date)+(autoEdit&&firstEntry.trim()?"## 日記\n\n"+firstEntry.trim()+"\n":"")),
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["file", dailyPath(date)] }),
         client.invalidateQueries({ queryKey: ["dailyList"] }),
       ]);
+      if(autoEdit)draftFirstEntry("");
       setEditing(true);
     },
   });
@@ -100,7 +109,7 @@ export function DailyJournal({ date, onDate }: { date: string; onDate: (date: st
       }
     },
   });
-  const busy = closing || append.isPending;
+  const busy = closing || append.isPending || create.isPending;
   async function goDate(next: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next) || next > today || busy) return;
     setClosing(true);
@@ -134,15 +143,16 @@ export function DailyJournal({ date, onDate }: { date: string; onDate: (date: st
         </div>
         {file.notFound ? (
           <div className="ds-stack items-start">
+            {autoEdit && <textarea aria-label="日記の本文" autoFocus className="w-full rounded-md border border-border bg-card p-3" rows={6} value={firstEntry} onChange={e=>draftFirstEntry(e.target.value)} disabled={create.isPending}/> }
             <p className="text-sm text-muted-foreground">この日の日記はまだありません。自由に書き始められます。</p>
-            <Button variant="primary" loading={create.isPending} disabled={busy} onClick={() => create.mutate()}>日記を書く</Button>
+            <Button variant="primary" loading={create.isPending} disabled={busy} onClick={() => create.mutate()}>{autoEdit?"日記を保存":"日記を書く"}</Button>
             {create.isError && <p role="alert" className="text-sm text-destructive">{create.error.message}</p>}
           </div>
         ) : file.query.isError ? <ErrorState error={file.query.error} onRetry={() => file.query.refetch()} />
           : file.initialBody === null ? <Skeleton className="h-40 w-full" />
           : editing ? (
             <div aria-label="日記を編集">
-              <MilkdownEditor key={file.editorKey} defaultValue={file.draft} onChange={file.onChange} minHeight="18rem" placeholder="今日のことを自由に…" />
+              <MilkdownEditor focusDiary={autoEdit} key={file.editorKey} defaultValue={autoEdit && !dailySection(file.draft,"日記")?file.draft.trimEnd()+"\n\n## 日記\n\n":file.draft} onChange={file.onChange} minHeight="18rem" placeholder="今日のことを自由に…" />
             </div>
           ) : body ? <div aria-label="今日の日記の本文"><MarkdownView content={body} /></div>
             : <p className="text-sm text-muted-foreground">「編集・追記」から書き始められます。</p>}

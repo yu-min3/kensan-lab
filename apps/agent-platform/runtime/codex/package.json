@@ -1,0 +1,11 @@
+{
+  "name": "agent-platform-codex-runtime",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@openai/codex": "0.177.4",
+    "@openai/codex-sdk": "0.177.4"
+  }
+}

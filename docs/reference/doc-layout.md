@@ -22,6 +22,7 @@ The definitive answer to "where is this information documented." When adding new
 | Topic | Source of truth | Where to find a summary |
 |---|---|---|
 | Per-domain architecture (argocd / auth / network / secrets / storage / observability / backstage) | `kubernetes/<cat>/README.md` (**Model A**: `docs/architecture/<cat>.md` transcludes it. `storage` includes R2 backups, RecurringJobs, and StorageClasses) | The corresponding topic under `.claude/rules/` |
+| LLMOps across application, gateway, telemetry and scoring | [LLMOps](../architecture/llmops/index.md), [data flows](../architecture/agent-platform/index.md) and [evaluation](../architecture/llmops/evaluation.md) | The application README owns local commands. The chart README owns rollout and rollback. |
 | Secret management (the matrix of the 4 methods, inventory, operational procedures) | `docs/secret-management/index.md` (architecture and design rationale live in `kubernetes/secrets/README.md` — a deliberate split of responsibilities) | `.claude/rules/security-secrets.md` |
 | Backstage Golden Path (procedures for App Developers) | `docs/architecture/backstage-golden-path.md` | `kubernetes/backstage/README.md`, `.claude/rules/environment-separation.md` |
 | Namespace naming | `docs/adr/006-namespace-naming.md` (why) + `.claude/rules/environment-separation.md` (how) | `kubernetes/namespaces/README.md` |

@@ -1,0 +1,16 @@
+# Copy to app-config.local.yaml for local guest access.
+auth:
+  providers:
+    guest: {}
+
+catalog:
+  # All local entry points run the backend from packages/backend.
+  locations:
+    - type: file
+      target: ../../templates/fastapi-template/template.yaml
+      rules:
+        - allow: [Template]
+    - type: file
+      target: ../../catalog/explore/demo.yaml
+      rules:
+        - allow: [Domain, System, Group, User]

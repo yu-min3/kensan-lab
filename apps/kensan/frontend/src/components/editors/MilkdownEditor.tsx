@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { Crepe } from "@milkdown/crepe";
-import { serializerCtx } from "@milkdown/kit/core";
-import { Plugin } from "@milkdown/kit/prose/state";
+import { editorViewCtx, serializerCtx } from "@milkdown/kit/core";
+import { Plugin, TextSelection } from "@milkdown/kit/prose/state";
 import { $prose } from "@milkdown/kit/utils";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
@@ -15,11 +15,13 @@ export function MilkdownEditor({
   onChange,
   placeholder,
   minHeight,
+  focusDiary,
 }: {
   defaultValue: string;
   onChange?: (md: string) => void;
   placeholder?: string;
   minHeight?: string;
+  focusDiary?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const cbRef = useRef(onChange);
@@ -38,17 +40,49 @@ export function MilkdownEditor({
     // transactions immediately so leaving the editor can flush the last keystroke.
     // Initialization is excluded, so opening a file never reformats/saves it.
     let ready = false;
-    crepe.editor.use($prose(ctx => new Plugin({
-      view: () => ({
-        update: (view, previous) => {
-          if (ready && !previous.doc.eq(view.state.doc)) {
-            cbRef.current?.(ctx.get(serializerCtx)(view.state.doc));
+    crepe.editor.use(
+      $prose(
+        (ctx) =>
+          new Plugin({
+            view: () => ({
+              update: (view, previous) => {
+                if (ready && !previous.doc.eq(view.state.doc)) {
+                  cbRef.current?.(ctx.get(serializerCtx)(view.state.doc));
+                }
+              },
+            }),
+          }),
+      ),
+    );
+    let disposed = false;
+    void crepe.create().then(() => {
+      if (disposed) return;
+      if (focusDiary)
+        crepe.editor.action((ctx) => {
+          const view = ctx.get(editorViewCtx);
+          const doc = view.state.doc;
+          let start = -1,
+            end = doc.content.size;
+          doc.forEach((node, pos) => {
+            if (node.type.name !== "heading" || node.attrs.level > 2) return;
+            if (start >= 0 && end === doc.content.size) end = pos;
+            else if (start < 0 && node.attrs.level === 2 && node.textContent === "日記")
+              start = pos + node.nodeSize;
+          });
+          const tr = view.state.tr;
+          if (start >= 0 && start === end) {
+            const paragraph = view.state.schema.nodes.paragraph.create();
+            tr.insert(end, paragraph);
+            end += paragraph.nodeSize;
           }
-        },
-      }),
-    })));
-    void crepe.create().then(() => { ready = true; });
+          tr.setSelection(TextSelection.near(tr.doc.resolve(end), -1));
+          view.dispatch(tr.scrollIntoView());
+          view.focus();
+        });
+      ready = true;
+    });
     return () => {
+      disposed = true;
       ready = false;
       void crepe.destroy();
     };

@@ -28,14 +28,15 @@ make update-image TAG=v0.0.7   # build + push + bump kubernetes/backstage/backst
 
 ## Configuration
 
-```
-backstage/
-├── app-config.yaml              # base
-├── app-config.kubernetes.yaml   # k8s overlay
-└── app-config.local.yaml        # local overrides (env-var-driven)
-```
+`app-config.yaml` contains shared settings. Local commands (`make dev`, `yarn start`
+and `make run`) copy `app-config.local.example.yaml` to the ignored
+`app-config.local.yaml` if missing. The example enables guest login and loads the Explore demo catalog.
+Existing overrides are preserved. Compare them with the example after upgrades.
 
-All three are committed. Sensitive values come from env vars. Create `.env` (this directory) with:
+Kubernetes uses `app-config.kubernetes.yaml` and the external access overlay.
+See [catalog sources](https://github.com/yu-min3/kensan-lab/blob/main/backstage/catalog/README.md) for the different environments.
+
+Create `.env` in this directory for GitHub access:
 
 ```bash
 GITHUB_USER=your-username
@@ -44,7 +45,7 @@ READ_GHCR_PAT=ghp_xxx    # read — runtime GITHUB_TOKEN (make dev/run) & image 
 ```
 
 `make` uses `WRITE_GHCR_PAT` for `login`/`push`, and exposes `READ_GHCR_PAT` as
-`GITHUB_TOKEN` for the GitHub integration (`app-config.local.yaml` references
+`GITHUB_TOKEN` for the GitHub integration (`app-config.yaml` references
 `${GITHUB_TOKEN}`). An older `GITHUB_GHCR_PAT`, if set, acts as a fallback for both.
 
 ## Deployment
@@ -64,7 +65,7 @@ backstage/
 ├── plugins/                          # custom Backstage plugins
 ├── templates/                        # scaffolder templates (bundled into image)
 ├── catalog/                          # production catalog data
-├── app-config*.yaml                  # 3-file config (see above)
+├── app-config*.yaml                  # environment settings (see above)
 ├── Makefile                          # entry point — see `make help`
 └── yarn.sh                           # wrapper for bundled Yarn 4
 ```
@@ -123,7 +124,7 @@ Use the bundled Yarn: `./yarn.sh install` or `node .yarn/releases/yarn-4.4.1.cjs
 
 ### Template not loading
 
-Check `app-config.yaml`:
+For `make dev`, check `app-config.local.yaml`:
 
 ```yaml
 catalog:

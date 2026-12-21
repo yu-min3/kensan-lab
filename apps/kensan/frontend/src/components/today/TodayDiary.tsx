@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useToast } from "../ui/toast";
 import { api, ApiError, dailyPath, dailySkeleton, todayISO } from "../../lib/api";
-import { readIntentions, writeIntentions } from "../../lib/dailyIntentions";
+import { intentionRows, readIntentions, writeIntentions } from "../../lib/dailyIntentions";
 import { shiftDailyDate } from "../../lib/quickDiary";
-import { Card, CardBody } from "../ui/card";
+import { Card } from "../ui/card";
 import { Button } from "../ui/button";
 import { ErrorState, Skeleton } from "../ui/states";
 import { MarkdownView } from "../MarkdownView";
 import { QuickDiary } from "./QuickDiary";
 
-type Tab="today"|"tomorrow";
-const tabs: {id:Tab;label:string;name:string}[]=[{id:"today",label:"今日",name:"今日やりたいこと"},{id:"tomorrow",label:"明日",name:"明日やりたいことを書く"}];
+const dayFormat=new Intl.DateTimeFormat("ja-JP",{month:"long",day:"numeric",weekday:"short",timeZone:"Asia/Tokyo"});
+type Tab="yesterday"|"today"|"tomorrow";
+const tabs: {id:Tab;label:string;name:string}[]=[{id:"yesterday",label:"昨日",name:"昨日やりたかったこと"},{id:"today",label:"今日",name:"今日やりたいこと"},{id:"tomorrow",label:"明日",name:"明日やりたいことを書く"}];
 export function TodayDiary({className}:{className?:string}={}) {
  const [today,setToday]=useState(todayISO);const [tab,setTab]=useState<Tab>("today");
  const [editing,setEditing]=useState(false);const [busy,setBusy]=useState(false);const [frozen,setFrozen]=useState(today);
@@ -19,34 +21,95 @@ export function TodayDiary({className}:{className?:string}={}) {
  const [diaryEditing,setDiaryEditing]=useState(false);const [diaryFrozen,setDiaryFrozen]=useState(today);
  const diaryDate=diaryEditing?diaryFrozen:today;
  const onDiaryEditing=useCallback((value:boolean)=>{if(value)setDiaryFrozen(diaryDate);setDiaryEditing(value);},[diaryDate]);
- const onDiaryBusy=useCallback((_value:boolean)=>{},[]);
  useEffect(()=>{const update=()=>setToday(todayISO());const timer=window.setInterval(update,30_000);window.addEventListener("focus",update);return()=>{window.clearInterval(timer);window.removeEventListener("focus",update);};},[]);
- const requested=tab==="tomorrow"?shiftDailyDate(today,1):today;
+ const requested=tab==="yesterday"?shiftDailyDate(today,-1):tab==="tomorrow"?shiftDailyDate(today,1):today;
  const date=editing?frozen:requested;
  const onEditing=useCallback((value:boolean)=>{if(value)setFrozen(date);setEditing(value);},[date]);
- const label=date===today?"今日やりたいこと":date===shiftDailyDate(today,1)?"明日やりたいこと":`${date} やりたいこと`;
+ const label=tab==="yesterday"?"昨日やりたかったこと":date===today?"今日やりたいこと":date===shiftDailyDate(today,1)?"明日やりたいこと":`${date} やりたいこと`;
  function select(next:Tab){if(busy||(next===tab&&date===requested))return;setEditing(false);setTab(next);}
- return <Card className={className}>
-  <header className="ds-card flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-border">
-   <div><h3 className="h-serif text-lg font-semibold">{label}</h3><p className="font-mono text-xs text-muted-foreground">{date} · JST</p></div>
-   <div className="flex items-center gap-3 flex-wrap"><div role="tablist" aria-label="記入する内容" className="flex gap-1 border-b border-border">
+ return <>
+ <Card className={`relative ${className??""}`}>
+  <header className="px-4 sm:px-5 pt-4 border-b border-border">
+   <div className="pr-11">
+    <h3 className="h-serif text-lg font-semibold">{label}</h3>
+    <time dateTime={date} className="text-xs text-muted-foreground">{dayFormat.format(new Date(date+"T00:00:00+09:00"))}</time>
+   </div>
+   <div role="tablist" aria-label="記入する内容" className="flex gap-1 mt-2">
     {tabs.map((item,i)=><button key={item.id} id={`${id}-${item.id}`} role="tab" type="button" aria-label={item.name} aria-selected={tab===item.id} aria-controls={`${id}-panel`} tabIndex={tab===item.id?0:-1} disabled={busy}
      onClick={()=>select(item.id)} onKeyDown={e=>{let next:number;if(e.key==="ArrowRight")next=(i+1)%tabs.length;else if(e.key==="ArrowLeft")next=(i+tabs.length-1)%tabs.length;else if(e.key==="Home")next=0;else if(e.key==="End")next=tabs.length-1;else return;e.preventDefault();select(tabs[next].id);(e.currentTarget.parentElement!.querySelectorAll('button[role="tab"]')[next] as HTMLButtonElement).focus();}}
      className={`min-h-11 px-3 text-sm whitespace-nowrap border-b-2 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${tab===item.id?"border-brand text-brand font-semibold":"border-transparent text-muted-foreground"}`}>{item.label}</button>)}
-   </div><Link to="/daily" className="text-sm text-brand underline underline-offset-2">日記を開く</Link></div>
+   </div>
   </header>
-  <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-4"><div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="ds-stack">
+  <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="flex flex-col gap-3 px-4 sm:px-5 py-4">
    {editing&&date!==requested&&<p className="text-xs text-warning" role="status">日付が変わりました。入力中の {date} に保存します。</p>}
-   <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy}/>
-  </div><section aria-label="一行日記を残す" className="ds-stack rounded-md bg-accent/40 p-3 min-w-0">
-   {diaryEditing&&diaryDate!==today&&<p className="text-xs text-warning" role="status">日付が変わりました。一行日記は入力を始めた {diaryDate} に保存します。</p>}
-   <QuickDiary key={`diary-${diaryDate}`} date={diaryDate} onEditing={onDiaryEditing} onBusy={onDiaryBusy}/>
-  </section></CardBody>
- </Card>;
+   {tab==="yesterday"?<YesterdayIntentions key={date} date={date} today={today} onBusy={setBusy}/>:
+    <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy}/>}
+  </div>
+ </Card>
+ <Card className="px-4 sm:px-5 pt-3 pb-4">
+  {diaryEditing&&diaryDate!==today&&<p className="text-xs text-warning" role="status">日付が変わりました。一行日記は入力を始めた {diaryDate} に保存します。</p>}
+  <QuickDiary key={diaryDate} date={diaryDate} onEditing={onDiaryEditing}/>
+ </Card>
+ </>;
 }
+function useDailyFile(path:string) {
+ return useQuery({queryKey:["file",path],queryFn:()=>api.file(path),retry:(count,error)=>!(error instanceof ApiError&&error.status===404)&&count<2,refetchInterval:60_000,refetchIntervalInBackground:true});
+}
+
+function YesterdayIntentions({date,today,onBusy}:{date:string;today:string;onBusy:(busy:boolean)=>void}) {
+ const client=useQueryClient();
+ const yesterday=useDailyFile(dailyPath(date));
+ const path=dailyPath(today);
+ const target=useDailyFile(path);
+ const rows=intentionRows(readIntentions(yesterday.data?.content??""));
+ const pending=rows.tasks.filter(t=>!t.done);
+ const completed=rows.tasks.filter(t=>t.done);
+ const missing=target.error instanceof ApiError&&target.error.status===404;
+ const content=missing?dailySkeleton(today):target.data?.content;
+ const intentions=readIntentions(content??"");
+ const existing=new Set(intentionRows(intentions).tasks.map(t=>t.text.trim()));
+ const carry=useMutation({
+  mutationFn:async(text:string)=>{
+   if(todayISO()!==today||content===undefined||existing.has(text))throw new Error("予定を再確認してください");
+   const updated=writeIntentions(content,[intentions,"- [ ] "+text].filter(Boolean).join("\n"));
+   if(missing)await api.createFile(path,updated);
+   else await api.putFile(path,updated,target.data!.doc.mtime);
+  },
+  onMutate:()=>onBusy(true),
+  onSettled:async()=>{
+   await Promise.all([client.invalidateQueries({queryKey:["file",path]}),client.invalidateQueries({queryKey:["dailyList"]})]);
+   onBusy(false);
+  },
+ });
+ if(yesterday.isPending)return <Skeleton className="h-20 w-full"/>;
+ if(yesterday.isError&&!(yesterday.error instanceof ApiError&&yesterday.error.status===404))
+  return <ErrorState error={yesterday.error} onRetry={()=>yesterday.refetch()}/>;
+ if(yesterday.isError||(!rows.tasks.length&&!rows.rest))
+  return <p className="text-sm text-muted-foreground">昨日の予定はありません。</p>;
+ return <div className="ds-stack min-w-0">
+  {pending.length>0&&<div className="divide-y divide-border">
+   <p className="text-sm font-semibold pb-2">未完了（{pending.length}）</p>
+   {pending.map(({index,text})=><div key={index} className="flex items-center justify-between gap-3 py-2 min-h-11">
+    <span className="text-sm min-w-0 [overflow-wrap:anywhere]">{text}</span>
+    {existing.has(text.trim())?<span className="text-xs text-muted-foreground shrink-0">今日に登録済み</span>:
+     <Button size="sm" variant="outline" className="shrink-0 text-brand" aria-label={text+"を今日に持ち越す"}
+      disabled={carry.isPending||target.isPending||(target.isError&&!missing)}
+      loading={carry.isPending&&carry.variables===text.trim()} onClick={()=>carry.mutate(text.trim())}>今日に持ち越す</Button>}
+   </div>)}
+  </div>}
+  {target.isError&&!missing&&<ErrorState error={target.error} onRetry={()=>target.refetch()}/>}
+  {carry.isError&&<p role="alert" className="text-sm text-destructive">持ち越せませんでした。今日の予定を確認してから再度お試しください。</p>}
+  {completed.length>0&&<div className="text-sm text-muted-foreground">
+   <p className="pb-1">完了（{completed.length}）</p>
+   {completed.map(t=><p key={t.index} className="line-through py-1 [overflow-wrap:anywhere]">{t.text}</p>)}
+  </div>}
+  {rows.rest&&<MarkdownView content={rows.rest}/>}
+ </div>;
+}
+
 function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string;onEditing:(v:boolean)=>void;onBusy:(v:boolean)=>void}) {
  const path=dailyPath(date);const client=useQueryClient();
- const file=useQuery({queryKey:["file",path],queryFn:()=>api.file(path),retry:(count,error)=>!(error instanceof ApiError&&error.status===404)&&count<2,refetchInterval:60_000,refetchIntervalInBackground:true});
+ const file=useDailyFile(path);
  const missing=file.error instanceof ApiError&&file.error.status===404;const storageKey=`kensan:intentions:${date}`;
  const [recoverable,setRecoverable]=useState(()=>{try{return !!sessionStorage.getItem(storageKey);}catch{return false;}});
  const [editing,setEditing]=useState(false);const [draft,setDraft]=useState("");const [base,setBase]=useState<{content:string;mtime:string}|null>(null);
@@ -57,15 +120,97 @@ function TodayIntentions({date,label,onEditing,onBusy}:{date:string;label:string
   setBase({content,mtime});setDraft(text);save.reset();setEditing(true);onEditing(true);
  }
  const intentions=readIntentions(file.data?.content??"");
+ const newTaskInput=useRef<HTMLInputElement>(null);
+ const addKey=storageKey+":new";
+ const [adding,setAdding]=useState(()=>{try{return sessionStorage.getItem(addKey)??"";}catch{return "";}});
+ useEffect(()=>{if(adding)onEditing(true);},[onEditing]);
+ function changeNew(value:string){
+  setAdding(value);
+  try{if(value)sessionStorage.setItem(addKey,value);else sessionStorage.removeItem(addKey);}catch{/* Optional cache. */}
+  onEditing(!!value);
+ }
+ const rows=intentionRows(intentions);
+ const toast=useToast();
+ const done=rows.tasks.filter(t=>t.done).length;
+ const update=useMutation({
+  mutationFn:async({text}:{text:string;added:boolean})=>{
+   const content=writeIntentions(file.data?.content??dailySkeleton(date),text);
+   if(file.data) await api.putFile(path,content,file.data.doc.mtime);
+   else if(missing) await api.createFile(path,content);
+   else throw new Error("日記を読み込めませんでした");
+  },
+  onMutate:()=>onBusy(true),
+  onSuccess:async(_, {added})=>{
+   await Promise.all([client.invalidateQueries({queryKey:["file",path]}),client.invalidateQueries({queryKey:["dailyList"]})]);
+   if(added)changeNew("");
+  },
+  onError:()=>{void file.refetch();},
+  onSettled:()=>onBusy(false),
+ });
+ function remove(index:number,text:string){
+  const {remaining,restore}=rows.remove(index);
+  async function undo(){
+   try{
+    const latest=await api.file(path);
+    const content=writeIntentions(latest.content,restore(readIntentions(latest.content)));
+    await api.putFile(path,content,latest.doc.mtime);
+    await Promise.all([client.invalidateQueries({queryKey:["file",path]}),client.invalidateQueries({queryKey:["dailyList"]})]);
+   }catch{
+    toast({title:"予定を戻せませんでした",desc:date+" の予定を確認してください。",action:{label:"再試行",onClick:undo}});
+   }
+  }
+  update.mutate({text:remaining,added:false},{onSuccess:()=>toast({
+   title:"予定を削除しました",desc:text.length>32?text.slice(0,32)+"…":text,durationMs:8000,
+   action:{label:"元に戻す",onClick:undo},
+  })});
+ }
+ // Keep the input mounted while the newly created daily file is fetched.
+ const loading=file.isPending&&!update.isPending;
  return editing?<form className="ds-stack" onSubmit={e=>{e.preventDefault();if(!save.isPending){onBusy(true);save.mutate();}}}>
   <label htmlFor={`intentions-${date}`} className="text-sm">{label}（ダッシュボードに表示）</label>
   <textarea id={`intentions-${date}`} value={draft} rows={4} autoFocus disabled={save.isPending} placeholder="例：午前は記事を書く。午後は散歩に出る。" className="w-full rounded-md border border-border bg-card p-3 text-base focus-visible:ring-2 focus-visible:ring-ring"
    onChange={e=>{const text=e.target.value;setDraft(text);try{sessionStorage.setItem(storageKey,JSON.stringify({text,mtime:base?.mtime??""}));setRecoverable(true);}catch{/* Optional cache. */}}}/>
   <div className="flex flex-wrap gap-2"><Button type="submit" variant="primary" className="min-h-11" loading={save.isPending}>保存する</Button><Button type="button" variant="ghost" className="min-h-11" disabled={save.isPending} onClick={()=>{try{sessionStorage.removeItem(storageKey);}catch{/* Optional cache. */}setRecoverable(false);setEditing(false);onEditing(false);}}>キャンセル</Button></div>
   {save.isError&&<div className="ds-stack"><p role="alert" className="text-sm text-destructive">保存できませんでした。入力は残っています。最新の内容を取り込んでから、保存をやり直せます。</p><Button type="button" variant="outline" className="min-h-11" onClick={async()=>{const latest=await file.refetch();if(latest.isError||!latest.data)return;const mtime=latest.data.doc.mtime;setBase({content:latest.data.content,mtime});try{sessionStorage.setItem(storageKey,JSON.stringify({text:draft,mtime}));}catch{/* Optional cache. */}save.reset();}}>入力を残して最新の内容を取り込む</Button></div>}
- </form>:file.isPending?<Skeleton className="h-20 w-full"/>:file.isError&&!missing?<ErrorState error={file.error} onRetry={()=>file.refetch()}/>:<>
-  {intentions?<div aria-label={`${label}の本文`}><MarkdownView content={intentions}/></div>:<p className="text-sm text-muted-foreground">{label}は、まだ書いていません。</p>}
+ </form>:loading?<Skeleton className="h-20 w-full"/>:file.isError&&!missing?<ErrorState error={file.error} onRetry={()=>file.refetch()}/>:<>
+  <Button type="button" iconOnly variant="ghost" className="absolute top-3 right-3 size-11 text-muted-foreground"
+   aria-label={intentions?`${label}を編集`:`${label}を書く`} title="予定をまとめて編集"
+   disabled={update.isPending||!!adding} onClick={edit}><Pencil size={17} aria-hidden="true"/></Button>
+  <div aria-label={label+"の本文"} className="flex flex-col gap-2 min-w-0">
+   {rows.tasks.length>0&&<div className="flex items-center gap-3">
+    <span className="tnum text-xs text-muted-foreground">{done} / {rows.tasks.length} 完了</span>
+    <div role="progressbar" aria-label="予定の進捗" aria-valuemin={0} aria-valuemax={rows.tasks.length} aria-valuenow={done} className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+     <div className="bg-brand h-full" style={{width:100*done/rows.tasks.length+"%"}}/>
+    </div></div>}
+   {rows.rest&&<MarkdownView content={rows.rest}/>}
+   {rows.tasks.length>0&&<div className="divide-y divide-border">
+    {rows.tasks.slice().sort((a,b)=>Number(a.done)-Number(b.done)).map(t=>
+      <div key={t.index} className="flex items-center gap-1">
+       <label className="flex flex-1 min-w-0 gap-3 min-h-11 py-2 items-center cursor-pointer">
+       <input type="checkbox" checked={t.done} disabled={update.isPending||recoverable} className="size-5 shrink-0 accent-brand" onChange={()=>update.mutate({text:rows.toggle(t.index),added:false})}/>
+       <span className={"text-sm min-w-0 [overflow-wrap:anywhere] "+(t.done?"line-through text-muted-foreground":"")}>{t.text}</span>
+       </label>
+       <Button type="button" iconOnly variant="ghost" className="shrink-0 min-h-11 text-muted-foreground hover:text-destructive"
+        aria-label={t.text+"を削除"} disabled={update.isPending||recoverable} onClick={()=>remove(t.index,t.text)}>
+        <Trash2 size={16} aria-hidden="true"/>
+       </Button>
+      </div>)}
+   </div>}
+   {!intentions&&<p className="text-sm text-muted-foreground">{label}は、まだ書いていません。</p>}
+  </div>
+   {!recoverable&&<form className="flex items-center rounded-lg border border-border focus-within:border-brand focus-within:ring-2 focus-within:ring-ring/30" onSubmit={e=>{
+    e.preventDefault();
+    if(!adding.trim()||update.isPending)return;
+    newTaskInput.current?.focus();
+    update.mutate({text:[intentions,"- [ ] "+adding.trim()].filter(Boolean).join("\n"),added:true});
+   }}>
+    <input ref={newTaskInput} aria-label="新しい予定" placeholder="やりたいことを追加" className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none min-h-11" readOnly={update.isPending} value={adding}
+      onChange={e=>{changeNew(e.target.value);}}/>
+    <Button type="submit" iconOnly variant="ghost" className="size-11 shrink-0 text-brand" aria-label="＋ 追加" title="予定を追加" disabled={update.isPending||!adding.trim()}>
+     <Plus size={19} aria-hidden="true"/>
+    </Button>
+   </form>}
+   {update.isError&&<p role="alert" className="text-sm text-destructive">保存できませんでした。最新の予定を確認して再度お試しください。</p>}
   {recoverable&&<p className="text-xs text-muted-foreground">未保存の入力があります。編集を開くと続きから書けます。</p>}
-  <div><Button variant="outline" className="min-h-11" onClick={edit}>{intentions?`${label}を編集`:`${label}を書く`}</Button></div>
  </>;
 }

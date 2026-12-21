@@ -1,10 +1,14 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: ServerSideApply=true
   name: keycloak
   namespace: platform-auth-prod
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: keycloak
@@ -13,6 +17,8 @@ spec:
       labels:
         app: keycloak
     spec:
+      # Allow time to leave the JDBC discovery group before replacement.
+      terminationGracePeriodSeconds: 60
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -24,28 +30,45 @@ spec:
                       - high-performance
       containers:
       - name: keycloak
-        image: quay.io/keycloak/keycloak:23.0
+        image: quay.io/keycloak/keycloak:26.8.3
         args:
         - start
         envFrom:
         - configMapRef:
             name: keycloak-env-config
-        - secretRef:
-            name: keycloak-secret
+        env:
+        - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-secret
+              key: KEYCLOAK_ADMIN_PASSWORD
+        - name: KC_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-secret
+              key: KC_DB_PASSWORD
         ports:
         - name: http
           containerPort: 8080
-        readinessProbe:
+        - name: management
+          containerPort: 9000
+        startupProbe:
           httpGet:
             path: /health/ready
-            port: 8080
+            port: management
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
           initialDelaySeconds: 60
+          httpGet:
+            path: /health/ready
+            port: management
           periodSeconds: 10
         livenessProbe:
+          initialDelaySeconds: 90
           httpGet:
             path: /health/live
-            port: 8080
-          initialDelaySeconds: 90
+            port: management
           periodSeconds: 10
         resources:
           requests:

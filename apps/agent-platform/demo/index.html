@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja" data-density="comfortable">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent Playground</title>
+    <link rel="stylesheet" href="/design-tokens.css" />
+    <link rel="stylesheet" href="/playground.css" />
+  </head>
+  <body>
+    <header>
+      <nav><strong>Agent Playground</strong></nav>
+    </header>
+    <main>
+      <h1>エージェントを試す</h1>
+      <div class="grid">
+        <section>
+          <div class="tabs" role="group" aria-label="呼び出し先">
+            <button id="general">Agno</button><button id="app">App Agent</button
+            ><button id="model">OpenAI</button
+            ><button id="sdk">Codex SDK</button
+            ><button id="codex">Codex CLI</button>
+          </div>
+          <p id="hint"></p>
+          <div id="chat">
+            <div class="row">
+              <small>会話履歴</small
+              ><button class="right" id="newchat">＋ 新しい会話</button>
+            </div>
+            <div id="turns"></div>
+          </div>
+          <div id="consent">
+            <label
+              ><input type="checkbox" autocomplete="off" id="opt" />
+              自由入力も自動採点する（別の会話で開始）</label
+            >
+          </div>
+          <div class="composer">
+            <textarea
+              id="prompt"
+              aria-label="質問"
+              maxlength="500"
+              rows="3"
+              placeholder="質問を入力、または評価サンプルを選択"
+            ></textarea>
+            <div class="actions">
+              <small id="count">0 / 500</small
+              ><span id="mode" class="tag"></span
+              ><button id="run">送信 ↑</button>
+            </div>
+          </div>
+          <div id="result" aria-busy="false">
+            <div class="row">
+              <h2>回答</h2>
+              <span class="right" id="status" role="status"></span>
+            </div>
+            <div id="output" aria-live="polite"></div>
+            <p id="details" class="meta"></p>
+            <div id="trace"></div>
+            <p id="rating" hidden>
+              役に立ちましたか？ <button data-rating="up">はい</button>
+              <button data-rating="down">いいえ</button>
+            </p>
+            <small id="rated" role="status"></small>
+          </div>
+        </section>
+        <aside>
+          <div class="eyebrow">Online evaluation</div>
+          <h2>評価サンプル</h2>
+          <p>
+            Agno・App Agent・Codex SDK
+            で使えます。選択後に「送信」で、履歴を含まない独立した質問を採点します。
+          </p>
+          <div class="examples">
+            <button>研修室の利用</button><button>資料の検索</button
+            ><button>英文に翻訳</button>
+          </div>
+          <small
+            >自由入力の採点は初期オフです。接続先の設定により質問・回答が保存されることがあります。機密情報は入力しないでください。</small
+          >
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="/playground.mjs"></script>
+  </body>
+</html>

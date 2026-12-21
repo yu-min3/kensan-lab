@@ -45,13 +45,19 @@ catalog:
     target: ./catalog/domains/*.yaml
     rules:
     - allow: [Domain, System, Resource]
-  # Production catalog: Teams and Users
-  - type: file
-    target: ./catalog/organizations/*.yaml
-    rules:
-    - allow: [Group, User]
 
   providers:
+    keycloakOrg:
+      kensan:
+        baseUrl: https://auth.yu-mins.com
+        realm: kensan
+        loginRealm: kensan
+        clientId: backstage-catalog
+        clientSecret: ${KEYCLOAK_CATALOG_CLIENT_SECRET}
+        briefRepresentation: false
+        schedule:
+          frequency: { minutes: 5 }
+          timeout: { minutes: 3 }
     github:
       kensanLabApps:
         organization: yu-min3

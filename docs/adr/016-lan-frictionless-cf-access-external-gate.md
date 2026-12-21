@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted in part.**
+**Accepted in part.** [ADR-024](024-keycloak-session-persistence.md) supersedes the session policy below.
 
 - **Decided & shipping (PR #390):** the inner identity session is extended to 30 days so the LAN
   is frictionless (log in once per device, then stay signed in).

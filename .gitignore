@@ -15,6 +15,7 @@ CLAUDE.local.md
 .claude/scheduled_tasks.lock
 GEMINI.md
 AGENTS.md
+!/AGENTS.md
 
 # Local / IDE
 .serena
