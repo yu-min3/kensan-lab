@@ -20,7 +20,7 @@ spec:
   # docs/recovery/kensan-workspace-volume-recovery.md
   volumeName: pvc-cd6553e2-2bd6-4b7c-b43d-18b0a600b707
   accessModes: ["ReadWriteMany"]
-  storageClassName: longhorn-workspace
+  storageClassName: longhorn
   resources:
     requests:
       storage: 10Gi
