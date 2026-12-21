@@ -23,12 +23,6 @@ preUpgradeChecker:  # disaster recovery: clean reinstall 中、後で true に�
 
 longhornUI:
   replicas: 1
-  nodeSelector:
-    hardware-class: high-performance
-
-longhornDriver:
-  nodeSelector:
-    hardware-class: high-performance
 
 defaultSettings:
   # systemManagedComponentsNodeSelector はあえて設定しない:

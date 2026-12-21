@@ -81,7 +81,7 @@ kubectl get svc -A | grep LoadBalancer
 
 ## Phase 2: Workload Optimization (nodeAffinity)
 
-The M4 Neo significantly exceeds the RPi 5 in both CPU and memory, so resource-intensive workloads should be preferentially scheduled there.
+The M4 Neo significantly exceeds the RPi 5 in both CPU and memory, so the scheduler tends to place more workloads there because it has more free capacity.
 
 ### 2.1 Node Label Design
 
@@ -91,36 +91,9 @@ kubectl label node worker1 hardware-class=raspberry-pi
 kubectl label node worker2 hardware-class=raspberry-pi
 ```
 
-### 2.2 nodeAffinity Strategy
+### 2.2 Scheduling
 
-Use **preferredDuringSchedulingIgnoredDuringExecution** (preferred scheduling), not `required`, to keep fallback to RPi nodes if M4 Neo is down. Per-workload strategy table (I/O Heavy / Medium / Light / AMD64-only) is in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md) (Scheduling Rules).
-
-### 2.3 Affinity Targets per Component
-
-| Component | values.yaml | Affinity Key |
-|--------------|---------|---------|
-| Prometheus | `kubernetes/observability/prometheus/values.yaml` | `prometheus.prometheusSpec.affinity` |
-| Grafana | `kubernetes/observability/grafana/values.yaml` | top-level `affinity:` |
-| Tempo | `kubernetes/observability/tempo/values.yaml` | top-level `affinity:` |
-| Loki | `kubernetes/observability/loki/values.yaml` | `singleBinary.affinity` |
-| OTel Collector | `kubernetes/observability/otel-collector/values.yaml` | top-level `affinity:` |
-| Keycloak | `kubernetes/auth/keycloak/keycloak-deployment.yaml` | direct `spec.template.spec.affinity` |
-| Backstage | `backstage/manifests/backstage-deployment.yaml` | direct `spec.template.spec.affinity` |
-
-Standard affinity block (weight 80, `hardware-class=high-performance`):
-
-```yaml
-affinity:
-  nodeAffinity:
-    preferredDuringSchedulingIgnoredDuringExecution:
-      - weight: 80
-        preference:
-          matchExpressions:
-            - key: hardware-class
-              operator: In
-              values:
-                - high-performance
-```
+Workloads are not pinned to m4neo. The label above only describes the hardware. See Scheduling Rules in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md).
 
 ### 2.4 Apply and Verify
 

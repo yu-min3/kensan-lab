@@ -27,16 +27,19 @@ globs: "kubernetes/**"
 | Label | Purpose | Values |
 |-------|---------|--------|
 | `kubernetes.io/arch` | Architecture (auto-assigned) | `amd64` / `arm64` |
-| `hardware-class` | I/O performance (manual) | `high-performance` / `raspberry-pi` |
+| `hardware-class` | Hardware description (manual). Not used for scheduling | `high-performance` / `raspberry-pi` |
 
 ## Scheduling Rules
 
-| Category | Strategy | Workloads |
+Do not pin workloads to nodes. Any workload must be able to restart on another node when one fails.
+
+| Case | Strategy | Workloads |
 |----------|----------|-----------|
-| I/O Heavy | `requiredDuringScheduling: hardware-class=high-performance` | Prometheus, Loki, Tempo, Keycloak+PostgreSQL |
-| Medium | `preferredDuringScheduling: hardware-class=high-performance` (weight: 80) | OTel Collector |
-| Light | No affinity | Grafana, Hubble UI |
-| AMD64-only | `required: kubernetes.io/arch=amd64` | kensan, Backstage |
+| Default | No node affinity or nodeSelector | Everything in `kubernetes/` |
+| Several replicas | `topologySpreadConstraints` on `kubernetes.io/hostname` (DoNotSchedule, `nodeTaintsPolicy: Honor`) | Gateways, cloudflared, oauth2-proxy, istiod |
+| Single-architecture image | `nodeSelector: kubernetes.io/arch` | Only when the image has no other build |
+
+Disk speed follows where Longhorn keeps the replicas, not where the Pod runs, so I/O is not a reason to pin. Check that the image has an arm64 build before adding a workload.
 
 ## Storage
 
