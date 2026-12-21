@@ -75,7 +75,10 @@ persistence:
   defaultClass: true                 # local-path 全廃済み (2026-07)。longhorn が唯一の default
   defaultClassReplicaCount: 2
   reclaimPolicy: Retain              # 誤削除対策
-  defaultDataLocality: best-effort
+  # Replicas live only where Longhorn has a disk (m4neo, sense). Pods on other
+  # nodes read and write over the network, so keeping a "local" replica is
+  # impossible there and only leaves an unplaced replica behind.
+  defaultDataLocality: disabled
   # 全 longhorn-SC volume を recurring-jobs.yaml の "default" group に自動加入させる。
   # → snapshot-daily / backup-weekly / backup-monthly が自動適用される。
   # アプリ側で「backup する/しない」の意識不要 (storage-plan §5.10.4)

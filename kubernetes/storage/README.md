@@ -36,7 +36,7 @@ flowchart LR
 | StorageClass | replicas | reclaim | use |
 |---|---|---|---|
 | `longhorn` (default) | 2 (cross-node) | Retain | every ordinary workload — Loki, Tempo, Postgres, the kensan workspace (RWX), … |
-| `longhorn-no-backup` | 2 (cross-node) | Retain | reconstructable, high-churn data; not enrolled in the snapshot/R2 backup jobs |
+| `longhorn-no-backup` | 2 (cross-node) | Retain | intended for reconstructable, high-churn data. It does **not** keep volumes out of the backup jobs: Longhorn adds any volume without a recurring job to the `default` group. To be removed; exclude a volume by labelling it `recurring-job-group.longhorn.io/default=disabled` |
 
 ## Design rationale
 
