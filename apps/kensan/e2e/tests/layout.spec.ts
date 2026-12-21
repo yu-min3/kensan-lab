@@ -60,3 +60,31 @@ test("モバイル幅では main が全幅を使う", async ({ page }) => {
   expect(main.x).toBe(0);
   expect(main.width).toBe(390);
 });
+
+test("日記の日本語変換から自動保存まで本文の位置が変わらない", async ({ page }) => {
+  await page.setViewportSize({ width: 413, height: 844 });
+  await page.goto("/daily?date=2026-01-13");
+  await page.getByRole("button", { name: "日記を書く" }).click();
+  const editor = page.locator(".ProseMirror");
+  await editor.locator("h1").click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("本文");
+  const actions = page.getByRole("button", { name: "編集を終える" }).locator("..");
+  await expect(actions).toContainText("未保存");
+  await expect(actions).toContainText("保存済");
+  const layout = async () => ({
+    top: (await editor.boundingBox())?.y,
+    width: (await actions.boundingBox())?.width,
+  });
+  const before = await layout();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "にほんご", selectionStart: 4, selectionEnd: 4 });
+  await expect(editor).toContainText("本文にほんご");
+  await session.send("Input.insertText", { text: "日本語" });
+  await expect(editor).toContainText("本文日本語");
+  await expect(actions).toContainText("未保存");
+  expect(await layout()).toEqual(before);
+  await expect(actions).toContainText("保存済");
+  expect(await layout()).toEqual(before);
+});
