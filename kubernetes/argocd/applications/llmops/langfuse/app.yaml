@@ -5,8 +5,6 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-options: Prune=false
-    # 初回移行のみ。SSA による事前比較では旧 value と valueFrom が共存してしまう。
-    argocd.argoproj.io/compare-options: ServerSideDiff=false
 spec:
   project: platform-project
   sources:
@@ -18,12 +16,6 @@ spec:
       skipTests: true
       valueFiles:
       - $values/kubernetes/llmops/langfuse/values.yaml
-      # 初回のみ。既存の env.value を残さず valueFrom に移行し、同期後に削除する。
-      valuesObject:
-        langfuse:
-          deployment:
-            annotations:
-              argocd.argoproj.io/sync-options: Replace=true
   - repoURL: https://github.com/yu-min3/kensan-lab
     targetRevision: main
     ref: values
