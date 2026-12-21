@@ -215,8 +215,12 @@ kube-state-metrics:
 # master ノードで listen-metrics-urls に master IP を追加する手動作業が必要
 # (手順: temp/fix-etcd-metrics.sh)
 # kubeadm binds controller-manager and scheduler to 127.0.0.1 (CIS 1.3.7 /
-# 1.4.2), so Prometheus cannot reach them. Keep that and do not scrape them;
-# their Pods' readiness is still covered by kube-state-metrics.
+# 1.4.2), so Prometheus cannot reach them and TargetDown fired forever.
+# Trade-off for this cluster: keep 127.0.0.1 and stop scraping them for now.
+# Still detected: the Pod stuck Pending/Unknown for 15 min (KubePodNotReady).
+# Not detected: Running but not Ready, the Pod gone, or a stalled work queue.
+# Collecting their metrics while staying on 127.0.0.1 (e.g. a proxy on the
+# control-plane node) is a separate, open item.
 kubeControllerManager:
   enabled: false
 kubeScheduler:
