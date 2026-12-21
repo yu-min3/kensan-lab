@@ -133,15 +133,3 @@ serviceMonitor:
 podDisruptionBudget:
   enabled: true
   maxUnavailable: 1
-
-# Prefer high-performance node (not required)
-affinity:
-  nodeAffinity:
-    preferredDuringSchedulingIgnoredDuringExecution:
-      - weight: 80
-        preference:
-          matchExpressions:
-            - key: hardware-class
-              operator: In
-              values:
-                - high-performance

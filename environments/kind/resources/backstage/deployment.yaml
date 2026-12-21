@@ -18,11 +18,6 @@
 ##             admin). GITHUB_TOKEN is absent: bare metal reads a real token
 ##             from Vault, and here the key is a literal in the config above,
 ##             because nothing on this path reaches GitHub.
-##   affinity  the bare-metal Deployment requires a node labelled
-##             hardware-class=high-performance. The single kind node carries
-##             that label (kind-cluster.yaml), so the rule is satisfied rather
-##             than removed — but it is left out here because a one-node cluster
-##             makes it meaningless either way.
 ##
 ## No securityContext, deliberately: the shared namespace enforces PSS baseline
 ## rather than restricted, the bare-metal Deployment sets none, and the image

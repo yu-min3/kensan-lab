@@ -13,7 +13,7 @@ architecture. Ansible and Makefile automation is planned.
 - **Recommended**: 1 control plane + 2+ workers (8 GB RAM, 100 GB disk each)
 - L2-capable LAN with a free static IP range for Cilium LoadBalancer
 
-The reference cluster's exact node inventory (RPi 5 + M4 Neo, hardware-class labels) is in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md).
+The reference cluster's exact node inventory (RPi 5 + M4 Neo + sense) is in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md).
 
 ## Cluster
 

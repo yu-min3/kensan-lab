@@ -47,14 +47,3 @@ nodes:
         hostPort: 443
         listenAddress: "127.0.0.1"
         protocol: TCP
-
-    ## Several platform components carry a `hardware-class` node affinity
-    ## (preferred, not required) that exists because the real cluster mixes
-    ## Raspberry Pi 5 workers with an x86 mini PC. Labelling the single kind
-    ## node satisfies those rules instead of patching them away per component.
-    kubeadmConfigPatches:
-      - |
-        kind: InitConfiguration
-        nodeRegistration:
-          kubeletExtraArgs:
-            node-labels: "hardware-class=high-performance"

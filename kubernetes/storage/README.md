@@ -17,10 +17,10 @@ Persistent storage for the whole cluster — built around one idea: **run a sing
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true}} }%%
 flowchart LR
-    PVC["PVC (any app)"] --> SC["SC: longhorn (default)<br/>replica ×1 on NVMe ｜ Retain"]
+    PVC["PVC (any app)"] --> SC["SC: longhorn (default)<br/>replica ×2 m4neo + sense ｜ Retain"]
     WPVC["PVC: kensan workspace<br/>(life-data SSoT)"] --> WSC["SC: longhorn-workspace<br/>replica ×2 cross-node ｜ Retain ｜ RWX"]
 
-    SC --> DISK["Longhorn disks — m4neo NVMe only<br/>(Pi5 microSD: no disks, DaemonSet only)"]
+    SC --> DISK["Longhorn disks — m4neo NVMe<br/>+ sense HDD"]
     WSC --> DISK
 
     DISK -->|"all volumes auto-join<br/>the 'default' group"| RJ["RecurringJobs<br/>snapshot-daily ×14<br/>backup-weekly ×8 / backup-monthly ×12"]
@@ -37,7 +37,7 @@ flowchart LR
 
 | StorageClass | replicas | reclaim | use |
 |---|---|---|---|
-| `longhorn` (default) | 1 (on the NVMe node) | Retain | every ordinary workload — Prometheus, Loki, Tempo, Postgres, … |
+| `longhorn` (default) | 2 (cross-node) | Retain | every ordinary workload — Prometheus, Loki, Tempo, Postgres, … |
 | `longhorn-workspace` | 2 (cross-node) | Retain | the kensan workspace PVC — diaries and notes, the one dataset that must survive a node loss (RWX via share-manager) |
 
 ## Design rationale
@@ -45,13 +45,13 @@ flowchart LR
 **Three principles thread the whole design:**
 
 1. **One engine, no exceptions.** Every PV is Longhorn — one operational surface for snapshots, backups, monitoring, and disaster recovery. `local-path` was retired after its `reclaim=Delete` semantics turned a pruned PVC into physically destroyed data; a provisioner with no replication and no backup story has no place under stateful workloads.
-2. **Assume mistakes at every layer.** `reclaimPolicy: Retain` on both StorageClasses (a deleted PVC leaves the volume intact), `Prune=false` annotated on the StorageClasses and RecurringJobs *individually* — annotating the parent Application does **not** protect child resources, proven the hard way when a PVC got pruned (PR #366) — and `nodeDrainPolicy: block-if-contains-last-replica` so a routine drain can't evict the last copy.
+2. **Assume mistakes at every layer.** `reclaimPolicy: Retain` on both StorageClasses (a deleted PVC leaves the volume intact), `Prune=false` annotated on the StorageClasses and RecurringJobs *individually* — annotating the parent Application does **not** protect child resources, proven the hard way when a PVC got pruned (PR #366) — and `nodeDrainPolicy: block-if-contains-last-replica` so a routine drain can't evict the last copy. When a node dies, `nodeDownPodDeletionPolicy` force-deletes its pods so they restart elsewhere on the surviving copy.
 3. **Backups need zero per-app wiring.** Every `longhorn` volume is auto-enrolled into the `default` recurring group: daily local snapshots (retain 14), weekly + monthly backups pushed to Cloudflare R2 (retain 8 / 12). An app owner never decides "should this be backed up" — it already is. Restores are rehearsed, not assumed: [restore-test runbook](https://github.com/yu-min3/kensan-lab/blob/main/docs/runbooks/longhorn-restore-test.md).
 
 Concrete choices:
 
-- **Replicas only on real disks.** Longhorn's DaemonSets (manager / csi-plugin / instance-manager) run on all nodes — a pod on a Pi5 can attach a volume whose replica lives on m4neo via iSCSI — but disks are created only on the NVMe node (`create-default-disk` annotation), keeping microSD wear at zero.
-- **Phased HA, honestly labeled.** Current phase runs `replica=1` on a single NVMe node — a deliberate cost/complexity trade, with R2 as the real disaster floor. The workspace SC already runs the target pattern (replica 2, cross-node) for the data that can't wait for Phase 3.
+- **Replicas only on real disks.** Longhorn's DaemonSets (manager / csi-plugin / instance-manager) run on all nodes — a pod on a Pi5 can attach a volume whose replica lives on m4neo via iSCSI — and the Pi disks exclude new replicas. The second physical replica target is the dedicated HDD on sense, added once by hand: [Adding a Longhorn disk](https://github.com/yu-min3/kensan-lab/blob/main/docs/runbooks/longhorn-add-disk.md).
+- **Check replicas per volume.** Every class requests two copies, but only for volumes created after the change. A volume keeps the count it was created with: raise existing ones per volume and confirm two healthy replicas on distinct nodes.
 - **Capacity guards for co-located disks:** over-provisioning capped at 50%, minimal available 25%, because the Longhorn disk currently shares the node's root filesystem.
 - **Observability is wired in:** ServiceMonitor exposes `longhorn_volume_actual_size`, `longhorn_backup_state` etc. to Prometheus; backup freshness is part of cluster health, not a thing you check manually.
 

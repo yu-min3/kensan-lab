@@ -140,12 +140,13 @@ The platform uses Cilium LoadBalancer with L2 announcements for local network ac
 <details>
 <summary><b>Scheduling Strategy</b></summary>
 
-| Workload Type | Strategy                                                    | Examples                          |
-| ------------- | ----------------------------------------------------------- | --------------------------------- |
-| I/O Heavy     | `requiredDuringScheduling: hardware-class=high-performance` | Prometheus, Loki, Tempo, Keycloak |
-| Medium        | `preferredDuringScheduling: high-performance` (weight: 80)  | OTel Collector                    |
-| Light         | No affinity                                                 | Grafana, Hubble UI                |
-| AMD64-only    | `required: kubernetes.io/arch=amd64`                        | kensan, Backstage                 |
+Workloads are not pinned to nodes, so any of them can restart elsewhere when a node fails. Longhorn decides where the data lives.
+
+| Workload Type        | Strategy                                                  | Examples                                   |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------ |
+| Default              | No node affinity                                          | Prometheus, Loki, Tempo, Keycloak, kensan  |
+| Several replicas     | `topologySpreadConstraints` across hostnames              | Gateways, cloudflared, oauth2-proxy, istiod |
+| Single-arch image    | `nodeSelector: kubernetes.io/arch`                        | Only when no arm64 build exists            |
 
 </details>
 
