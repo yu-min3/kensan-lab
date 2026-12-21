@@ -161,11 +161,6 @@ alertmanager:
         - matchers:
             - alertname = "InfoInhibitor"
           receiver: "null"
-        # kube-proxy TargetDown — Cilium が kube-proxy を置き換えているため常時発火
-        - matchers:
-            - alertname = "TargetDown"
-            - job = "kube-proxy"
-          receiver: "null"
 
     receivers:
       - name: "null"
@@ -219,6 +214,10 @@ kube-state-metrics:
 # etcd monitoring — apiserver 障害の根本原因特定のため有効化
 # master ノードで listen-metrics-urls に master IP を追加する手動作業が必要
 # (手順: temp/fix-etcd-metrics.sh)
+# Cilium replaces kube-proxy, so there is nothing to scrape.
+kubeProxy:
+  enabled: false
+
 kubeEtcd:
   enabled: true
   endpoints:
