@@ -16,7 +16,7 @@ What's missing:
 |---|------|-----------|
 | 1 | No single dashboard for overall cluster health (node liveness, temperature, remaining microSD capacity, wired/WiFi state) | Phase 1 |
 | 2 | Liveness monitoring only means "could Prometheus scrape it." Can't distinguish a dead kubelet from a dead OS, or a wired-link drop from a total outage. HTTP reachability of each UI through the Gateway is also unmonitored | Phase 2 |
-| 3 | **The monitoring stack itself is an m4neo SPOF**. Prometheus / Alertmanager / Grafana all require `hardware-class=high-performance`, which pins them to m4neo. If m4neo dies, monitoring goes silent along with it — no alert fires | Phase 3 |
+| 3 | **The monitoring stack itself is an m4neo SPOF**. Its Longhorn volumes have a single copy on m4neo, so if m4neo dies, monitoring goes silent along with it — no alert fires. The node pinning was removed in 2026-12; a second copy on another node is still needed | Phase 3 |
 
 ## Phase 1 — Cluster Health dashboard
 

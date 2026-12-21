@@ -13,15 +13,6 @@ spec:
       labels:
         app: backstage
     spec:
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: hardware-class
-                    operator: In
-                    values:
-                      - high-performance
       volumes:
       - name: external-service-access
         secret:

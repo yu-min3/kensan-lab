@@ -7,11 +7,11 @@
 Procedure for adding a Bosgame M4 Neo (AMD64) as a worker node to the existing Raspberry Pi 5 (ARM64) cluster.
 To avoid instability from the amdgpu kernel module, perform a clean install of Ubuntu Server and operate as a headless worker.
 
-Since this creates a multi-architecture cluster (ARM64 + AMD64), the process is organized in three stages: Phase 1 (node join) -> Phase 2 (workload optimization) -> Phase 3 (multi-architecture image support).
+Since this creates a multi-architecture cluster (ARM64 + AMD64), the process is organized in three stages: Phase 1 (node join) -> Phase 2 (scheduling) -> Phase 3 (multi-architecture image support).
 
 ## Node Configuration
 
-Refer to the canonical node inventory in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md) (wired IP / WiFi fallback / hardware-class).
+Refer to the canonical node inventory in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md) (wired IP / WiFi fallback).
 
 ---
 
@@ -79,50 +79,11 @@ kubectl get svc -A | grep LoadBalancer
 
 ---
 
-## Phase 2: Workload Optimization (nodeAffinity)
+## Phase 2: Scheduling
 
-The M4 Neo significantly exceeds the RPi 5 in both CPU and memory, so resource-intensive workloads should be preferentially scheduled there.
+Workloads are not pinned to m4neo and no node label is added. The scheduler places Pods by free capacity, and Longhorn decides where data lives. See Scheduling Rules in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md).
 
-### 2.1 Node Label Design
-
-```bash
-kubectl label node m4neo hardware-class=high-performance
-kubectl label node worker1 hardware-class=raspberry-pi
-kubectl label node worker2 hardware-class=raspberry-pi
-```
-
-### 2.2 nodeAffinity Strategy
-
-Use **preferredDuringSchedulingIgnoredDuringExecution** (preferred scheduling), not `required`, to keep fallback to RPi nodes if M4 Neo is down. Per-workload strategy table (I/O Heavy / Medium / Light / AMD64-only) is in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md) (Scheduling Rules).
-
-### 2.3 Affinity Targets per Component
-
-| Component | values.yaml | Affinity Key |
-|--------------|---------|---------|
-| Prometheus | `kubernetes/observability/prometheus/values.yaml` | `prometheus.prometheusSpec.affinity` |
-| Grafana | `kubernetes/observability/grafana/values.yaml` | top-level `affinity:` |
-| Tempo | `kubernetes/observability/tempo/values.yaml` | top-level `affinity:` |
-| Loki | `kubernetes/observability/loki/values.yaml` | `singleBinary.affinity` |
-| OTel Collector | `kubernetes/observability/otel-collector/values.yaml` | top-level `affinity:` |
-| Keycloak | `kubernetes/auth/keycloak/keycloak-deployment.yaml` | direct `spec.template.spec.affinity` |
-| Backstage | `backstage/manifests/backstage-deployment.yaml` | direct `spec.template.spec.affinity` |
-
-Standard affinity block (weight 80, `hardware-class=high-performance`):
-
-```yaml
-affinity:
-  nodeAffinity:
-    preferredDuringSchedulingIgnoredDuringExecution:
-      - weight: 80
-        preference:
-          matchExpressions:
-            - key: hardware-class
-              operator: In
-              values:
-                - high-performance
-```
-
-### 2.4 Apply and Verify
+### 2.1 Verify
 
 Standard GitOps flow — commit, push, Argo CD auto-syncs:
 
