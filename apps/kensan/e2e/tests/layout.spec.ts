@@ -74,13 +74,18 @@ test("日記の日本語変換から自動保存まで本文の位置が変わ�
   await expect(actions).toContainText("未保存");
   await expect(actions).toContainText("保存済");
   const layout = async () => ({
-    top: (await editor.boundingBox())?.y,
+    heading: (await editor.locator("h1").boundingBox())?.y,
+    body: (await editor.locator("p").last().boundingBox())?.y,
     width: (await actions.boundingBox())?.width,
   });
   const before = await layout();
   const session = await page.context().newCDPSession(page);
   await session.send("Input.imeSetComposition", { text: "にほんご", selectionStart: 4, selectionEnd: 4 });
   await expect(editor).toContainText("本文にほんご");
+  // 候補全体が選択されている間は、文書先頭の仮想カーソルが外れる。
+  await session.send("Input.imeSetComposition", { text: "日本語", selectionStart: 0, selectionEnd: 3 });
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe("日本語");
+  expect(await layout()).toEqual(before);
   await session.send("Input.insertText", { text: "日本語" });
   await expect(editor).toContainText("本文日本語");
   await expect(actions).toContainText("未保存");
