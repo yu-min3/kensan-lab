@@ -87,7 +87,8 @@ body {
   line-height: 1.5;
   margin-top: 0.75rem;
 }
-.milkdown-host .milkdown .ProseMirror h1:first-child {
+/* IME の候補選択で仮想カーソルが消えても、本文の先頭判定を変えない。 */
+.milkdown-host .milkdown .ProseMirror > h1:nth-child(1 of :not(.prosemirror-virtual-cursor, .ProseMirror-widget)) {
   margin-top: 0;
 }
 
