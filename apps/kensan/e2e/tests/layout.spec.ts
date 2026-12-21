@@ -93,3 +93,28 @@ test("日記の日本語変換から自動保存まで本文の位置が変わ�
   await expect(actions).toContainText("保存済");
   expect(await layout()).toEqual(before);
 });
+
+test("人生でやりたいことの候補選択と保存で先頭・途中の見出しが動かない", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  const content = "# 目標\n\nサンプル\n\n# 次の目標\n\n本文\n";
+  await page.route("**/api/v1/files/notes/**", route => route.fulfill({
+    json: { doc: { mtime: route.request().method() === "PUT" ? "saved" : "initial" }, content },
+  }));
+  await page.goto("/life");
+  const editor = page.locator(".ProseMirror");
+  await editor.locator("p").last().click();
+  await page.keyboard.press("End");
+  const headings = editor.locator("h1");
+  await expect(headings).toHaveCount(2);
+  await expect(headings.last()).toHaveCSS("margin-top", "20px");
+  const positions = () => headings.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+  const before = await positions();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "日本語", selectionStart: 0, selectionEnd: 3 });
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe("日本語");
+  await expect(page.getByText("未保存…")).toBeVisible();
+  expect(await positions()).toEqual(before);
+  await session.send("Input.insertText", { text: "日本語" });
+  await expect(page.getByText("保存済")).toBeVisible();
+  expect(await positions()).toEqual(before);
+});
