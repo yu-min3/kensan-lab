@@ -1,0 +1,108 @@
+langfuse:
+  features:
+    telemetryEnabled: false
+    signUpDisabled: true
+  nextauth:
+    url: http://127.0.0.1:13000
+    secret:
+      secretKeyRef:
+        name: lab-auth
+        key: next
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+      - ALL
+  nodeSelector:
+    kubernetes.io/arch: amd64
+  additionalEnv:
+  - name: LANGFUSE_LLM_CONNECTION_ALLOWED_HOSTS
+    value: judge.ai-gateway-lab.svc.cluster.local
+  - name: LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST
+    value: judge.ai-gateway-lab.svc.cluster.local
+  - name: LANGFUSE_LLM_AS_JUDGE_EXECUTION_WORKER_CONCURRENCY
+    value: '1'
+  web:
+    resources:
+      requests:
+        cpu: 150m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+    pod:
+      additionalEnvFrom:
+      - secretRef:
+          name: init-project
+  worker:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 768Mi
+      limits:
+        memory: 2Gi
+  salt:
+    secretKeyRef:
+      name: lab-auth
+      key: salt
+  encryptionKey:
+    secretKeyRef:
+      name: lab-auth
+      key: enc
+postgresql:
+  storage:
+    requestedSize: 4Gi
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 768Mi
+  auth:
+    existingSecret: langfuse-postgresql-auth
+    secretKeys:
+      userPasswordKey: USERDB_PASSWORD
+      adminPasswordKey: POSTGRES_PASSWORD
+redis:
+  dataStorage:
+    requestedSize: 1Gi
+    keepPvc: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  auth:
+    existingSecret: langfuse-redis-auth
+    existingSecretPasswordKey: default
+s3:
+  deploy: false
+  endpoint: http://trace-store.ai-gateway-lab.svc.cluster.local:9000
+  region: us-east-1
+  bucket: kensan-langfuse
+  forcePathStyle: true
+  accessKeyId:
+    secretKeyRef:
+      name: lab-auth
+      key: access
+  secretAccessKey:
+    secretKeyRef:
+      name: lab-auth
+      key: s3
+clickhouse:
+  deploy: false
+  host: clickhouse
+  auth:
+    username: langfuse
+    existingSecret: lab-auth
+    existingSecretKey: ch
+  cluster:
+    enabled: false

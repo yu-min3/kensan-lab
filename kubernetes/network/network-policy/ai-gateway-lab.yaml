@@ -1,0 +1,395 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: general-agent
+  namespace: ai-gateway-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: general-agent
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: ai-router
+    ports:
+    - port: 8000
+      protocol: TCP
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: ai-router
+    ports:
+    - port: 8081
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: isolated-test
+  namespace: ai-gateway-lab
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+    ports:
+    - port: 4317
+      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  namespace: ai-gateway-lab
+  name: judge
+spec:
+  podSelector:
+    matchLabels:
+      app: ai-router
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: langfuse-lab
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: langfuse
+    ports:
+    - port: 8082
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  namespace: ai-gateway-lab
+  name: langfuse-export
+spec:
+  podSelector:
+    matchLabels:
+      app: trace-archive
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: langfuse-lab
+      podSelector:
+        matchLabels:
+          app: web
+    ports:
+    - port: 3000
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: langfuse-storage
+  namespace: ai-gateway-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: trace-store
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: langfuse-lab
+    ports:
+    - port: 9000
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: router-general
+  namespace: ai-gateway-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: ai-router
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: general-agent
+    ports:
+    - port: 8081
+      protocol: TCP
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: general-agent
+    ports:
+    - port: 8000
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: router-paths
+  namespace: ai-gateway-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: ai-router
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ai-gateway-demo
+      podSelector:
+        matchLabels:
+          app: demo
+    ports:
+    - port: 8080
+      protocol: TCP
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ai-gateway-lab
+      podSelector:
+        matchLabels:
+          app: codex-worker
+    ports:
+    - port: 8080
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: trace-archive
+  namespace: ai-gateway-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: trace-archive
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchExpressions:
+        - key: app
+          operator: In
+          values:
+          - ai-router
+          - general-agent
+    ports:
+    - port: 4317
+      protocol: TCP
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ai-gateway-demo
+      podSelector:
+        matchLabels:
+          app: demo
+    ports:
+    - port: 4318
+      protocol: TCP
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: trace-store
+    ports:
+    - port: 9000
+      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+    ports:
+    - port: 4317
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: trace-sources
+  namespace: ai-gateway-lab
+spec:
+  podSelector:
+    matchExpressions:
+    - key: app
+      operator: In
+      values:
+      - ai-router
+      - general-agent
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: trace-archive
+    ports:
+    - port: 4317
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: trace-store
+  namespace: ai-gateway-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: trace-store
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: trace-archive
+    ports:
+    - port: 9000
+      protocol: TCP
+  egress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: worker-paths
+  namespace: ai-gateway-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: codex-worker
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ai-gateway-lab
+      podSelector:
+        matchLabels:
+          app: ai-router
+    ports:
+    - port: 8080
+      protocol: TCP
+  egress: []
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ai-router-external
+  namespace: ai-gateway-lab
+spec:
+  endpointSelector:
+    matchLabels:
+      app: ai-router
+  egress:
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s:k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: '53'
+        protocol: ANY
+      rules:
+        dns:
+        - matchPattern: '*'
+  - toFQDNs:
+    - matchName: api.openai.com
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: codex-worker-external
+  namespace: ai-gateway-lab
+spec:
+  endpointSelector:
+    matchLabels:
+      app: codex-worker
+  egress:
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s:k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: '53'
+        protocol: ANY
+      rules:
+        dns:
+        - matchPattern: '*'
+  - toFQDNs:
+    - matchName: registry.npmjs.org
+    - matchName: auth.openai.com
+    - matchName: chatgpt.com
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: general-packages
+  namespace: ai-gateway-lab
+spec:
+  endpointSelector:
+    matchLabels:
+      app: general-agent
+  egress:
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s:k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: '53'
+        protocol: ANY
+      rules:
+        dns:
+        - matchPattern: '*'
+  - toFQDNs:
+    - matchName: pypi.org
+    - matchName: files.pythonhosted.org
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP

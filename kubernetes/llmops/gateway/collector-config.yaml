@@ -1,0 +1,165 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: ai-gateway-lab
+  name: raw-collector-d19cd5cce46c
+data:
+  collector.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: ${env:LISTEN_IP}:4317
+          http:
+            endpoint: ${env:LISTEN_IP}:4318
+    extensions:
+      health_check:
+        endpoint: ${env:LISTEN_IP}:13133
+      file_storage:
+        directory: ${env:QUEUE_DIR}
+    processors:
+      transform/live:
+        error_mode: propagate
+        trace_statements:
+        - context: span
+          statements:
+          - delete_matching_keys(span.attributes, "^lab[.]body[.]")
+      filter/lab:
+        error_mode: propagate
+        traces:
+          span:
+          - resource.attributes["service.name"] != "ai-router-lab" and resource.attributes["service.name"]
+            != "agno-general" and resource.attributes["service.name"] != "demo-app-agent"
+            and resource.attributes["service.name"] != "lab-demo"
+      transform/archive:
+        error_mode: propagate
+        trace_statements:
+        - context: resource
+          statements:
+          - keep_keys(resource.attributes, ["service.name", "service.version", "service.namespace",
+            "deployment.environment.name", "k8s.namespace.name", "k8s.deployment.name",
+            "telemetry.sdk.name", "telemetry.sdk.version", "telemetry.sdk.language"])
+        - context: scope
+          statements:
+          - keep_keys(scope.attributes, [])
+        - context: span
+          statements:
+          - keep_keys(span.attributes, ["http.request.method", "http.response.status_code",
+            "http.method", "http.status_code", "http.route", "rpc.method", "server.address",
+            "error.type", "gen_ai.operation.name", "gen_ai.provider.name", "gen_ai.system",
+            "gen_ai.request.model", "gen_ai.response.model", "gen_ai.usage.input_tokens",
+            "gen_ai.usage.output_tokens", "gen_ai.tool.name", "openinference.span.kind",
+            "llm.model_name", "llm.token_count.prompt", "llm.token_count.completion",
+            "llm.token_count.total", "tool.name", "lab.route", "lab.feedback", "lab.turn.id",
+            "lab.session.id", "lab.harness.version", "lab.release", "lab.notes.version",
+            "lab.gateway.version", "lab.worker.version", "lab.body.question", "lab.body.answer",
+            "lab.body.instructions", "lab.body.history", "lab.body.context", "lab.body.arguments",
+            "lab.body.result", "agw.ai.usage.cost.total", "agw.ai.usage.cost.input", "agw.ai.usage.cost.output",
+            "gen_ai.usage.cache_read.input_tokens", "gen_ai.usage.cache_creation.input_tokens",
+            "gen_ai.usage.reasoning_tokens"])
+          - set(span.status.message, "")
+          - set(span.trace_state, "")
+          - set(span.links, nil)
+        - context: spanevent
+          statements:
+          - keep_keys(spanevent.attributes, ["error.type", "exception.type"])
+      filter/eval:
+        error_mode: propagate
+        traces:
+          span:
+          - resource.attributes["service.name"] != "lab-demo" or name != "demo.turn" or
+            (attributes["lab.evaluation"] != "fixture" and attributes["lab.evaluation"]
+            != "opt-in") or attributes["http.response.status_code"] != 200 or attributes["lab.body.answer"]
+            == nil
+      transform/eval:
+        error_mode: propagate
+        trace_statements:
+        - context: span
+          statements:
+          - set(span.attributes["langfuse.observation.input"], span.attributes["lab.body.question"])
+          - set(span.attributes["langfuse.observation.output"], span.attributes["lab.body.answer"])
+          - set(span.attributes["langfuse.trace.input"], span.attributes["lab.body.question"])
+          - set(span.attributes["langfuse.trace.output"], span.attributes["lab.body.answer"])
+          - set(span.attributes["langfuse.trace.name"], span.attributes["lab.route"])
+          - keep_keys(span.attributes, ["lab.evaluation","lab.release","lab.route","lab.turn.id","langfuse.observation.input","langfuse.observation.output","langfuse.trace.name","langfuse.trace.input","langfuse.trace.output"])
+    exporters:
+      otlp/live:
+        endpoint: ${env:UPSTREAM_OTLP}
+        tls:
+          insecure: ${env:UPSTREAM_INSECURE}
+        timeout: 5s
+        sending_queue:
+          enabled: true
+          queue_size: 1000
+      awss3/raw:
+        s3uploader:
+          region: us-east-1
+          s3_bucket: kensan-telemetry
+          s3_prefix: raw/v1/traces
+          s3_partition_format: dt=%Y-%m-%d
+          s3_partition_timezone: UTC
+          unique_key_func_name: uuidv7
+          s3_force_path_style: true
+          endpoint: ${env:S3_ENDPOINT}
+          compression: gzip
+        marshaler: otlp_json
+        retry_on_failure:
+          enabled: true
+          max_elapsed_time: 0s
+        sending_queue:
+          enabled: true
+          storage: file_storage
+          sizer: items
+          queue_size: 100000
+          num_consumers: 1
+          batch:
+            flush_timeout: ${env:RAW_FLUSH}
+            sizer: items
+            min_size: 1000
+            max_size: 5000
+      otlphttp/eval:
+        endpoint: http://lf-langfuse-web.langfuse-lab.svc.cluster.local:3000/api/public/otel
+        headers:
+          Authorization: ${env:LF_BASIC}
+        timeout: 5s
+        sending_queue:
+          queue_size: 100
+          enabled: true
+        retry_on_failure:
+          max_elapsed_time: 120s
+    service:
+      extensions:
+      - health_check
+      - file_storage
+      telemetry:
+        metrics:
+          readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: ${env:LISTEN_IP}
+                  port: 8888
+      pipelines:
+        traces/live:
+          receivers:
+          - otlp
+          processors:
+          - transform/live
+          exporters:
+          - otlp/live
+        traces/archive:
+          receivers:
+          - otlp
+          processors:
+          - filter/lab
+          - transform/archive
+          exporters:
+          - awss3/raw
+        traces/eval:
+          receivers:
+          - otlp
+          processors:
+          - filter/eval
+          - transform/eval
+          exporters:
+          - otlphttp/eval

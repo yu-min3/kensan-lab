@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: codex-worker
+  namespace: ai-gateway-lab
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: codex-worker
+  template:
+    metadata:
+      labels:
+        app: codex-worker
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 10001
+      containers:
+      - name: worker
+        image: node:22-bookworm-slim
+        args:
+        - node
+        - /app/worker.mjs
+        securityContext:
+          runAsUser: 10001
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: '1'
+            memory: 384Mi
+        volumeMounts:
+        - name: code
+          mountPath: /app
+          readOnly: true
+        - name: cli
+          mountPath: /opt/cli
+          readOnly: true
+        - name: codex-home
+          mountPath: /var/lib/codex
+        env:
+        - name: HOME
+          value: /tmp
+        - name: CODEX_HOME
+          value: /var/lib/codex
+        - name: SSL_CERT_FILE
+          value: /opt/cli/ca-certificates.pem
+        - name: CODEX_CA_CERTIFICATE
+          value: /opt/cli/ca-certificates.pem
+        readinessProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 3
+      volumes:
+      - name: codex-home
+        persistentVolumeClaim:
+          claimName: codex-home
+      - name: code
+        configMap:
+          name: codex-lab-code-5f7t8hb52t
+      - name: cli
+        emptyDir: {}
+      initContainers:
+      - name: install-pinned-cli
+        image: node:22-bookworm-slim
+        args:
+        - sh
+        - -ec
+        - |
+          cd /opt/cli
+          node -e 'require("node:fs").writeFileSync("ca-certificates.pem", require("node:tls").rootCertificates.join("\n"))'
+          cp /app/package*.json .
+          npm ci --ignore-scripts --no-audit --no-fund --cache=/tmp/npm-cache
+        securityContext:
+          runAsUser: 10001
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: '1'
+            memory: 384Mi
+        volumeMounts:
+        - name: code
+          mountPath: /app
+          readOnly: true
+        - name: cli
+          mountPath: /opt/cli
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: codex-worker
+  namespace: ai-gateway-lab
+spec:
+  selector:
+    app: codex-worker
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
