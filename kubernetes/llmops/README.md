@@ -16,7 +16,7 @@
 
 - 現行の Pod、Service、セレクター、キュー形式を維持する。実験用の [次期チャート](../../charts/agent-platform/README.md) は別系統。サンプル Registry の変更は現行の経路を変更しない。
 - Gateway の認証設定・JWKS、ツール設定、私有データを含む Runtime と UI のコードは既存 ConfigMap 名で版を固定する。内容の変更と消失は自動修復できない。更新時は新しい版の存在を確認し、Deployment の参照とデモの LAB_VERSIONS を一緒に変更する。Collector 設定の変更時も新しい名前と参照を同時に変更して Pod を更新する。
-- 既存 Secret と事前に PV を指定して確保した codex-home、general-sessions は外部管理。認証情報、会話、モデル鍵、DB のパスワードを Git に含めない。新規クラスタではこれらの依存先を先に用意する。
+- 既存 Secret は外部管理。ログインと会話用の codex-home、general-sessions は [既存 PV に固定](gateway/storage.yaml) する。復旧時はバックアップから戻した PV と対象の対応を確認してから volumeName を更新する。認証情報、会話、モデル鍵、DB のパスワードを Git に含めない。新規クラスタではこれらの依存先を先に用意する。
 - Langfuse のプロジェクト、Prompt、Dataset、評価ルールは Langfuse が保持する。[評価ルールの照合](../../apps/agent-platform/evaluation/rules.md) は配備とは別に行う。
 - 両 Application は自動同期と自己修復を有効にし、削除は手動確認する。共有の network-policy は自動削除も行うため、ファイル移動で通信許可を失わないようにする。
 

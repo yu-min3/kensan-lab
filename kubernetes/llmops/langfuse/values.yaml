@@ -1,4 +1,8 @@
 langfuse:
+  deployment:
+    annotations:
+      # 移管時に付いた Replace=true を通常の apply で上書きする。
+      argocd.argoproj.io/sync-options: Replace=false
   features:
     telemetryEnabled: false
     signUpDisabled: true

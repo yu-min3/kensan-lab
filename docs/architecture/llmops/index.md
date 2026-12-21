@@ -4,6 +4,18 @@
 
 The design keeps three identities separate. A **release** fixes the dependencies of an Agent. A **trace** follows one request across services. A **score** belongs to one observation within that trace. A single request may contain several model calls.
 
+## Running lab and delivery
+
+The [root Application](../argocd.md) discovers two [LLMOps Applications](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/argocd/applications/llmops) on main. Both reconcile drift automatically. Deleting a workload requires a separate prune decision.
+
+| Change | Argo CD owner | Desired state |
+|---|---|---|
+| Routing, Agent workload, demo or archive | `llmops-gateway` | [Workloads and Collector](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/llmops/gateway) across the gateway and demo namespaces |
+| Langfuse Web, Worker or storage | `lf` | [Chart values and ClickHouse](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/llmops/langfuse) under the original release name |
+| Allowed connections | `network-policy` | [Shared policies](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/network/network-policy) for all three namespaces |
+
+The [deployment guide](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/llmops) lists external inputs. An Application can be healthy even when an evaluator is missing. Verify the score on a completed turn separately. Langfuse owns the datasets, rules and results.
+
 ## Component map
 
 ```mermaid
@@ -21,6 +33,8 @@ flowchart TB
   L --> W["Worker<br/>Scores"]
   L --> U["Studio<br/>GET only"]
 ```
+
+The diagram shows the target architecture. The running lab still uses the demo contract and separate model and Judge listeners. The Registry example does not update live routes.
 
 Solid arrows show requests and data delivery. Dotted arrows carry spans. App Agent and Agno can re-enter the gateway for inference. The Codex adapter uses a separate worker login. The [data flows](../agent-platform/index.md) show the scoring model connection and how the experiment runner records its own tasks.
 
