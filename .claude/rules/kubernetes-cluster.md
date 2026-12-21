@@ -9,13 +9,13 @@ globs: "kubernetes/**"
 
 Pi 3台と m4neo は **有線メイン + WiFi fallback** の 2 系統構成（sense は有線のみ）（routing metric ベース、有線=100 / WiFi=600）。
 
-| Node | Role | Arch | hardware-class | Storage | Wired (metric 100) | WiFi fallback (metric 600) |
-|------|------|------|---------------|---------|--------------------|----------------------------|
-| master | control-plane | arm64 | — | microSD | eth0 (192.168.0.107) | wlan0 (192.168.0.207) |
-| worker1 | worker | arm64 | raspberry-pi | microSD | eth0 (192.168.0.108) | wlan0 (192.168.0.208) |
-| worker2 | worker | arm64 | raspberry-pi | microSD | eth0 (192.168.0.109) | wlan0 (192.168.0.209) |
-| m4neo | worker | amd64 | high-performance | NVMe PCIe 4.0 | eno1 (192.168.0.110) | wlp3s0 (192.168.0.210) |
-| sense | worker | amd64 | — | SATA SSD + HDD (Longhorn: `/data/longhorn`) | enp2s0 (192.168.0.113) | — |
+| Node | Role | Arch | Storage | Wired (metric 100) | WiFi fallback (metric 600) |
+|------|------|------|---------|--------------------|----------------------------|
+| master | control-plane | arm64 | microSD | eth0 (192.168.0.107) | wlan0 (192.168.0.207) |
+| worker1 | worker | arm64 | microSD | eth0 (192.168.0.108) | wlan0 (192.168.0.208) |
+| worker2 | worker | arm64 | microSD | eth0 (192.168.0.109) | wlan0 (192.168.0.209) |
+| m4neo | worker | amd64 | NVMe PCIe 4.0 | eno1 (192.168.0.110) | wlp3s0 (192.168.0.210) |
+| sense | worker | amd64 | SATA SSD + HDD (Longhorn: `/data/longhorn`) | enp2s0 (192.168.0.113) | — |
 
 - **Runtime**: CRI-O via kubeadm
 - **Master IP**: 192.168.0.107, **Pod CIDR**: 10.244.0.0/16
@@ -28,16 +28,18 @@ Pi 3台と m4neo は **有線メイン + WiFi fallback** の 2 系統構成（se
 | Label | Purpose | Values |
 |-------|---------|--------|
 | `kubernetes.io/arch` | Architecture (auto-assigned) | `amd64` / `arm64` |
-| `hardware-class` | I/O performance (manual) | `high-performance` / `raspberry-pi` |
 
 ## Scheduling Rules
 
-| Category | Strategy | Workloads |
+Do not pin workloads to nodes. Any workload must be able to restart on another node when one fails.
+
+| Case | Strategy | Workloads |
 |----------|----------|-----------|
-| I/O Heavy | `requiredDuringScheduling: hardware-class=high-performance` | Prometheus, Loki, Tempo, Keycloak+PostgreSQL |
-| Medium | `preferredDuringScheduling: hardware-class=high-performance` (weight: 80) | OTel Collector |
-| Light | No affinity | Grafana, Hubble UI |
-| AMD64-only | `required: kubernetes.io/arch=amd64` | kensan, Backstage |
+| Default | No node affinity or nodeSelector | Everything in `kubernetes/` |
+| Several replicas | `topologySpreadConstraints` on `kubernetes.io/hostname` (DoNotSchedule, `nodeTaintsPolicy: Honor`) | Gateways, cloudflared, oauth2-proxy, istiod |
+| Single-architecture image | `nodeSelector: kubernetes.io/arch` | Only when the image has no other build |
+
+Disk speed follows where Longhorn keeps the replicas, not where the Pod runs, so I/O is not a reason to pin. Check that the image has an arm64 build before adding a workload.
 
 ## Storage
 
@@ -49,5 +51,4 @@ Pi 3台と m4neo は **有線メイン + WiFi fallback** の 2 系統構成（se
 
 1. Install CRI-O + kubeadm
 2. Join cluster: `kubeadm join`
-3. Assign label: `kubectl label node <name> hardware-class=<value>`
-4. Cilium auto-detects network interface (no explicit `devices` config needed)
+3. Cilium auto-detects network interface (no explicit `devices` config needed)

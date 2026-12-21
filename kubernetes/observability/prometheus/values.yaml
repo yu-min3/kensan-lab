@@ -25,17 +25,6 @@ prometheus:
     minAvailable: null
     maxUnavailable: 1
   prometheusSpec:
-    # Schedule on high-performance node (NVMe I/O for TSDB)
-    affinity:
-      nodeAffinity:
-        requiredDuringSchedulingIgnoredDuringExecution:
-          nodeSelectorTerms:
-            - matchExpressions:
-                - key: hardware-class
-                  operator: In
-                  values:
-                    - high-performance
-
     # Resource limits
     resources:
       requests:

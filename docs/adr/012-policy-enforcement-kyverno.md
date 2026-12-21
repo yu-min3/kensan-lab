@@ -64,6 +64,8 @@ Mutate conflicts with Argo CD's reconciliation loop (CNCF's "GitOps and mutating
 | `backgroundController` | Disabled | Only handles generate / mutateExisting, permanently idle in a validate-only setup (background-scan PolicyReport generation is the reports-controller's job) |
 | nodeAffinity | Preferred `hardware-class=high-performance` (weight 80) | Keeps webhook latency down; follows the Medium-category scheduling rule |
 
+> **2026-12 update:** the `hardware-class` label was removed from the cluster, and Kyverno no longer has a node affinity. Pods are not pinned to nodes; see Scheduling Rules in `.claude/rules/kubernetes-cluster.md`.
+
 ### 4. Initial policies and scope
 
 | Policy | Scope | Initial mode |

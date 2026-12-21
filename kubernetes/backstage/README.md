@@ -10,7 +10,7 @@ The Internal Developer Platform (IDP) surface — service catalog, TechDocs, and
 
 | file | role |
 |---|---|
-| `backstage-deployment.yaml` | Backstage app+backend (single image from `backstage/`, port 7007, amd64 / high-performance node) |
+| `backstage-deployment.yaml` | Backstage app+backend (single image from `backstage/`, port 7007, amd64 and arm64) |
 | `postgresql-statefulset.yaml` + `postgresql-initdb-configmap.yaml` | Postgres 16 backing store — 12 plugin DBs pre-created for DR determinism (`pluginDivisionMode: database`) |
 | `*-external-secret.yaml` / `ghcr-pull-secret.yaml` | Static creds via ESO — GitHub token, Postgres cred, GHCR pull token |
 | `httproute.yaml` | Attaches to `gateway-platform` (`backstage.platform.yu-min3.com`) |

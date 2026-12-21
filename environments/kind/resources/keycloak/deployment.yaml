@@ -19,7 +19,6 @@
 ##   database  H2 in memory instead of PostgreSQL. Restart the pod and the realm
 ##             is gone with it, along with every session — `make try` is what
 ##             creates it, so a restart means running that again.
-##   affinity  No `hardware-class` node affinity — there is one node.
 ##
 ##   startup   Production waits for database migration and cluster readiness
 ##             and allows a longer graceful shutdown. Explore uses local cache.

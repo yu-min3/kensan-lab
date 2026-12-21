@@ -19,15 +19,6 @@ spec:
     spec:
       # Allow time to leave the JDBC discovery group before replacement.
       terminationGracePeriodSeconds: 60
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: hardware-class
-                    operator: In
-                    values:
-                      - high-performance
       containers:
       - name: keycloak
         image: quay.io/keycloak/keycloak:26.8.3

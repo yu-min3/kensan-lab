@@ -34,7 +34,7 @@ template Markdown remains an input because scaffolding renders it.
 
 ```
 environments/kind/
-  kind-cluster.yaml      single node, host ports 80/443, hardware-class label
+  kind-cluster.yaml      single node, host ports 80/443
   versions.sh            the one version that cannot live in an Application
   explore-root-app.yaml  app-of-apps entrypoint; takes repo + revision
   applications/          in-repo Helm chart rendering the explore Applications

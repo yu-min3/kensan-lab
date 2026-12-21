@@ -31,16 +31,6 @@ admissionController:
   ## ホームラボなので HA 不要。単一 replica 停止時の保険は
   ## policy 側の webhookConfiguration.failurePolicy: Ignore で取る
   replicas: 1
-  ## webhook latency を抑えるため m4neo を優先 (Medium カテゴリの scheduling rule)
-  nodeAffinity: &hp-node-affinity
-    preferredDuringSchedulingIgnoredDuringExecution:
-      - weight: 80
-        preference:
-          matchExpressions:
-            - key: hardware-class
-              operator: In
-              values:
-                - high-performance
   container:
     resources:
       requests:
@@ -57,7 +47,6 @@ backgroundController:
 
 reportsController:
   replicas: 1
-  nodeAffinity: *hp-node-affinity
   resources:
     requests:
       cpu: 50m

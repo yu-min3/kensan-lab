@@ -11,7 +11,7 @@ See [ADR-010](../adr/010-istio-native-oauth2-absent.md) for the full rationale a
 | Chart | `oauth2-proxy/oauth2-proxy 10.4.3` (appVersion 7.15.2) | |
 | Namespace | `auth-system` | |
 | Replicas | 2 | High availability while `failOpen=false` |
-| nodeSelector | `kubernetes.io/arch: amd64` | Pinned to m4neo. The Pi 5 fleet isn't a good fit for load-balancing OIDC redirects |
+| Placement | `topologySpreadConstraints` across hostnames | The two replicas run on different nodes. No node selector |
 | Provider | `keycloak-oidc` | realm `kensan` |
 | Cookie domain | `.platform.yu-min3.com` | One session shared across every platform host (the core of SSO) |
 
