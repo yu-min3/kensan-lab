@@ -7,11 +7,11 @@
 Procedure for adding a Bosgame M4 Neo (AMD64) as a worker node to the existing Raspberry Pi 5 (ARM64) cluster.
 To avoid instability from the amdgpu kernel module, perform a clean install of Ubuntu Server and operate as a headless worker.
 
-Since this creates a multi-architecture cluster (ARM64 + AMD64), the process is organized in three stages: Phase 1 (node join) -> Phase 2 (workload optimization) -> Phase 3 (multi-architecture image support).
+Since this creates a multi-architecture cluster (ARM64 + AMD64), the process is organized in three stages: Phase 1 (node join) -> Phase 2 (scheduling) -> Phase 3 (multi-architecture image support).
 
 ## Node Configuration
 
-Refer to the canonical node inventory in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md) (wired IP / WiFi fallback / hardware-class).
+Refer to the canonical node inventory in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md) (wired IP / WiFi fallback).
 
 ---
 
@@ -79,23 +79,11 @@ kubectl get svc -A | grep LoadBalancer
 
 ---
 
-## Phase 2: Workload Optimization (nodeAffinity)
+## Phase 2: Scheduling
 
-The M4 Neo significantly exceeds the RPi 5 in both CPU and memory, so the scheduler tends to place more workloads there because it has more free capacity.
+Workloads are not pinned to m4neo and no node label is added. The scheduler places Pods by free capacity, and Longhorn decides where data lives. See Scheduling Rules in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md).
 
-### 2.1 Node Label Design
-
-```bash
-kubectl label node m4neo hardware-class=high-performance
-kubectl label node worker1 hardware-class=raspberry-pi
-kubectl label node worker2 hardware-class=raspberry-pi
-```
-
-### 2.2 Scheduling
-
-Workloads are not pinned to m4neo. The label above only describes the hardware. See Scheduling Rules in [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md).
-
-### 2.4 Apply and Verify
+### 2.1 Verify
 
 Standard GitOps flow — commit, push, Argo CD auto-syncs:
 

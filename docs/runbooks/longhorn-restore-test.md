@@ -16,7 +16,7 @@ Monthly. Fold it into the `/reflection` monthly review. Once Phase 3's `backup-m
 
 - The Longhorn Application is `Synced/Healthy` in Argo CD
 - The `default` BackupTarget CR shows `AVAILABLE=true`
-- m4neo (`hardware-class=high-performance`) is Schedulable
+- At least one node with a Longhorn disk is Schedulable
 
 ## Procedure
 
@@ -38,7 +38,6 @@ apiVersion: v1
 kind: Pod
 metadata: { name: restore-test-writer, namespace: default }
 spec:
-  nodeSelector: { hardware-class: high-performance }
   restartPolicy: Never
   containers:
     - name: busybox
@@ -151,7 +150,6 @@ apiVersion: v1
 kind: Pod
 metadata: { name: restore-test-reader, namespace: default }
 spec:
-  nodeSelector: { hardware-class: high-performance }
   restartPolicy: Never
   containers:
     - name: busybox
