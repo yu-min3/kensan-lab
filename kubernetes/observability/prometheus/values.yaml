@@ -214,6 +214,14 @@ kube-state-metrics:
 # etcd monitoring — apiserver 障害の根本原因特定のため有効化
 # master ノードで listen-metrics-urls に master IP を追加する手動作業が必要
 # (手順: temp/fix-etcd-metrics.sh)
+# kubeadm binds controller-manager and scheduler to 127.0.0.1 (CIS 1.3.7 /
+# 1.4.2), so Prometheus cannot reach them. Keep that and do not scrape them;
+# their Pods' readiness is still covered by kube-state-metrics.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+
 # Cilium replaces kube-proxy, so there is nothing to scrape.
 kubeProxy:
   enabled: false
@@ -242,7 +250,7 @@ defaultRules:
     kubeApiserverBurnrate: true
     kubeApiserverHistogram: true
     kubeApiserverSlos: true
-    kubeControllerManager: true
+    kubeControllerManager: false  # not scraped (see kubeControllerManager below)
     kubelet: true
     kubeProxy: false  # Cilium replaces kube-proxy
     kubePrometheusGeneral: true
@@ -251,8 +259,8 @@ defaultRules:
     kubernetesResources: true
     kubernetesStorage: true
     kubernetesSystem: true
-    kubeSchedulerAlerting: true
-    kubeSchedulerRecording: true
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
     kubeStateMetrics: true
     network: true
     node: true
