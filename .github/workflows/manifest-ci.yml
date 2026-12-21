@@ -16,6 +16,8 @@ on:
       - "scripts/explore-*.sh"
       - "scripts/explore-*.py"
       - "tests/test_explore_ci_paths.py"
+      - "tests/test_keycloak_session_policy.py"
+      - "bootstrap/keycloak/setup.sh"
       - ".github/workflows/explore-ci.yml"
       - "scripts/cluster-watch/**"
       - ".github/workflows/manifest-ci.yml"
@@ -34,6 +36,8 @@ on:
       - "scripts/explore-*.sh"
       - "scripts/explore-*.py"
       - "tests/test_explore_ci_paths.py"
+      - "tests/test_keycloak_session_policy.py"
+      - "bootstrap/keycloak/setup.sh"
       - ".github/workflows/explore-ci.yml"
       - "scripts/cluster-watch/**"
       - ".github/workflows/manifest-ci.yml"
@@ -131,6 +135,8 @@ jobs:
       - run: python3 scripts/validate_argocd_apps.py
       - run: python3 scripts/check-explore-ci-paths.py
       - run: python3 -m unittest discover -s tests -p test_explore_ci_paths.py
+      - run: bash -n bootstrap/keycloak/setup.sh
+      - run: python3 -m unittest discover -s tests -p test_keycloak_session_policy.py
 
   cluster-watch:
     name: Cluster Watch app state

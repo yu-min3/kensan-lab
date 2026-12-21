@@ -9,7 +9,7 @@ import { Card, CardBody, CardHead } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
 import { ErrorState, SkeletonRows } from "../components/ui/states";
 import { watchHeadline } from "../lib/watchExcerpt";
-import { metricNote, metricValue, watchPoll, watchStamp, WatchWarnings } from "./WatchPage";
+import { publicationTotal, metricNote, metricValue, watchPoll, watchStamp, WatchWarnings } from "./WatchPage";
 export function WatchChangePage(){
  const {project}=useParams();const q=useQuery({queryKey:["watch"],queryFn:api.watch,...watchPoll});
  useEffect(()=>{window.scrollTo(0,0);},[project]);
@@ -28,11 +28,27 @@ export function WatchActivityPage(){
  const location=useLocation();
  const q=useQuery({queryKey:["watchMetrics"],queryFn:api.watchMetrics,...watchPoll});
  useEffect(()=>{if(q.isSuccess){if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();else window.scrollTo(0,0);}},[q.isSuccess,location.hash]);
- const pub=metricValue(q.data?.publications),dev=metricValue(q.data?.development);
+ const dev=metricValue(q.data?.development);
  return <div className="ds-section min-w-0"><Link to="/" className="text-brand text-sm">← ダッシュボードへ</Link><h1 className="h-serif text-2xl font-semibold">公開と開発の記録</h1>
  {q.isPending?<SkeletonRows rows={5}/>:q.isError?<ErrorState error={q.error} onRetry={()=>q.refetch()}/>:<>
- <section id="publications" className="scroll-mt-6"><Card><CardHead title="今月公開した記事" sub={`Zenn · ${pub?.month??"今月分は未取得"}`}/><CardBody className="ds-stack"><p className="font-mono text-4xl">{pub?.items.length??"—"}<span className="text-base"> 本</span></p><p className="text-sm text-muted-foreground">公開日時をJSTの暦月で集計。下書き・既存記事の更新は含みません。対象はZennです。</p>{pub?.items.length?<ul className="ds-stack">{pub.items.map(a=><li key={a.url}><a href={a.url} className="text-brand">{a.title} ↗</a><p className="text-xs text-muted-foreground">公開 {watchStamp(a.at)}</p></li>)}</ul>:<p className="text-sm">{pub?"今月の公開記事はありません。":"今月分の観測値を取得できていません。"}</p>}<p className="text-xs text-muted-foreground">{metricNote(q.data?.publications)}</p>{q.data?.publications.error&&<p className="text-warning text-sm">{q.data.publications.error}。前回値を保持しています。</p>}</CardBody></Card></section>
+ <section id="publications" className="scroll-mt-6">
+  <Card><CardHead title="今月公開した記事" sub="公開日時をJSTの暦月で集計。翻訳も媒体ごとに1本として数えます。"/>
+  <CardBody className="ds-stack">
+   <p className="font-mono text-4xl">{publicationTotal(q.data)??"—"}<span className="text-base"> 本</span></p>
+   {([["Zenn",q.data?.publications],["dev.to",q.data?.devTo]] as const).map(([name,section])=>{
+     if(name==="dev.to"&&!q.data?.devToUser&&!section?.error&&!section?.data)return null;
+     const articles=metricValue(section);
+     return <div key={name} className="ds-stack border-t border-border pt-3">
+      <h3 className="font-semibold">{name}　{articles?.items.length??"—"} 本</h3>
+      <p className="text-xs text-muted-foreground">{metricNote(section)}</p>
+      {section?.error&&<p className="text-warning text-sm">{section.error}</p>}
+      {articles?.items.map(a=><div key={a.url}><a href={a.url} className="text-brand">{a.title} ↗</a><p className="text-xs text-muted-foreground">公開 {watchStamp(a.at)}</p></div>)}
+     </div>;
+   })}
+  </CardBody></Card>
+ </section>
  <section id="development" className="scroll-mt-6"><Card><CardHead title="今週の開発" sub={`${q.data?.repo||"リポジトリ未設定"} · ${dev?.week??"今週分は未取得"}〜（JST・月曜始まり）`}/><CardBody className="ds-stack"><div className="grid grid-cols-2 gap-4"><div><p className="text-sm text-muted-foreground">マージPR</p><p className="font-mono text-4xl">{dev?.items.length??"—"}<span className="text-base"> 件</span></p></div><div><p className="text-sm text-muted-foreground">作成→マージの中央値</p><p className="font-mono text-4xl">{dev?.medianHours?.toFixed(1)??"—"}<span className="text-base"> 時間</span></p></div></div>
+ {dev?.previousAtSameTime!=null&&<p>先週の同じ曜日・時刻まで {dev.previousAtSameTime} 件</p>}
  {dev&&<DailyMergeChart days={dev.days} week={dev.week} updatedAt={q.data?.development.updatedAt}/>}
  <p className="text-sm text-muted-foreground">マージ日時が今週のPRを集計。却下・未マージは除外。時間はPR作成からマージまでで、作業時間や本番配備時間ではありません。</p>
  <ul className="divide-y divide-border">{dev?.items.map(p=><li key={p.url} className="py-3"><a href={p.url} className="text-brand">{p.title} ↗</a><p className="text-xs text-muted-foreground">マージ {watchStamp(p.mergedAt)}</p></li>)}</ul><p className="text-xs text-muted-foreground">{metricNote(q.data?.development)}</p>{q.data?.development.error&&<p className="text-warning text-sm">{q.data.development.error}。前回値を保持しています。</p>}

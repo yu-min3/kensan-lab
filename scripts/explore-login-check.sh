@@ -34,18 +34,32 @@ case "$auth_url" in
 esac
 
 # 2. Keycloak's login page carries the URL its form posts to.
-form_action="$("${C[@]}" "$auth_url" \
+login_page="$("${C[@]}" "$auth_url")"
+form_action="$(printf '%s' "$login_page" \
   | sed -n 's/.*id="kc-form-login"[^>]*action="\([^"]*\)".*/\1/p' \
   | head -1 | sed 's/&amp;/\&/g')"
 [ -n "$form_action" ] || { echo "no login form on the Keycloak page" >&2; exit 1; }
 
 # 3. Posting it hands back a redirect to the callback, carrying the code.
+# Exercise both modes. The ordinary walkthrough leaves the checkbox off.
+login_data=(-d "username=${USER_NAME}" -d "password=${PASSWORD}")
+if [[ "$CHECK_REFRESH" = --refresh ]]; then
+  grep -q 'name="rememberMe"' <<<"$login_page" || { echo "Remember Me not offered" >&2; exit 1; }
+  login_data+=(-d rememberMe=on)
+fi
 callback="$("${C[@]}" -o /dev/null -w '%{redirect_url}' \
-  -d "username=${USER_NAME}" -d "password=${PASSWORD}" "$form_action")"
+  "${login_data[@]}" "$form_action")"
 case "$callback" in
   *oauth2/callback*) ;;
   *) echo "Keycloak did not return a callback: ${callback:-<none>}" >&2; exit 1 ;;
 esac
+
+# Netscape cookie jar field 5 is zero for a browser-session cookie.
+# Check Keycloak itself, independently of the gateway cookie created later.
+awk -F '\t' -v mode="$CHECK_REFRESH" '
+  $6 == "KEYCLOAK_IDENTITY" { ok = (mode == "--refresh" ? $5 > 0 : $5 == 0) }
+  END { exit !ok }
+' "$JAR" || { echo "unexpected Keycloak identity cookie lifetime" >&2; exit 1; }
 
 # 4. The callback is where oauth2-proxy checks the CSRF cookie and, if it is
 #    happy, writes the session cookie. This is the step that fails when the

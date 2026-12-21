@@ -1,0 +1,145 @@
+receivers:
+  otlp/internal:
+    protocols:
+      grpc:
+        endpoint: ${env:OTEL_INTERNAL_ENDPOINT:-127.0.0.1:4317}
+  otlp/trusted:
+    protocols:
+      http:
+        endpoint: ${env:OTEL_TRUSTED_ENDPOINT:-127.0.0.1:4318}
+
+extensions:
+  health_check:
+    endpoint: ${env:OTEL_HEALTH_ENDPOINT:-127.0.0.1:13133}
+  file_storage/raw:
+    directory: ${env:RAW_QUEUE_DIR}
+
+connectors:
+  forward/archive:
+
+processors:
+  transform/drop-body:
+    error_mode: propagate
+    trace_statements:
+      - context: span
+        statements:
+          - delete_matching_keys(span.attributes, "^lab[.]body[.]")
+          - delete_key(span.attributes, "lab.body_allowed")
+
+  transform/require-archive-consent:
+    error_mode: propagate
+    trace_statements:
+      - context: span
+        statements:
+          - delete_matching_keys(span.attributes, "^lab[.]body[.]") where span.attributes["lab.body_allowed"] != true or span.attributes["lab.role"] == "child"
+          - delete_key(span.attributes, "lab.body_allowed")
+
+  transform/project:
+    error_mode: propagate
+    trace_statements:
+      - context: resource
+        statements:
+          - >-
+            keep_keys(resource.attributes, ["service.name", "service.version", "service.namespace",
+            "deployment.environment.name", "k8s.namespace.name", "k8s.deployment.name",
+            "telemetry.sdk.name", "telemetry.sdk.version", "telemetry.sdk.language"])
+      - context: scope
+        statements:
+          - keep_keys(scope.attributes, [])
+      - context: span
+        statements:
+          - >-
+            keep_keys(span.attributes, ["http.request.method", "http.response.status_code", "http.method", "http.status_code",
+            "http.route", "rpc.method", "error.type", "gen_ai.operation.name", "gen_ai.provider.name", "gen_ai.system",
+            "gen_ai.request.model", "gen_ai.response.model", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens",
+            "gen_ai.usage.cache_read.input_tokens", "gen_ai.usage.cache_creation.input_tokens", "gen_ai.usage.reasoning_tokens",
+            "gen_ai.tool.name", "openinference.span.kind", "llm.model_name", "llm.token_count.prompt", "llm.token_count.completion",
+            "llm.token_count.total", "tool.name", "agw.ai.usage.cost.total", "agw.ai.usage.cost.input", "agw.ai.usage.cost.output",
+            "lab.route", "lab.feedback", "lab.turn.id", "lab.session.id", "lab.harness.version", "lab.release",
+            "lab.notes.version", "lab.gateway.version", "lab.worker.version", "lab.evaluation", "lab.body.question", "lab.body.answer",
+            "lab.agent.id", "lab.agent.release", "lab.role", "lab.purpose", "lab.outcome", "lab.evaluation_allowed",
+            "lab.prompt.name", "lab.prompt.version", "lab.fixture"])
+          - replace_pattern(span.name, "[?#].*$", "")
+          - replace_pattern(span.attributes["http.route"], "[?#].*$", "")
+          - set(span.status.message, "")
+          - set(span.trace_state, "")
+          - set(span.links, nil)
+      - context: spanevent
+        statements:
+          - keep_keys(spanevent.attributes, ["error.type", "exception.type"])
+          - set(spanevent.name, "event") where spanevent.name != "exception"
+
+  transform/mask-body:
+    error_mode: propagate
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(span.attributes, "lab.body.question") where not IsString(span.attributes["lab.body.question"])
+          - delete_key(span.attributes, "lab.body.answer") where not IsString(span.attributes["lab.body.answer"])
+          - set(span.attributes["lab.body.question"], "[TOO_LARGE]") where IsString(span.attributes["lab.body.question"]) and Len(span.attributes["lab.body.question"]) > 64000
+          - set(span.attributes["lab.body.answer"], "[TOO_LARGE]") where IsString(span.attributes["lab.body.answer"]) and Len(span.attributes["lab.body.answer"]) > 64000
+          - 'set(span.cache["body_pattern"], "(?is)^.*(?:bearer\\s+|\\bsk-[\\w-]{10,}|\\beyJ[\\w-]+\\.[\\w-]+\\.|(?:password|passwd|api[_-]?key|token|secret|cookie|authorization|パスワード)[\\x22\\x27\\x5c\\s]*[:=：]|-----BEGIN [^-]*PRIVATE KEY|\\b(?:AKIA|ASIA)[A-Z0-9]{16}).*$")'
+          - replace_pattern(span.attributes["lab.body.question"], span.cache["body_pattern"], "[REDACTED]")
+          - replace_pattern(span.attributes["lab.body.answer"], span.cache["body_pattern"], "[REDACTED]")
+
+exporters:
+  otlp/live:
+    endpoint: ${env:LIVE_OTLP_ENDPOINT}
+    tls:
+      insecure: ${env:LIVE_OTLP_INSECURE:-false}
+    timeout: 5s
+    sending_queue: {enabled: true, queue_size: 1000}
+  awss3/raw:
+    s3uploader:
+      region: ${env:RAW_S3_REGION:-us-east-1}
+      s3_bucket: ${env:RAW_S3_BUCKET:-kensan-telemetry}
+      s3_prefix: raw/v1/traces
+      s3_partition_format: "dt=%Y-%m-%d"
+      s3_partition_timezone: UTC
+      unique_key_func_name: uuidv7
+      s3_force_path_style: true
+      endpoint: ${env:RAW_S3_ENDPOINT:-http://127.0.0.1:1}
+      compression: gzip
+    marshaler: otlp_json
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 0s
+    sending_queue:
+      enabled: true
+      storage: file_storage/raw
+      sizer: items
+      queue_size: 100000
+      num_consumers: 1
+      batch:
+        flush_timeout: ${env:RAW_FLUSH_TIMEOUT:-5s}
+        sizer: items
+        min_size: 1000
+        max_size: 5000
+
+service:
+  extensions: [health_check, file_storage/raw]
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: ${env:OTEL_METRICS_HOST:-127.0.0.1}
+                port: ${env:OTEL_METRICS_PORT:-8888}
+  pipelines:
+    traces/live:
+      receivers: [otlp/internal, otlp/trusted]
+      processors: [transform/drop-body, transform/project]
+      exporters: [otlp/live]
+    traces/archive-internal:
+      receivers: [otlp/internal]
+      processors: [transform/drop-body]
+      exporters: [forward/archive]
+    traces/archive-trusted:
+      receivers: [otlp/trusted]
+      processors: [transform/require-archive-consent]
+      exporters: [forward/archive]
+    traces/archive:
+      receivers: [forward/archive]
+      processors: [transform/project, transform/mask-body]
+      exporters: [awss3/raw]

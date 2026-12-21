@@ -7,7 +7,7 @@ globs: "kubernetes/**"
 
 ## Node Inventory
 
-各ノードは **有線メイン + WiFi fallback** の 2 系統構成（routing metric ベース、有線=100 / WiFi=600）。
+Pi 3台と m4neo は **有線メイン + WiFi fallback** の 2 系統構成（sense は有線のみ）（routing metric ベース、有線=100 / WiFi=600）。
 
 | Node | Role | Arch | hardware-class | Storage | Wired (metric 100) | WiFi fallback (metric 600) |
 |------|------|------|---------------|---------|--------------------|----------------------------|
@@ -15,6 +15,7 @@ globs: "kubernetes/**"
 | worker1 | worker | arm64 | raspberry-pi | microSD | eth0 (192.168.0.108) | wlan0 (192.168.0.208) |
 | worker2 | worker | arm64 | raspberry-pi | microSD | eth0 (192.168.0.109) | wlan0 (192.168.0.209) |
 | m4neo | worker | amd64 | high-performance | NVMe PCIe 4.0 | eno1 (192.168.0.110) | wlp3s0 (192.168.0.210) |
+| sense | worker | amd64 | — | SATA SSD + HDD (Longhorn: `/data/longhorn`) | enp2s0 (192.168.0.113) | — |
 
 - **Runtime**: CRI-O via kubeadm
 - **Master IP**: 192.168.0.107, **Pod CIDR**: 10.244.0.0/16

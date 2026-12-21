@@ -5,6 +5,8 @@
 > with Backstage native OIDC after production validation exposed unnecessary
 > coupling between Gateway identity headers and Backstage application tokens.
 
+The email in the examples below is illustrative.
+
 ## Decision
 
 No Backstage-specific OIDC client is created. The existing **Istio Gateway +
@@ -51,7 +53,7 @@ Istio gateway-platform
   │  ext_authz check
   ▼
 oauth2-proxy ───────────────► Keycloak realm: kensan
-  │  X-Auth-Request-Email: ymisaki00@gmail.com
+  │  X-Auth-Request-Email: yu@example.com
   │  X-Auth-Request-Groups: platform-admin
   ▼
 Backstage oauth2Proxy provider
@@ -82,7 +84,7 @@ The initial implementation uses email as the stable key.
 
 | Source | Value | In Backstage |
 |---|---|---|
-| Keycloak `email` claim | `ymisaki00@gmail.com` | Matched against `spec.profile.email` |
+| Keycloak `email` claim | `yu@example.com` | Matched against `spec.profile.email` |
 | Keycloak username | `yu` | Display and diagnostics only; never the resolution key |
 | Keycloak group | `platform-admin` / `platform-dev` | Used for Gateway admission. Not synchronised into Backstage groups by this change |
 | Catalog user | `user:default/yu` | The subject of Backstage identity |
@@ -111,7 +113,7 @@ user fails closed at sign-in.
 | `catalog/organizations/teams.yaml` | Add `user:default/yu` with the real email and `platform-engineering` membership |
 
 Local development has no Gateway headers, so the guest provider is configured
-only in `app-config.development.yaml`. The production image does not load that
+only in `app-config.local.yaml`. The production image does not load that
 config, and the frontend uses `ProxiedSignInPage` on production hosts. The guest
 module's code may therefore ship in the bundle without a guest provider endpoint
 existing in production.
@@ -230,7 +232,7 @@ authorization headers are never recorded.
 
 Nothing here blocks implementation. The initial identity can proceed on the
 assumption that the existing Keycloak user `yu` and the email
-`ymisaki00@gmail.com` map to `user:default/yu`.
+`yu@example.com` map to `user:default/yu`.
 
 When RBAC is taken up later, a choice is needed for how `platform-admin` and
 `platform-dev` reach Backstage catalog groups: static management, the Keycloak

@@ -59,8 +59,8 @@ RUN yarn workspaces focus --all --production && rm -rf "$(yarn cache clean)"
 # NOTE: Examples are NOT included in the Docker image
 # They are only available in local development environment (make dev)
 
-# Copy production catalog (domains and organizations)
-COPY --chown=node:node catalog ./catalog
+# Production identities come from Keycloak. Explore reads its fixture from Gitea.
+COPY --chown=node:node catalog/domains ./catalog/domains
 
 # Copy templates directory (Backstage templates)
 COPY --chown=node:node templates ./templates

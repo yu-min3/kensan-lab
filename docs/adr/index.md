@@ -38,3 +38,4 @@ Each ADR follows a lightweight structure:
 | 021 | [gateway-prod default-protected (opt-out) authorization](021-gateway-prod-default-protected.md) | Accepted |
 | 022 | [Backstage native OIDC](022-backstage-native-oidc.md) | Accepted |
 | 023 | [App host ownership `{name}-{label}` + app-base Pod surface](023-app-host-ownership-and-chart-surface.md) | Accepted |
+| 024 | [Keycloak session persistence](024-keycloak-session-persistence.md) | Accepted |

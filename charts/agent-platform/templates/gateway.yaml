@@ -1,0 +1,86 @@
+{{- include "agent-platform.boolean" (dict "name" "enabled" "value" .Values.enabled) }}
+{{- include "agent-platform.boolean" (dict "name" "collector.liveInsecure" "value" .Values.collector.liveInsecure) }}
+{{- if .Values.enabled }}
+{{- $g := .Values.generated }}
+{{- if or (ne $g.release .Release.Name) (ne $g.namespace .Release.Namespace) }}
+{{- fail "prepare.py values must target this Helm release and namespace" }}
+{{- end }}
+{{- $digest := required "prepare.py Gateway SHA-256 is required" $g.gatewayConfigSha256 }}
+{{- if not (regexMatch "^[a-f0-9]{64}$" $digest) }}
+{{- fail "prepare.py Gateway SHA-256 is invalid" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-gateway
+  labels:
+    {{- include "agent-platform.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "agent-platform.selector" (dict "root" . "component" "gateway") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agent-platform.selector" (dict "root" . "component" "gateway") | nindent 8 }}
+      annotations:
+        agent-platform.io/config-sha256: {{ $digest | quote }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "agent-platform.podSecurity" (.Values.gateway.runAsUser | default 10001) | nindent 8 }}
+      containers:
+        - name: gateway
+          image: {{ include "agent-platform.image" .Values.gateway.image | quote }}
+          args: ["--file", "/etc/agentgateway/config/gateway.json"]
+          securityContext:
+            {{- include "agent-platform.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: jwt, containerPort: 8080 }
+            - { name: scoring, containerPort: 8082 }
+          readinessProbe:
+            tcpSocket: { port: jwt }
+          volumeMounts:
+            - { name: config, mountPath: /etc/agentgateway/config, readOnly: true }
+            - { name: jwks, mountPath: /etc/agentgateway/jwks, readOnly: true }
+            - { name: provider, mountPath: /etc/agentgateway/provider, readOnly: true }
+      volumes:
+        - name: config
+          secret:
+            secretName: agent-gateway-{{ trunc 40 $digest }}
+            items: [{ key: gateway.json, path: gateway.json }]
+        - name: jwks
+          configMap:
+            name: {{ required "gateway.jwksConfigMap is required" .Values.gateway.jwksConfigMap }}
+            items: [{ key: jwks.json, path: jwks.json }]
+        - name: provider
+          projected:
+            sources:
+              {{- range $secret, $keys := $g.providerCredentials }}
+              - secret:
+                  name: {{ $secret | quote }}
+                  items:
+                    {{- range $keys }}
+                    - key: {{ . | quote }}
+                      path: {{ printf "%s/%s" $secret . | quote }}
+                    {{- end }}
+              {{- end }}
+{{- range $name, $port := dict "gateway" 8080 "judge" 8082 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-{{ $name }}
+  labels:
+    {{- include "agent-platform.labels" $ | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "agent-platform.selector" (dict "root" $ "component" "gateway") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $port }}
+      targetPort: {{ $port }}
+{{- end }}
+{{- end }}

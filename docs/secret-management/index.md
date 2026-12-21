@@ -165,7 +165,7 @@ due to an ownerRef conflict with the chart's own Secret, so it migrated to cert-
 
 | App | Reason | Policy |
 |--------|------|----------|
-| keycloak | A DB-credential-rotation-triggered Pod restart destroys SSO sessions. Keycloak is the core of the IdP / SSO and carries a large circular dependency (history of moving to dynamic and then reverting: [ADR-019](../adr/019-keycloak-db-credentials-revert-to-static.md)) | Pinned to the Vault static (ESO) `keycloak-secret` |
+| keycloak | A Pod restart during database credential rotation temporarily interrupts login and token refresh. PostgreSQL retains online sessions. Keycloak is the core of the IdP / SSO and carries a large circular dependency (history of moving to dynamic and then reverting: [ADR-019](../adr/019-keycloak-db-credentials-revert-to-static.md)) | Pinned to the Vault static (ESO) `keycloak-secret` |
 | backstage | A long-lived service where a 12h restart buys little; also has plugin-DB / schema-owner complications | Pinned to the Vault static (ESO) `postgresql-secret` |
 
 (The old kensan-family static entries — polaris / kensan-app — disappeared entirely along

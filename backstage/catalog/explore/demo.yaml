@@ -1,6 +1,4 @@
-# Explore-only catalog. Production continues to load catalog/domains and
-# catalog/organizations; this smaller set keeps the walkthrough's pickers and
-# ownership cards focused on one disposable identity.
+# Local development reads this file directly. Explore reads it through Gitea.
 apiVersion: backstage.io/v1alpha1
 kind: Group
 metadata:

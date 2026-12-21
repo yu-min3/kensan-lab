@@ -13,8 +13,8 @@ const missing = (error: unknown) => error instanceof ApiError && error.status ==
 function useCatalog() {
   const local = useQuery({ queryKey: ["shelf"], queryFn: api.shelf, staleTime: 60_000 });
   const metrics = useQuery({ queryKey: ["watchMetrics"], queryFn: api.watchMetrics, staleTime: 60_000 });
-  const publications = metrics.data?.publications.data;
-  const articles: ShelfEntry[] = (publications?.catalog ?? publications?.items ?? []).map(p => ({
+  const publications = [metrics.data?.publications.data, metrics.data?.devTo?.data];
+  const articles: ShelfEntry[] = publications.flatMap(source=>source?.catalog ?? source?.items ?? []).map(p => ({
     kind: "記事", title: p.title, target: p.url, detail: `公開 · ${p.at.slice(0,10)}`,
   }));
   const items = [...(local.data?.items ?? []), ...articles];
