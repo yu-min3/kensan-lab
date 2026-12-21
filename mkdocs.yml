@@ -268,7 +268,7 @@ nav:
               - Cilium update strategy: runbooks/cilium-update-strategy.md
               - Longhorn restore test: runbooks/longhorn-restore-test.md
               - Adding a Longhorn disk: runbooks/longhorn-add-disk.md
-              - Longhorn second copy for existing volumes: runbooks/longhorn-replica-migration.md
+              - Longhorn two replicas for existing volumes: runbooks/longhorn-replica-migration.md
               - ArgoCD repo-server tuning: runbooks/argocd-repo-server-tuning.md
               - OTel integration & troubleshooting: runbooks/observability-integration.md
           - Recovery:

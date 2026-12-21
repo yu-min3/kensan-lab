@@ -1,12 +1,12 @@
-# Second Copy for Existing Volumes
+# Two Replicas for Existing Volumes
 
-One-time procedure to raise existing Longhorn volumes from one copy to two: one on m4neo, one on the sense HDD. A StorageClass change only reaches volumes created after it. An existing volume keeps its own `spec.numberOfReplicas`, so it is raised on the Volume object. The PVC, PV and Pod stay as they are, and the application keeps running during the copy.
+One-time procedure to raise existing Longhorn volumes from one replica to two: one on m4neo, one on the sense HDD. A StorageClass change only reaches volumes created after it. An existing volume keeps its own `spec.numberOfReplicas`, so it is raised on the Volume object. The PVC, PV and Pod stay as they are, and the application keeps running while the replica is built.
 
 ## Prerequisites
 
 - The sense HDD is registered and `Ready` / `Schedulable` ([Adding a Longhorn disk](longhorn-add-disk.md))
-- Every volume to raise is `attached` and `healthy`. A detached volume gets its second copy only when it is attached again, so leave unused ones for later
-- The volumes fit on the HDD. Longhorn refuses a copy that does not fit, and the volume stays at one copy
+- Every volume to raise is `attached` and `healthy`. A detached volume gets its second replica only when it is attached again, so leave unused ones for later
+- The volumes fit on the HDD. Longhorn cannot place a replica that does not fit, and the volume stays at one replica
 
 List the current state:
 
@@ -29,7 +29,7 @@ kubectl -n longhorn-system get replicas.longhorn.io -l longhornvolume="$VOL" \
   -o custom-columns=NODE:.spec.nodeID,DISK:.spec.diskPath,STATE:.status.currentState
 ```
 
-While the new copy is built the volume shows `degraded`. Done when it is `healthy` with one running replica on m4neo (`/opt/longhorn`) and one on sense (`/data/longhorn`). Check the application, then raise the next volume. Raise one at a time: the copy runs over the 1 GbE link and the HDD.
+While the new replica is built the volume shows `degraded`. Done when it is `healthy` with one running replica on m4neo (`/opt/longhorn`) and one on sense (`/data/longhorn`). Check the application, then raise the next volume. Raise one at a time: the rebuild runs over the 1 GbE link and the HDD.
 
 ## Order
 
@@ -45,4 +45,4 @@ Small and hard-to-replace data first, the large Prometheus volume last.
 
 ## Rollback
 
-Patch the volume back to `"numberOfReplicas":1`. Longhorn removes one copy, so check that the copy it keeps is healthy.
+Patch the volume back to `"numberOfReplicas":1`. Longhorn removes one replica, so check that the one it keeps is healthy.

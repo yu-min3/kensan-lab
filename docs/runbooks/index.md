@@ -13,5 +13,5 @@ Operational runbooks for recurring tasks and known failure modes on the kensan-l
 | [Cilium update strategy](cilium-update-strategy.md) | Safely upgrading Cilium without dropping the cluster network |
 | [Longhorn restore test](longhorn-restore-test.md) | Verifying Longhorn backups by restoring a volume |
 | [Adding a Longhorn disk](longhorn-add-disk.md) | Registering a second disk (sense HDD) so volumes can keep a copy outside m4neo |
-| [Second copy for existing volumes](longhorn-replica-migration.md) | Raising existing volumes from one copy to two, one volume at a time |
+| [Two replicas for existing volumes](longhorn-replica-migration.md) | Raising existing volumes from one replica to two, one volume at a time |
 | [ArgoCD repo-server tuning](argocd-repo-server-tuning.md) | Tuning the Argo CD repo-server for large repos |
