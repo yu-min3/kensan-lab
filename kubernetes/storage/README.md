@@ -36,7 +36,8 @@ flowchart LR
 | StorageClass | replicas | reclaim | use |
 |---|---|---|---|
 | `longhorn` (default) | 2 (cross-node) | Retain | every ordinary workload — Loki, Tempo, Postgres, the kensan workspace (RWX), … |
-| `longhorn-no-backup` | 2 (cross-node) | Retain | intended for reconstructable, high-churn data. It does **not** keep volumes out of the backup jobs: Longhorn adds any volume without a recurring job to the `default` group. To be removed; exclude a volume by labelling it `recurring-job-group.longhorn.io/default=disabled` |
+
+`longhorn` is the only class. To keep a volume out of snapshots and R2 backups (the Prometheus TSDB, for example), label its Longhorn volume `recurring-job-group.longhorn.io/default=disabled`. A StorageClass cannot do this: Longhorn adds any volume without a recurring job to the `default` group.
 
 ## Design rationale
 
