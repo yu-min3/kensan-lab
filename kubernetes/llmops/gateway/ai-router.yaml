@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-router
+  namespace: ai-gateway-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai-router
+  template:
+    metadata:
+      labels:
+        app: ai-router
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 10001
+      containers:
+      - name: gateway
+        image: cr.agentgateway.dev/agentgateway:v1.8.1
+        args:
+        - -f
+        - /etc/lab/gateway.yaml
+        securityContext:
+          runAsUser: 10001
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: '1'
+            memory: 384Mi
+        volumeMounts:
+        - name: config
+          mountPath: /etc/lab
+          readOnly: true
+        - name: issuer
+          mountPath: /issuer
+          readOnly: true
+        - name: model-key
+          mountPath: /var/run/model-key
+          readOnly: true
+        env:
+        - name: OTEL_SERVICE_NAME
+          value: ai-router-lab
+        readinessProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 3
+      volumes:
+      - name: model-key
+        secret:
+          secretName: openai-model-api
+          defaultMode: 0440
+      - name: config
+        configMap:
+          name: routes-config-6047286f377a
+      - name: issuer
+        configMap:
+          name: lab-sa-jwks
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-router
+  namespace: ai-gateway-lab
+spec:
+  selector:
+    app: ai-router
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+  - name: model-internal
+    port: 8081
+    targetPort: 8081

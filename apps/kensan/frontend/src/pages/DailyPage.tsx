@@ -126,12 +126,7 @@ export function DailyJournal({ date, onDate, autoEdit=false }: { autoEdit?: bool
     <Card>
       <CardHead title={date === today ? "今日の日記" : `${date} の日記`} sub={date} actions={
         <div className="ds-inline flex-wrap justify-end">
-          {/* 保存中のアイコンとラベルの幅を確保し、保存状態で日記タイトルの行数が変わるのを防ぐ。 */}
-          {file.query.data && (
-            <div className="flex min-w-16 justify-end">
-              <SaveStatus state={file.saveState} />
-            </div>
-          )}
+          {file.query.data && <SaveStatus state={file.saveState} />}
           {!file.notFound && file.initialBody !== null && (
             editing ? <Button size="sm" variant="outline" loading={closing} onClick={finish}>編集を終える</Button>
               : <Button size="sm" variant="primary" disabled={busy} onClick={() => setEditing(true)}>編集・追記</Button>

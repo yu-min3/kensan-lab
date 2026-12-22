@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo
+  namespace: ai-gateway-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo
+  template:
+    metadata:
+      labels:
+        app: demo
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 10001
+      containers:
+      - name: demo
+        image: node:22-bookworm-slim
+        args:
+        - node
+        - /app/demo.mjs
+        securityContext:
+          runAsUser: 10001
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: '1'
+            memory: 384Mi
+        volumeMounts:
+        - name: code
+          mountPath: /app
+          readOnly: true
+        - name: identity
+          mountPath: /identity
+          readOnly: true
+        readinessProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 3
+        env:
+        - name: LAB_VERSIONS
+          value: '{"app": {"harness.version": "f5268a9a8118af8c96882c606cac4bade63178bd50f0070c1346b0a1c959b427", "gateway.version":
+            "7d134710f56e72dcacd384180f4e7835c67861af2ea13d75e1905272676d9049", "notes.version": "4aede0ddf835725ae180e378715a92b19bab276c7d6742030b4167f901310117",
+            "release": "51d96482fe0cac6a4f3c9263ba0028746c3f895af850f8f05729fbdc89288034"}, "general": {"harness.version":
+            "0cf50eddfb05daedbfa91d04f5d75d7f727750139ded245fde2143e471980a3f", "gateway.version": "7d134710f56e72dcacd384180f4e7835c67861af2ea13d75e1905272676d9049",
+            "notes.version": "4aede0ddf835725ae180e378715a92b19bab276c7d6742030b4167f901310117", "release": "4265a1284860bed60032c29b304f464b3e4845962a65afd3029294c71a33787e"},
+            "model": {"harness.version": "1e68b7acfc6dfac5ed41a7441309b5239f7d2d15e6cc359ded649a25beaf7db1", "gateway.version":
+            "7d134710f56e72dcacd384180f4e7835c67861af2ea13d75e1905272676d9049", "release": "ff232b75a2925d17d125c4cb6712b172361aa68a7048fb43d8cde9c5410fd6ee"},
+            "sdk": {"harness.version": "21cdc3388e97c46e23936f84cddba6206543b621d07cae5daa862e642aeaa846", "gateway.version":
+            "7d134710f56e72dcacd384180f4e7835c67861af2ea13d75e1905272676d9049", "release": "66dee55863218ee79d16ef26f2dca4f7c9e3b324a9dba02582c3b3be4049f6c0"},
+            "codex": {"harness.version": "c204eca209630d989c772c82d54fe3f59cf39bb2ac333478e895a851cb3786fd", "gateway.version":
+            "7d134710f56e72dcacd384180f4e7835c67861af2ea13d75e1905272676d9049", "release": "17598a13be888f5030c9c9b58068c3f8c156ce4f4005f17d0df5e97008c87327"}}'
+        - name: APP_OTLP_HTTP
+          value: http://trace-archive.ai-gateway-lab:4318/v1/traces
+      volumes:
+      - name: code
+        configMap:
+          name: demo-code-698cftk5c5
+      - name: identity
+        projected:
+          sources:
+          - serviceAccountToken:
+              path: token
+              audience: kensan-ai-lab
+              expirationSeconds: 600
+      serviceAccountName: demo
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: demo
+  namespace: ai-gateway-demo
+automountServiceAccountToken: false

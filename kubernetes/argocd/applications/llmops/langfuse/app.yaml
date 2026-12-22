@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lf
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  project: platform-project
+  sources:
+  - repoURL: https://langfuse.github.io/langfuse-k8s
+    chart: langfuse
+    targetRevision: 2.4.0
+    helm:
+      releaseName: lf
+      skipTests: true
+      valueFiles:
+      - $values/kubernetes/llmops/langfuse/values.yaml
+  - repoURL: https://github.com/yu-min3/kensan-lab
+    targetRevision: main
+    ref: values
+  - repoURL: https://github.com/yu-min3/kensan-lab
+    targetRevision: main
+    path: kubernetes/llmops/langfuse/resources
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: langfuse-lab
+  syncPolicy:
+    automated:
+      # prune は省略して無効のままにする。明示した false は正規化で消える。
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=false
+    - FailOnSharedResource=true
+    retry:
+      limit: 4
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 2m

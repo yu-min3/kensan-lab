@@ -20,7 +20,8 @@ export function SaveStatus({ state, idleText }: { state: SaveState; idleText?: s
   }
   const s = MAP[state];
   return (
-    <span className={clsx("inline-flex items-center gap-1 text-xs", s.bad ? "text-destructive" : "text-muted-foreground")}>
+    // 保存中のアイコンとラベルの幅を確保し、状態の切り替えで隣の見出しが折り返すのを防ぐ。
+    <span className={clsx("inline-flex min-w-16 items-center justify-end gap-1 text-xs", s.bad ? "text-destructive" : "text-muted-foreground")}>
       {s.icon}
       {s.text}
     </span>

@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trace-store
+  namespace: ai-gateway-lab
+spec:
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: trace-store
+  template:
+    metadata:
+      labels:
+        app: trace-store
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: storage
+        image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+        command:
+        - /usr/bin/rustfs
+        args:
+        - server
+        - --address
+        - 0.0.0.0:9000
+        - /data
+        envFrom:
+        - secretRef:
+            name: trace-store-admin
+        env:
+        - name: HOME
+          value: /tmp
+        - name: RUSTFS_OBS_LOG_DIRECTORY
+          value: /tmp/logs
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 192Mi
+          limits:
+            cpu: '2'
+            memory: 1Gi
+        readinessProbe:
+          httpGet:
+            path: /health/live
+            port: 9000
+          periodSeconds: 3
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: trace-s3-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trace-store
+  namespace: ai-gateway-lab
+spec:
+  selector:
+    app: trace-store
+  ports:
+  - name: http-s3
+    port: 9000
