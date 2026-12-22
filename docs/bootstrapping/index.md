@@ -104,7 +104,7 @@ Argo CD is also installed directly with `helm install` for the first time.
 ```bash
 helm repo add argo https://argoproj.github.io/argo-helm
 helm install argocd argo/argo-cd \
-  --version 9.1.0 \
+  --version 10.20.12 \
   --namespace argocd \
   --create-namespace \
   --values kubernetes/argocd/values.yaml

@@ -2,6 +2,17 @@
 # probe timeout / Keycloak 統合の経緯: docs/runbooks/argocd-repo-server-tuning.md
 #                                     docs/auth/argocd-keycloak-integration.md
 
+global:
+  # The latest chart (10.20.12) ships v3.6.6. v3.6.7 is a patch release with
+  # security fixes only, so pin the image until a chart ships it.
+  image:
+    tag: v3.6.7
+  # chart 10.0.0 turned this on by default. The argocd namespace has no
+  # NetworkPolicy today (Prometheus, the gateway and the controllers reach it
+  # freely), so keep it off and do not change traffic in this upgrade.
+  networkPolicy:
+    create: false
+
 server:
   service:
     type: ClusterIP
