@@ -38,10 +38,10 @@ prometheus:
     storageSpec:
       volumeClaimTemplate:
         spec:
-          # Prometheus TSDB is intentionally excluded from Longhorn recurring
-          # snapshots/backups. Long-term queryable storage should use Thanos,
-          # not whole-volume backups of a constantly changing TSDB.
-          storageClassName: longhorn-no-backup
+          # The TSDB is kept out of Longhorn snapshots and R2 backups by the
+          # label recurring-job-group.longhorn.io/default=disabled on its
+          # Longhorn volume, not by the StorageClass.
+          storageClassName: longhorn
           accessModes: ["ReadWriteOnce"]
           resources:
             requests:

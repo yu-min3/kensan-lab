@@ -10,7 +10,7 @@ Persistent storage for the whole cluster — built around one idea: **run a sing
 
 | dir | role | StorageClass |
 |---|---|---|
-| `longhorn/` | Longhorn — replicated block storage, R2 backup target, snapshot/backup RecurringJobs, both StorageClasses | `longhorn` (default) / `longhorn-workspace` |
+| `longhorn/` | Longhorn — replicated block storage, R2 backup target, snapshot/backup RecurringJobs, StorageClasses | `longhorn` (default) / `longhorn-no-backup` |
 
 ## Data path and backup tiers
 
@@ -18,10 +18,8 @@ Persistent storage for the whole cluster — built around one idea: **run a sing
 %%{init: {"flowchart": {"htmlLabels": true}} }%%
 flowchart LR
     PVC["PVC (any app)"] --> SC["SC: longhorn (default)<br/>replica ×2 m4neo + sense ｜ Retain"]
-    WPVC["PVC: kensan workspace<br/>(life-data SSoT)"] --> WSC["SC: longhorn-workspace<br/>replica ×2 cross-node ｜ Retain ｜ RWX"]
 
     SC --> DISK["Longhorn disks — m4neo NVMe<br/>+ sense HDD"]
-    WSC --> DISK
 
     DISK -->|"all volumes auto-join<br/>the 'default' group"| RJ["RecurringJobs<br/>snapshot-daily ×14<br/>backup-weekly ×8 / backup-monthly ×12"]
     RJ -->|weekly / monthly| R2["Cloudflare R2<br/>(off-cluster backup)"]
@@ -30,15 +28,16 @@ flowchart LR
     classDef sc fill:#075985,stroke:#38BDF8,color:#FCFAF6
     classDef disk fill:#2F6B45,stroke:#7AC99A,color:#FCFAF6
     classDef backup fill:#8A4B12,stroke:#FDBA74,color:#FCFAF6
-    class SC,WSC sc
+    class SC sc
     class DISK disk
     class RJ,R2 backup
 ```
 
 | StorageClass | replicas | reclaim | use |
 |---|---|---|---|
-| `longhorn` (default) | 2 (cross-node) | Retain | every ordinary workload — Prometheus, Loki, Tempo, Postgres, … |
-| `longhorn-workspace` | 2 (cross-node) | Retain | the kensan workspace PVC — diaries and notes, the one dataset that must survive a node loss (RWX via share-manager) |
+| `longhorn` (default) | 2 (cross-node) | Retain | every ordinary workload — Loki, Tempo, Postgres, the kensan workspace (RWX), … |
+
+`longhorn` is the only class. To keep a volume out of snapshots and R2 backups (the Prometheus TSDB, for example), label its Longhorn volume `recurring-job-group.longhorn.io/default=disabled`. A StorageClass cannot do this: Longhorn adds any volume without a recurring job to the `default` group.
 
 ## Design rationale
 

@@ -13,7 +13,7 @@ PV: pvc-cd6553e2-2bd6-4b7c-b43d-18b0a600b707   ← 3 places depend on this exact
  └─ the Mac's autofs map (the export path in /etc/auto_kensan)
 ```
 
-- StorageClass `longhorn-workspace`: 2 replicas / **Retain** — deleting the PVC leaves the PV and its data intact
+- StorageClass `longhorn` (the default): 2 replicas / **Retain** — deleting the PVC leaves the PV and its data intact
 - Backups: snapshot-daily (14d) / backup-weekly (R2, 8w) / backup-monthly (R2, 12m)
   (auto-enrolled via the StorageClass's `recurringJobSelector: default` group)
 - Mac-side local mirror: `~/kensan-workspace-mirror` (launchd, daily at 03:30)

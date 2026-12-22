@@ -2,7 +2,7 @@
 
 > **✅ Done** — the Longhorn migration completed in 2026-05, and `local-path` was fully retired in 2026-07 (both the provisioner and the StorageClass were removed). `kubernetes/storage/README.md` is the source of truth for the current storage setup, StorageClasses, and R2 backups. This page is an archived record of the roadmap as originally planned.
 >
-> Where the implementation diverged: the `longhorn-single` StorageClass envisioned at the time was never adopted. It shipped instead as two classes, **`longhorn`** (the default, replicated block) **and `longhorn-workspace`**. Read any mention of "`longhorn-single`" below as `longhorn` / `longhorn-workspace` in the actual implementation.
+> Where the implementation diverged: the `longhorn-single` StorageClass envisioned at the time was never adopted. It shipped instead as **`longhorn`** (the default, replicated block). A separate `longhorn-workspace` class existed until 2026-12, when the default also moved to two replicas. Read any mention of "`longhorn-single`" below as `longhorn` in the actual implementation.
 
 What follows is the historical record as written at planning time (see above for how it actually turned out).
 

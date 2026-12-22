@@ -64,7 +64,7 @@ kubectl -n longhorn-system get nodes.longhorn.io sense -o json \
 
 `Ready` and `Schedulable` must be `True`. With the 50% over-provisioning setting, about 320 GiB of the HDD can hold replicas.
 
-Volumes whose Pod runs on sense and that have a single copy may move that copy to the HDD, because data locality is `best-effort`.
+Data locality is `disabled`, so existing replicas stay where they are. New replicas may be placed on the new disk.
 
 ### 5. Check with a disposable volume
 
