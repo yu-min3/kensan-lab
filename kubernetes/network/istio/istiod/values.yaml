@@ -8,7 +8,10 @@ global:
     enabled: true
 
 pilot:
-  autoscaleMin: 2
+  # Two replicas for redundancy, not for load. The cluster has no
+  # metrics-server, so the chart's HPA never scaled and only held its minimum.
+  autoscaleEnabled: false
+  replicaCount: 2
   # Each replica requests 2Gi. Add one at a time instead of the chart's 100% surge.
   rollingMaxSurge: 1
   # Spread replicas evenly across nodes. Taints are honored so master is not counted.
