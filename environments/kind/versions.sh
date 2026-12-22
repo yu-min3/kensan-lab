@@ -8,7 +8,7 @@
 # to be committed for a fresh clone to work. Do not rename it back.
 
 # mirrors: kubernetes/argocd/applications/gitops/argocd/app.yaml
-ARGOCD_CHART_VERSION=9.1.0
+ARGOCD_CHART_VERSION=10.20.12
 ARGOCD_CHART_REPO=https://argoproj.github.io/argo-helm
 
 # Gitea has no bare-metal counterpart, so there is no `mirrors:` line above it
