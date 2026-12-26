@@ -165,4 +165,5 @@ See [Grafana Independent Deployment](./grafana-independent.md) for details.
 
 ## Adding Worker Nodes
 
+- [Node Host Configuration](./node-host-config.md) -- Per-node OS settings (kubelet node IP, no API server over Wi-Fi). Apply before a node joins
 - [Adding a Bosgame M4 Neo Worker Node](./add-worker-node-m4neo.md) -- Adding an AMD64 node to the existing ARM64 cluster (multi-architecture support)

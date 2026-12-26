@@ -54,6 +54,12 @@ Then install matching versions on M4 Neo. Standard `pkgs.k8s.io` repository setu
 
 ### 1.7 kubeadm join
 
+First apply the [node host configuration](./node-host-config.md) (kubelet node IP and the Wi-Fi guard):
+
+```bash
+sudo scripts/node/configure-host.sh --node-ip 192.168.0.110 --wifi-if wlp3s0
+```
+
 Generate a join token **on the Master node**:
 
 ```bash
