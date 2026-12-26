@@ -96,6 +96,17 @@ test("確認済みの取得失敗を未確認0件と表示しない",async({page
  await expect(page.getByText("確認済み状態を取得できません。未確認の件数は確定していません。")).toBeVisible({timeout:15000});await expect(page.getByText("件数未確認",{exact:true})).toBeVisible();
 });
 
+test("再取得の一時的な失敗で今日の要確認を隠さない",async({page})=>{
+ await page.clock.install({time:new Date("2026-10-30T03:00:00Z")});await diary(page);await feed(page);await metrics(page);
+ await page.goto("/watch");const strip=page.getByRole("region",{name:"要確認"});
+ await expect(strip.getByRole("link",{name:"まだ確認していない依頼"})).toBeVisible();
+ let failed=0;await page.route("**/api/v1/feeds/latest",route=>{failed++;return route.fulfill({status:503,json:{error:"temporarily unavailable"}})});
+ await page.clock.fastForward(61_000);
+ await expect.poll(async()=>{await page.clock.fastForward(5_000);return failed},{timeout:15000}).toBeGreaterThanOrEqual(4);
+ await expect(strip.getByRole("link",{name:"まだ確認していない依頼"})).toBeVisible();
+ await expect(strip.getByText("の要確認",{exact:false})).toHaveCount(0);await expect(strip.getByText("1件",{exact:true})).toBeVisible();
+});
+
 async function seedDashboardDay(page:Page,date:string,content:string){
  const path=`daily/${date.replaceAll("-","/")}.md`;
  const created=await page.request.post("/api/v1/files",{data:{path,content}});expect(created.status()).toBe(201);
