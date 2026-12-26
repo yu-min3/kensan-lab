@@ -30,7 +30,7 @@ To check or change chart versions, refer to `spec.sources[0].targetRevision` in 
 
 ## Prerequisites
 
-- Kubernetes cluster (initialized with kubeadm)
+- Kubernetes cluster initialized with kubeadm, without kube-proxy: `kubeadm init --skip-phases=addon/kube-proxy`. Cilium's kube-proxy replacement handles Services. For a cluster that already runs kube-proxy, see [Removing kube-proxy](../runbooks/remove-kube-proxy.md)
 - kubectl connected to the cluster
 - Helm 3.x (required only for initial bootstrap)
 

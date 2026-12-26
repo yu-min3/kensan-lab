@@ -12,5 +12,6 @@ Operational runbooks for recurring tasks and known failure modes on the kensan-l
 | [Cilium WiFi stability](cilium-wifi-stability.md) | Keeping Cilium healthy on WiFi-attached nodes |
 | [Cilium update strategy](cilium-update-strategy.md) | Safely upgrading Cilium without dropping the cluster network |
 | [Longhorn restore test](longhorn-restore-test.md) | Verifying Longhorn backups by restoring a volume |
+| [Removing kube-proxy](remove-kube-proxy.md) | Deleting the kubeadm-installed kube-proxy that runs alongside Cilium's replacement |
 | [Adding a Longhorn disk](longhorn-add-disk.md) | Registering a second disk (sense HDD) so volumes can keep a copy outside m4neo |
 | [ArgoCD repo-server tuning](argocd-repo-server-tuning.md) | Tuning the Argo CD repo-server for large repos |

@@ -1,0 +1,24 @@
+# kube-proxy は Cilium の kube-proxy replacement に置き換えて撤去した
+# (docs/runbooks/remove-kube-proxy.md)。kubeadm addon で Argo CD の管理外のため、
+# 再び現れたことをアラートで知る。
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kube-proxy-alerts
+  namespace: monitoring
+  labels:
+    release: prometheus
+    app: kube-prometheus-stack
+spec:
+  groups:
+    - name: kube-proxy
+      rules:
+        - alert: KubeProxyPresent
+          annotations:
+            summary: "撤去済みの kube-proxy が kube-system に戻っています"
+            description: "kube-proxy DaemonSet が存在します。kubeadm upgrade などで再インストールされた可能性があります。docs/runbooks/remove-kube-proxy.md の手順で外してください。"
+          expr: |
+            kube_daemonset_status_desired_number_scheduled{namespace="kube-system", daemonset="kube-proxy"} > 0
+          for: 15m
+          labels:
+            severity: warning
