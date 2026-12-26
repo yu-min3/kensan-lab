@@ -253,6 +253,7 @@ nav:
           - Configuration: getting-started/configuration.md
           - Stage 1 — Vault HA: bootstrapping/vault-stage1.md
           - Grafana independent setup: bootstrapping/grafana-independent.md
+          - Node host configuration: bootstrapping/node-host-config.md
           - Add worker node (M4 Neo): bootstrapping/add-worker-node-m4neo.md
           - Vault root of trust (Terraform): bootstrapping/vault-root-of-trust.md
           - Keycloak bootstrap: bootstrapping/keycloak-bootstrap.md

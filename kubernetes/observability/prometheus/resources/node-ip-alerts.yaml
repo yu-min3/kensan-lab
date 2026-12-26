@@ -1,0 +1,24 @@
+# ノードの InternalIP は有線の固定 IP（192.168.0.100–149）に揃える
+# (docs/bootstrapping/node-host-config.md)。kubelet の --node-ip はノードの OS 側の
+# 設定で Argo CD の管理外のため、ずれたことをアラートで知る。
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: node-ip-alerts
+  namespace: monitoring
+  labels:
+    release: prometheus
+    app: kube-prometheus-stack
+spec:
+  groups:
+    - name: node-ip
+      rules:
+        - alert: NodeInternalIPNotWired
+          annotations:
+            summary: "ノード {{ $labels.node }} の InternalIP が有線の IP ではありません"
+            description: "{{ $labels.node }} の InternalIP が {{ $labels.internal_ip }} です。kubelet の --node-ip が外れたか、有線が切れて Wi-Fi の IP を報告しています。docs/bootstrapping/node-host-config.md を確認してください。"
+          expr: |
+            kube_node_info{internal_ip!~"192\\.168\\.0\\.1[0-4][0-9]"}
+          for: 10m
+          labels:
+            severity: warning
