@@ -14,7 +14,7 @@ What's missing:
 
 | # | Gap | Phase |
 |---|------|-----------|
-| 1 | No single dashboard for overall cluster health (node liveness, temperature, remaining microSD capacity, wired/WiFi state) | Phase 1 |
+| 1 | No single dashboard for overall cluster health (node liveness, temperature, remaining microSD capacity, wired link state) | Phase 1 |
 | 2 | Liveness monitoring only means "could Prometheus scrape it." Can't distinguish a dead kubelet from a dead OS, or a wired-link drop from a total outage. HTTP reachability of each UI through the Gateway is also unmonitored | Phase 2 |
 | 3 | **The monitoring stack itself is an m4neo SPOF**. Its Longhorn volumes have a single copy on m4neo, so if m4neo dies, monitoring goes silent along with it — no alert fires. The node pinning was removed in 2026-12; a second copy on another node is still needed | Phase 3 |
 
@@ -45,13 +45,14 @@ No deployment changes. Adds a single dashboard using only existing metrics.
 | Disk usage (root) | `1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{...}` | **Primary purpose: catching microSD exhaustion on the Pis**. Thresholds: yellow at 80%, red at 90% |
 | CPU temperature | `node_hwmon_temp_celsius` (falls back to `node_thermal_zone_temp` if unavailable on the Pis) | Watches for thermal throttling on the Pis (80°C threshold) |
 
-**Row 3: Network (visualizing the wired/WiFi dual-path setup)**
+**Row 3: Network (wired)**
+
+Nodes use the wired LAN only since 2026-12 ([node-network](../bootstrapping/node-network.md)); the Wi-Fi panels were removed.
 
 | Panel | Query | Notes |
 |--------|--------|------|
-| Wired link state | `node_network_carrier{device=~"eth0\|eno1\|enp4s0"}` | Detects a wired drop that fell back to WiFi |
-| WiFi link state | `node_network_carrier{device=~"wlan0\|wlp3s0"}` | |
-| Interface traffic | `rate(node_network_receive_bytes_total{device=~"eth.*\|en.*\|wlan.*\|wlp.*"}[5m])` | Shows which path traffic is actually flowing over |
+| Wired link state | `node_network_carrier{device=~"eth0\|eno1\|enp2s0"}` | Detects a wired drop |
+| Interface traffic | `rate(node_network_receive_bytes_total{device=~"eth0\|eno1\|enp2s0"}[5m])` | |
 
 **Row 4: Cluster overview**
 
@@ -65,7 +66,6 @@ No deployment changes. Adds a single dashboard using only existing metrics.
 Things to confirm during implementation:
 
 - [ ] Confirm the actual temperature metric name on the Pis (`node_hwmon_temp_celsius` vs `node_thermal_zone_temp`) against live Prometheus
-- [ ] Confirm `node_network_carrier` is available on the WiFi interfaces (fall back to `node_network_up` if not)
 
 ## Phase 2 — blackbox-exporter (probe-based liveness monitoring)
 
@@ -81,16 +81,14 @@ Defined via the Prometheus Operator's `Probe` CRD (placed in `resources/`):
 
 | Type | Target | What it reveals |
 |------|------|-----------|
-| ICMP | Wired IPs: 192.168.0.107–110 | OS-level liveness (distinguishes this from a dead kubelet) |
-| ICMP | WiFi IPs: 192.168.0.207–210 | Whether the WiFi fallback is alive when the wired link drops |
+| ICMP | Wired IPs: 192.168.0.107–110, .113 | OS-level liveness (distinguishes this from a dead kubelet) |
 | HTTP | `https://{grafana,argocd,backstage,vault,prometheus}.platform.yu-min3.com` | End-to-end reachability through Gateway → cert → backend |
 
 ### New alerts (PrometheusRule)
 
 | Alert | Condition | Severity |
 |----------|------|----------|
-| NodeICMPUnreachable | Both wired and WiFi ICMP probes fail, sustained 5 minutes | critical |
-| NodeWiredLinkDown | Wired probe fails & WiFi probe succeeds, sustained 10 minutes | warning (running on fallback) |
+| NodeICMPUnreachable | ICMP probe fails, sustained 5 minutes | critical |
 | PlatformEndpointDown | HTTP probe fails, sustained 5 minutes | warning |
 
 Add a probe-results row to the dashboard (update the Phase 1 JSON).
@@ -122,4 +120,4 @@ Puts "monitoring the monitoring, plus a dashboard that stays visible during an o
 
 - Overview of the existing stack: [observability.md](./observability/index.md)
 - Node topology and labels: `.claude/rules/kubernetes-cluster.md`
-- The wired/WiFi dual-path setup: [network.md](./network/index.md)
+- Network: [network.md](./network/index.md), nodes are wired only ([node-network](../bootstrapping/node-network.md))

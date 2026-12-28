@@ -22,7 +22,7 @@ data:
           }
         ]
       },
-      "description": "Cluster Health: ノード死活・リソース・ネットワーク (有線/WiFi)・クラスタ概況の一望ビュー",
+      "description": "Cluster Health: ノード死活・リソース・ネットワーク・クラスタ概況の一望ビュー",
       "editable": true,
       "fiscalYearStartMonth": 0,
       "graphTooltip": 1,
@@ -349,15 +349,15 @@ data:
           "gridPos": { "h": 1, "w": 24, "x": 0, "y": 16 },
           "id": 300,
           "panels": [],
-          "title": "ネットワーク (有線メイン / WiFi fallback)",
+          "title": "ネットワーク (有線)",
           "type": "row"
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "title": "有線リンク (carrier)",
           "type": "state-timeline",
-          "description": "有線断 = WiFi fallback 運用中。Cilium L2 lease timeout の前兆",
-          "gridPos": { "h": 7, "w": 8, "x": 0, "y": 17 },
+          "description": "Down = 有線断。ノードは NotReady になり、pod は他ノードへ移る",
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 17 },
           "id": 9,
           "fieldConfig": {
             "defaults": {
@@ -385,45 +385,7 @@ data:
           "targets": [
             {
               "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "node_network_carrier{device=~\"eth0|eno1\"} * on(instance) group_left(nodename) node_uname_info",
-              "legendFormat": "{{nodename}} ({{device}})",
-              "refId": "A"
-            }
-          ]
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "title": "WiFi リンク (carrier)",
-          "type": "state-timeline",
-          "gridPos": { "h": 7, "w": 8, "x": 8, "y": 17 },
-          "id": 10,
-          "fieldConfig": {
-            "defaults": {
-              "color": { "mode": "thresholds" },
-              "custom": { "fillOpacity": 70, "lineWidth": 0, "spanNulls": false },
-              "mappings": [
-                { "type": "value", "options": { "1": { "text": "Link", "color": "green" }, "0": { "text": "Down", "color": "red" } } }
-              ],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  { "color": "red", "value": null },
-                  { "color": "green", "value": 1 }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
-            "rowHeight": 0.8,
-            "showValue": "never",
-            "tooltip": { "mode": "single", "sort": "none" }
-          },
-          "targets": [
-            {
-              "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "node_network_carrier{device=~\"wlan0|wlp3s0\"} * on(instance) group_left(nodename) node_uname_info",
+              "expr": "node_network_carrier{device=~\"eth0|eno1|enp2s0\"} * on(instance) group_left(nodename) node_uname_info",
               "legendFormat": "{{nodename}} ({{device}})",
               "refId": "A"
             }
@@ -433,8 +395,8 @@ data:
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "title": "Interface トラフィック",
           "type": "timeseries",
-          "description": "rx 正 / tx 負。WiFi 側にトラフィックが流れていたら有線断のサイン",
-          "gridPos": { "h": 7, "w": 8, "x": 16, "y": 17 },
+          "description": "rx 正 / tx 負",
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 17 },
           "id": 11,
           "fieldConfig": {
             "defaults": {
@@ -455,13 +417,13 @@ data:
           "targets": [
             {
               "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "rate(node_network_receive_bytes_total{device=~\"eth0|eno1|wlan0|wlp3s0\"}[5m]) * on(instance) group_left(nodename) node_uname_info",
+              "expr": "rate(node_network_receive_bytes_total{device=~\"eth0|eno1|enp2s0\"}[5m]) * on(instance) group_left(nodename) node_uname_info",
               "legendFormat": "{{nodename}} {{device}} rx",
               "refId": "A"
             },
             {
               "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "-rate(node_network_transmit_bytes_total{device=~\"eth0|eno1|wlan0|wlp3s0\"}[5m]) * on(instance) group_left(nodename) node_uname_info",
+              "expr": "-rate(node_network_transmit_bytes_total{device=~\"eth0|eno1|enp2s0\"}[5m]) * on(instance) group_left(nodename) node_uname_info",
               "legendFormat": "{{nodename}} {{device}} tx",
               "refId": "B"
             }
@@ -624,8 +586,8 @@ data:
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "title": "ICMP 有線",
           "type": "state-timeline",
-          "description": "OS レベルの死活 (kubelet 死亡と区別)。有線断 + WiFi 生存 = fallback 縮退運転",
-          "gridPos": { "h": 7, "w": 8, "x": 0, "y": 34 },
+          "description": "OS レベルの死活 (kubelet 死亡と区別)",
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 34 },
           "id": 16,
           "fieldConfig": {
             "defaults": {
@@ -661,48 +623,10 @@ data:
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "title": "ICMP WiFi (fallback 系統)",
-          "type": "state-timeline",
-          "gridPos": { "h": 7, "w": 8, "x": 8, "y": 34 },
-          "id": 17,
-          "fieldConfig": {
-            "defaults": {
-              "color": { "mode": "thresholds" },
-              "custom": { "fillOpacity": 70, "lineWidth": 0, "spanNulls": false },
-              "mappings": [
-                { "type": "value", "options": { "1": { "text": "OK", "color": "green" }, "0": { "text": "NG", "color": "red" } } }
-              ],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  { "color": "red", "value": null },
-                  { "color": "green", "value": 1 }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
-            "rowHeight": 0.8,
-            "showValue": "never",
-            "tooltip": { "mode": "single", "sort": "none" }
-          },
-          "targets": [
-            {
-              "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "probe_success{job=\"icmp-wifi\"}",
-              "legendFormat": "{{nodename}}",
-              "refId": "A"
-            }
-          ]
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "title": "HTTPS エンドポイント",
           "type": "state-timeline",
           "description": "LB → Gateway → 証明書 → backend のエンドツーエンド疎通",
-          "gridPos": { "h": 7, "w": 8, "x": 16, "y": 34 },
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 34 },
           "id": 18,
           "fieldConfig": {
             "defaults": {

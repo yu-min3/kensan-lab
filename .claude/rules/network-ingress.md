@@ -18,11 +18,11 @@ Cloudflare Tunnel の token は ESO 経由（`external-secret.yaml`、Vault path
 
 ## Cilium LoadBalancer
 
-- **L2 Announcements** enabled on wired + WiFi fallback: regex `^eth.*`, `^en.*`, `^wlan.*`, `^wlp.*`
+- **L2 Announcements** enabled on wired interfaces: regex `^eth.*`, `^en.*`
 - **IP Pool**: 192.168.0.240–249 (must not overlap DHCP)
-- **Devices**: auto-detect (covers wired `eth0` / `eno1` / `enp4s0` and WiFi fallback `wlan0` / `wlp3s0`)
+- **Devices**: auto-detect (wired `eth0` / `eno1` / `enp2s0`)
 - kube-proxy replacement enabled
-- 2026-05-07 以降は有線メイン運用（有線 metric 100、WiFi metric 600 で fallback）
+- ノードは有線のみ（WiFi fallback は 2026-12 に廃止。`docs/bootstrapping/node-network.md`）
 
 ## LoadBalancer IP Assignments
 

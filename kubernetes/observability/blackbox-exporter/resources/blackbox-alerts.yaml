@@ -12,32 +12,18 @@ spec:
   groups:
     - name: node-liveness
       rules:
-        # 有線 + WiFi 両系統とも ICMP 不通 = ノードが物理的に死んでいる
+        # ICMP 不通 = ノードが物理的に死んでいるか、有線が切れている
         - alert: NodeICMPUnreachable
-          expr: max by(nodename) (probe_success{job=~"icmp-(wired|wifi)"}) == 0
+          expr: max by(nodename) (probe_success{job="icmp-wired"}) == 0
           for: 5m
           labels:
             severity: critical
           annotations:
-            summary: "ノード {{ $labels.nodename }} が有線・WiFi 両系統で ICMP 不通"
+            summary: "ノード {{ $labels.nodename }} が ICMP 不通"
             description: >-
-              5 分間どちらの系統からも応答なし。ノード本体の停止
-              (電源 / カーネル凍結) の可能性が高い。
+              5 分間応答なし。ノード本体の停止 (電源 / カーネル凍結) か、
+              有線 (ケーブル / スイッチポート) の断。
               m4neo の場合は監視スタックも巻き添えのため Grafana Cloud 側で確認を。
-
-        # 有線断 + WiFi 生存 = fallback 縮退運転中
-        - alert: NodeWiredLinkDown
-          expr: >-
-            probe_success{job="icmp-wired"} == 0
-            and on(nodename) probe_success{job="icmp-wifi"} == 1
-          for: 10m
-          labels:
-            severity: warning
-          annotations:
-            summary: "ノード {{ $labels.nodename }} が有線断 (WiFi fallback で稼働中)"
-            description: >-
-              有線系統 (metric 100) が 10 分間不通、WiFi 系統 (metric 600) は応答あり。
-              ケーブル / スイッチポートを確認。Cilium L2 lease timeout の前兆になり得る。
 
         # probe 系列そのものの消失 = 死活監視が盲目状態
         # (blackbox-exporter 死亡、Probe scrape 断など。NodeICMPUnreachable は
