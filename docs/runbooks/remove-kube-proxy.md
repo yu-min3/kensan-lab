@@ -2,10 +2,7 @@
 
 One-time procedure to remove the kube-proxy that `kubeadm init` installed. Cilium has run with `kubeProxyReplacement: true` since the cluster was built, but the kube-proxy DaemonSet and ConfigMap were never deleted, so both have been programming Services on every node.
 
-kube-proxy is a kubeadm addon, not an Argo CD Application. Git keeps two things for it:
-
-- New clusters skip the addon: `kubeadm init --skip-phases=addon/kube-proxy` ([bootstrapping](../bootstrapping/index.md#prerequisites)).
-- The `KubeProxyPresent` alert (`kubernetes/observability/prometheus/resources/kube-proxy-alerts.yaml`) fires if the DaemonSet comes back.
+kube-proxy is a kubeadm addon, not an Argo CD Application. New clusters skip it with `kubeadm init --skip-phases=addon/kube-proxy` ([bootstrapping](../bootstrapping/index.md#prerequisites)).
 
 Deleting the `kube-proxy` ConfigMap also keeps `kubeadm upgrade` from reinstalling the addon ([Cilium docs](https://docs.cilium.io/en/stable/network/kubernetes/kubeproxy-free/)). The `kubeadm-config` ConfigMap is not changed.
 
@@ -56,4 +53,4 @@ kubectl -n kube-system get ds kube-proxy        # NotFound
 kubectl get --raw /readyz                       # ok
 ```
 
-Open a few apps through the Gateway and confirm they answer. `KubeProxyPresent` must not be firing.
+Open a few apps through the Gateway and confirm they answer.
