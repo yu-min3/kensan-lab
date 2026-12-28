@@ -226,7 +226,8 @@ kubeControllerManager:
 kubeScheduler:
   enabled: false
 
-# Cilium replaces kube-proxy, so there is nothing to scrape.
+# kube-proxy is removed; Cilium's kube-proxy replacement handles Services
+# (docs/runbooks/remove-kube-proxy.md).
 kubeProxy:
   enabled: false
 
@@ -256,7 +257,7 @@ defaultRules:
     kubeApiserverSlos: true
     kubeControllerManager: false  # not scraped (see kubeControllerManager below)
     kubelet: true
-    kubeProxy: false  # Cilium replaces kube-proxy
+    kubeProxy: false  # kube-proxy is removed (see kubeProxy above)
     kubePrometheusGeneral: true
     kubePrometheusNodeRecording: true
     kubernetesApps: true
