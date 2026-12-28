@@ -15,7 +15,7 @@ Metrics, traces, and logs for the whole platform — built around one idea: **ev
 | `tempo/` | Distributed tracing (single-binary, OTLP ingest, TraceID query, 7-day retention) |
 | `loki/` | Log aggregation (single-binary, HTTP push, LogQL, 7-day retention) |
 | `grafana/` | Dashboards + Explore + Alerting (direct Keycloak OIDC) |
-| `blackbox-exporter/` | Active probing — node ICMP (wired + WiFi), platform HTTPS endpoints, via Probe CRDs |
+| `blackbox-exporter/` | Active probing — node ICMP, platform HTTPS endpoints, via Probe CRDs |
 
 All in the `monitoring` namespace, all stamped from one ApplicationSet (`applications/observability/applicationset.yaml`) parameterized by each component's `config.json`.
 
@@ -53,7 +53,7 @@ Each layer answers a question the previous one cannot.
 | Layer | Question | Implementation | Catches | Blind spot it leaves |
 |---|---|---|---|---|
 | ① Passive | did the scrape succeed? | node-exporter / kube-state-metrics → Cluster Health dashboard | resource exhaustion, NotReady, Pi temperature / microSD wear, pod failures | can't tell *why* a scrape fails (OS dead vs kubelet dead) |
-| ② Active | does it answer from outside? | blackbox-exporter Probe CRDs — node ICMP on wired *and* WiFi, platform HTTPS | OS death, wired-link loss → WiFi degradation, end-to-end Gateway/cert/auth-path breakage | probes run in-cluster — total cluster death is silent |
+| ② Active | does it answer from outside? | blackbox-exporter Probe CRDs — node ICMP, platform HTTPS | OS death or wired-link loss, end-to-end Gateway/cert/auth-path breakage | probes run in-cluster — total cluster death is silent |
 | ③ Meta | is the monitoring alive? | Grafana Cloud remote_write (~1.4k curated series) + no-data alert → email | the whole stack going dark (single-node SPOF), home uplink loss | — (that's the floor) |
 
 Both alert paths are independent too: Alertmanager → Slack lives inside the cluster; the dead-man's switch fires from Grafana Cloud, outside it.
@@ -69,7 +69,7 @@ Both alert paths are independent too: Alertmanager → Slack lives inside the cl
 Concrete choices:
 
 - **The whole stack is one ApplicationSet** — each component is an identical Helm multi-source shape, parameterized by its `config.json` (which also pins the chart version as SoT). This is the reference implementation for the ApplicationSet criteria in [ADR-003](https://github.com/yu-min3/kensan-lab/blob/main/docs/adr/003-applicationset-migration-strategy.md).
-- **Alerts encode hardware reality.** Custom rules watch etcd WAL fsync latency as a *leading* indicator of microSD wear (`EtcdSlowWalFsync`), distinguish "node physically dead" (ICMP lost on wired *and* WiFi → critical) from "running degraded on WiFi fallback" (warning), and route noise (`Watchdog`, `InfoInhibitor`) to null.
+- **Alerts encode hardware reality.** Custom rules watch etcd WAL fsync latency as a *leading* indicator of microSD wear (`EtcdSlowWalFsync`), flag a node that stops answering ICMP (critical), and route noise (`Watchdog`, `InfoInhibitor`) to null.
 - **Nothing is exposed raw:** every Service is ClusterIP; UIs are reached only through the Istio Gateway (see [`kubernetes/network/README.md`](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/network/README.md)); Grafana authenticates directly against Keycloak OIDC.
 
 ## Related

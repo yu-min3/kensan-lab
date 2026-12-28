@@ -32,7 +32,7 @@ Headless workers must blacklist `amdgpu` and `drm_kms_helper` (`/etc/modprobe.d/
 
 ### 1.3 Network Configuration
 
-Configure a static IP with netplan on the wired interface `eno1` (`enp4s0` is reserved, `wlp3s0` is WiFi fallback). Set hostname to `m4neo`.
+Configure a static IP with netplan on the wired interface `eno1` (`enp4s0` is reserved). Do not configure Wi-Fi (`wlp3s0`); see [Node Network](./node-network.md). Set hostname to `m4neo`.
 
 > **Interface name check**: Use `ip a` to verify the actual interface name and reflect it in netplan. The cluster Cilium config is already set to auto-detect, so no per-node Cilium change is needed (see [`.claude/rules/kubernetes-cluster.md`](https://github.com/yu-min3/kensan-lab/blob/main/.claude/rules/kubernetes-cluster.md) "Adding New Nodes").
 

@@ -165,4 +165,5 @@ See [Grafana Independent Deployment](./grafana-independent.md) for details.
 
 ## Adding Worker Nodes
 
+- [Node Network](./node-network.md) -- Nodes use the wired LAN only, no Wi-Fi. Configure before a node joins
 - [Adding a Bosgame M4 Neo Worker Node](./add-worker-node-m4neo.md) -- Adding an AMD64 node to the existing ARM64 cluster (multi-architecture support)
