@@ -1,0 +1,51 @@
+# No ingress. Egress only to what the decision and the power switch need.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: node-recovery
+  namespace: node-recovery
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: node-recovery
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  egress:
+  - toEntities: [kube-apiserver]
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+      - port: '6443'
+        protocol: TCP
+  # Is the target node alive? kubelet and ssh on its wired IP.
+  # Node IPs carry the host / remote-node identities, not CIDR ones.
+  - toEntities: [host, remote-node]
+    toPorts:
+    - ports:
+      - port: '10250'
+        protocol: TCP
+      - port: '22'
+        protocol: TCP
+  # The target plugs (local API on HTTP). Adding a target node in the
+  # ConfigMap needs its plug IP here too.
+  - toCIDR:
+    - 192.168.0.111/32
+    - 192.168.0.103/32
+    toPorts:
+    - ports:
+      - port: '80'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: '53'
+        protocol: UDP
+      - port: '53'
+        protocol: TCP

@@ -209,6 +209,7 @@ nav:
       - Observability (Prometheus / Loki / Tempo):
           - architecture/observability/index.md
           - Cluster health monitoring: architecture/cluster-health-monitoring.md
+      - Resilience (node recovery): architecture/node-recovery.md
       - LLMOps (Agent Platform):
           - architecture/llmops/index.md
           - Request and data flows: architecture/agent-platform/index.md
@@ -268,6 +269,7 @@ nav:
               - Raspberry Pi WiFi stabilization: runbooks/wifi-stabilization.md
               - Cilium update strategy: runbooks/cilium-update-strategy.md
               - Removing kube-proxy: runbooks/remove-kube-proxy.md
+              - Node maintenance: runbooks/node-maintenance.md
               - Longhorn restore test: runbooks/longhorn-restore-test.md
               - Adding a Longhorn disk: runbooks/longhorn-add-disk.md
               - ArgoCD repo-server tuning: runbooks/argocd-repo-server-tuning.md

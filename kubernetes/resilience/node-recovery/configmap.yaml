@@ -1,0 +1,23 @@
+# Targets and limits. Add a node by adding an entry here and its plug IP to
+# networkpolicy.yaml; nothing else names the nodes. Tapo plugs are matched by MAC as well as IP: the plug
+# is refused if the MAC differs (e.g. after a DHCP change).
+# Design: docs/architecture/node-recovery.md
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: node-recovery
+  namespace: node-recovery
+data:
+  config.json: |
+    {
+      "intervalSeconds": 30,
+      "notReadyMinutes": 5,
+      "cooldownMinutes": 30,
+      "maxPerDay": 2,
+      "targets": [
+        {"node": "m4neo", "ip": "192.168.0.110",
+         "tapo": {"ip": "192.168.0.111", "mac": "C0-3A-55-22-70-AA"}},
+        {"node": "sense", "ip": "192.168.0.113",
+         "tapo": {"ip": "192.168.0.103", "mac": "C0-3A-55-22-79-72"}}
+      ]
+    }

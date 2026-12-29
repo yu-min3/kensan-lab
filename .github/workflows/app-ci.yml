@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/kensan/**"
       - "apps/feed/**"
+      - "apps/node-recovery/**"
       - "packages/design-tokens/**"
       - ".github/workflows/app-ci.yml"
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - "apps/kensan/**"
       - "apps/feed/**"
+      - "apps/node-recovery/**"
       - "packages/design-tokens/**"
       - ".github/workflows/app-ci.yml"
 
@@ -45,6 +47,18 @@ jobs:
           cache-dependency-path: apps/feed/go.sum
       - run: go vet ./...
       - run: go test ./...
+
+  node-recovery:
+    name: node-recovery (ruff + pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/node-recovery
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --group dev ruff check .
+      - run: uv run --group dev pytest -q
 
   frontend:
     name: frontend (tsc + vite build)
