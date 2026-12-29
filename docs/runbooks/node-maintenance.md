@@ -37,6 +37,6 @@ kubectl annotate node node-a node-recovery.kensan-lab/cycles-
 ## Add a target node
 
 1. Bind its Tapo plug to a fixed IP (DHCP reservation) and note the plug's MAC.
-2. Add an entry to [configmap.yaml](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/observability/node-recovery/configmap.yaml): node name, the node's wired IP, the plug's IP and MAC.
-3. Add the plug IP to the `toCIDR` list in [networkpolicy.yaml](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/observability/node-recovery/networkpolicy.yaml).
+2. Add an entry to [configmap.yaml](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/resilience/node-recovery/configmap.yaml): node name, the node's wired IP, the plug's IP and MAC.
+3. Add the plug IP to the `toCIDR` list in [networkpolicy.yaml](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/resilience/node-recovery/networkpolicy.yaml).
 4. The plug must belong to the same Tapo account as the others (`secret/node-recovery/tapo`).

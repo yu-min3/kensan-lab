@@ -2,7 +2,7 @@
 
 `node-recovery` power-cycles a frozen node through its Tapo smart plug. It runs inside the cluster, watches node status through the API, and needs no inbound route.
 
-Target nodes are listed in the [ConfigMap](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/observability/node-recovery/configmap.yaml), each with its plug's IP and MAC; today they are m4neo and sense. Nothing else names a node, so adding one is a config change ([how](../runbooks/node-maintenance.md#add-a-target-node)). A node without a plug, such as the control plane today, still needs a person. When every node loses power at once, the plugs lose power too; the nodes start on their own when power returns.
+Target nodes are listed in the [ConfigMap](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/resilience/node-recovery/configmap.yaml), each with its plug's IP and MAC; today they are m4neo and sense. Nothing else names a node, so adding one is a config change ([how](../runbooks/node-maintenance.md#add-a-target-node)). A node without a plug, such as the control plane today, still needs a person. When every node loses power at once, the plugs lose power too; the nodes start on their own when power returns.
 
 ## Where it sits
 
@@ -34,7 +34,7 @@ Each plug is matched by IP and MAC. A plug whose MAC differs is refused, so a DH
 
 ## Dry run
 
-`DRY_RUN=true` (the default) runs every check and logs the decision, and emits a `WouldPowerCycle` Event at most once per 30 minutes per node. It never writes the annotation or touches a plug. Switch to `false` in [deployment.yaml](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/observability/node-recovery/deployment.yaml) once the dry run has been checked.
+`DRY_RUN=true` (the default) runs every check and logs the decision, and emits a `WouldPowerCycle` Event at most once per 30 minutes per node. It never writes the annotation or touches a plug. Switch to `false` in [deployment.yaml](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/resilience/node-recovery/deployment.yaml) once the dry run has been checked.
 
 ## Notifications
 
@@ -64,4 +64,4 @@ One replica, no node pinning, image built for amd64 and arm64. Its `not-ready` /
 | Path | Content |
 |---|---|
 | [apps/node-recovery](https://github.com/yu-min3/kensan-lab/tree/main/apps/node-recovery) | Python code, tests, Dockerfile |
-| [kubernetes/observability/node-recovery](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/observability/node-recovery) | Namespace, RBAC, network policy, ExternalSecret, ConfigMap (targets, plugs, limits), Deployment |
+| [kubernetes/resilience/node-recovery](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/resilience/node-recovery) | Namespace, RBAC, network policy, ExternalSecret, ConfigMap (targets, plugs, limits), Deployment |

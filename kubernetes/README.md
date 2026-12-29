@@ -14,6 +14,7 @@ The Git source for every platform component synced by Argo CD.
 | `auth/` | Keycloak (OIDC IdP), oauth2-proxy (Gateway ext_authz), Vault OIDC auth |
 | `secrets/` | Vault + Vault Config Operator + Vault Database/Transit engines, External Secrets, Sealed Secrets, cert-manager, Reloader |
 | `storage/` | Longhorn |
+| `resilience/` | Parts that bring the cluster back after a failure: node-recovery (power-cycles a frozen node) |
 | `policy/` | Kyverno (policy engine + the ClusterPolicy / PolicyException set) |
 | `backstage/` | Deploy definitions for Backstage (developer portal) — Pattern B. Source lives at the repo top-level `backstage/` (ADR-018 / ADR-020) |
 | `kube-system/` | Label / PSA / shared-resource management for the `kube-system` namespace |
