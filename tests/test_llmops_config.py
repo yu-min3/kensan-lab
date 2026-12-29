@@ -5,7 +5,7 @@ import unittest
 import yaml
 
 
-ROOT = Path(__file__).resolve().parents[1] / "kubernetes/llmops/gateway"
+ROOT = Path(__file__).resolve().parents[1] / "kubernetes/llmops/agentgateway"
 # Existing provider credentials are provisioned separately from configuration.
 CREDENTIALS = {"openai-model-api", "trace-store-admin", "trace-store-writer", "lf-export"}
 
