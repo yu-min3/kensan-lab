@@ -1,0 +1,11 @@
+## descheduler ns labels (ns-label-contract rule 1). Single owner, so the ns
+## lives with this app (CreateNamespace=true + this resource), like reloader.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: descheduler
+  labels:
+    app.kubernetes.io/managed-by: argocd
+    kensan-lab.platform/environment: infrastructure
+    kensan-lab.platform/tier: platform
+    kensan-lab.platform/component: descheduler
