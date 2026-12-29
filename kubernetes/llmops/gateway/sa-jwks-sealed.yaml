@@ -2,6 +2,8 @@
 apiVersion: bitnami.com/v1alpha1
 kind: SealedSecret
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
   name: sa-jwks-19fc9d573084
   namespace: ai-gateway-lab
 spec:

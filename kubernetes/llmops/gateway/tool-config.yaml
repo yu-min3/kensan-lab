@@ -1,6 +1,8 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
   name: tool-config-b8339e517e16
   namespace: ai-gateway-lab
 immutable: true

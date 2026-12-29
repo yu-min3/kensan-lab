@@ -1,6 +1,8 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
   name: agno-code-2031c03dd320
   namespace: ai-gateway-lab
 immutable: true
