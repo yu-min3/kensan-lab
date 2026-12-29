@@ -9,7 +9,7 @@
 | Playground とアプリ側の通信許可 | [アプリの配備定義](../apps/app-ai/) | [app-ai](../argocd/applications/apps/app-ai/app.yaml) |
 | ルーター、Agno、Codex、旧デモ、MCP、RustFS | [gateway](gateway/) の各サービス名の YAML | llmops-gateway |
 | OTLP の運用・保存・評価 | [Collector 設定](gateway/collector-config.yaml) と [Deployment](gateway/trace-archive.yaml) | llmops-gateway |
-| Web・Worker・PostgreSQL・Redis | [values](langfuse/values.yaml) と [公式チャートの版](../argocd/applications/langfuse/app.yaml) | lf |
+| Web・Worker・PostgreSQL・Redis | [values](langfuse/values.yaml) と [公式チャートの版](../argocd/applications/llmops/langfuse/app.yaml) | lf |
 | ClickHouse | [StatefulSet と Service](langfuse/resources/clickhouse.yaml) | lf |
 | 通信許可 | [network-policy](../network/network-policy/) の ai-gateway-lab、ai-gateway-demo、langfuse-lab | network-policy |
 
