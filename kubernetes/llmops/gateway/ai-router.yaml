@@ -64,7 +64,7 @@ spec:
           defaultMode: 0440
       - name: config
         secret:
-          secretName: routes-config-e71c73d2778d
+          secretName: routes-config-590873c0aa7e
           defaultMode: 0440
       - name: issuer
         configMap:

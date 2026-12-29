@@ -84,29 +84,29 @@ env:
       {
         "app": {
           "harness.version": "f5268a9a8118af8c96882c606cac4bade63178bd50f0070c1346b0a1c959b427",
-          "gateway.version": "a3b2dd6c81ea7f65ca2751ea703772ba59e0a613de3010e3e7f897868480c9d8",
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
           "notes.version": "4aede0ddf835725ae180e378715a92b19bab276c7d6742030b4167f901310117",
-          "release": "1b1c654d74ec640e91882b92ba848122c13bb12dc2d616d2470f0dffdf08d190"
+          "release": "97cf7c689e57e074898d7c5f0909190804c455279496a4ac15b589f28586cf0c"
         },
         "general": {
           "harness.version": "0cf50eddfb05daedbfa91d04f5d75d7f727750139ded245fde2143e471980a3f",
-          "gateway.version": "a3b2dd6c81ea7f65ca2751ea703772ba59e0a613de3010e3e7f897868480c9d8",
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
           "notes.version": "4aede0ddf835725ae180e378715a92b19bab276c7d6742030b4167f901310117",
-          "release": "1f1a3c3fe5070c165c5656bd8d2d6271609a693863c17c46a268ee715edfba65"
+          "release": "684641195b31ede8098a5e7d843de8359360aebbe761eb51c04f65b40317dfe1"
         },
         "model": {
           "harness.version": "a873a4005cf042f71542c47184bf92fa4b9390ac8ce102f9c691e344d4127441",
-          "gateway.version": "a3b2dd6c81ea7f65ca2751ea703772ba59e0a613de3010e3e7f897868480c9d8",
-          "release": "a61597832bcae3b6a30de2fac0cfd4856069fd8b1c093d62f8bfd35333533145"
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
+          "release": "e337c23807c6148506820dab7853f19df5b96f1b564145d433a8f6dd72aa8514"
         },
         "sdk": {
           "harness.version": "21cdc3388e97c46e23936f84cddba6206543b621d07cae5daa862e642aeaa846",
-          "gateway.version": "a3b2dd6c81ea7f65ca2751ea703772ba59e0a613de3010e3e7f897868480c9d8",
-          "release": "77986c9b41929da63d55fffeab4ef39c556b511247360039897a889c6b63ad36"
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
+          "release": "af476e05b94ea8743c6dfad489f0c9d335caa981920c8d246dd2dbb1d1b83fcb"
         },
         "codex": {
           "harness.version": "c204eca209630d989c772c82d54fe3f59cf39bb2ac333478e895a851cb3786fd",
-          "gateway.version": "a3b2dd6c81ea7f65ca2751ea703772ba59e0a613de3010e3e7f897868480c9d8",
-          "release": "e8aa34074e1e344afa25f06bd486c4315ae41cd3ff7c4c3c3e75cf194aae8d26"
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
+          "release": "4cc327723953cff464ee6bec08655f8f2b64d3018bac278ff9c62dcf076c7960"
         }
       }
