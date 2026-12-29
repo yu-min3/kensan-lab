@@ -64,7 +64,7 @@ Corresponds to the rules in `kubernetes/network/istio/authorizationpolicy-gatewa
 | `prometheus.platform.yu-min3.com` | 2: admin + dev | `platform-admin`, `platform-dev` | oauth2-proxy enforced |
 | `hubble.platform.yu-min3.com` | 3: admin only | `platform-admin` | oauth2-proxy enforced |
 | `ai-playground.platform.yu-min3.com` | 3: admin only | `platform-admin` | oauth2-proxy enforced |
-| `langfuse.platform.yu-min3.com` | 3: admin only | `platform-admin` | oauth2-proxy + Langfuse project login |
+| `langfuse.platform.yu-min3.com` | 3: admin only | `platform-admin` | oauth2-proxy + native Keycloak OIDC and Langfuse membership |
 | `longhorn.platform.yu-min3.com` | 3: admin only | `platform-admin` | oauth2-proxy enforced |
 
 ## Resource layout
