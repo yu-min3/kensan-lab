@@ -63,6 +63,8 @@ Corresponds to the rules in `kubernetes/network/istio/authorizationpolicy-gatewa
 | `backstage.platform.yu-min3.com` | 1: bypass | (no claim check) | Backstage native OIDC + Catalog identity resolver |
 | `prometheus.platform.yu-min3.com` | 2: admin + dev | `platform-admin`, `platform-dev` | oauth2-proxy enforced |
 | `hubble.platform.yu-min3.com` | 3: admin only | `platform-admin` | oauth2-proxy enforced |
+| `ai-playground.platform.yu-min3.com` | 3: admin only | `platform-admin` | oauth2-proxy enforced |
+| `langfuse.platform.yu-min3.com` | 3: admin only | `platform-admin` | oauth2-proxy + Langfuse project login |
 | `longhorn.platform.yu-min3.com` | 3: admin only | `platform-admin` | oauth2-proxy enforced |
 
 ## Resource layout

@@ -12,10 +12,25 @@
 | ClickHouse | [StatefulSet と Service](langfuse/resources/clickhouse.yaml) | lf |
 | 通信許可 | [network-policy](../network/network-policy/) の ai-gateway-lab、ai-gateway-demo、langfuse-lab | network-policy |
 
+## LAN から使う
+
+| HTTPS の入口 | 認証後の転送先 | 利用条件 |
+|---|---|---|
+| [Playground](gateway/ai-playground-route.yaml) | demo:8080 | Keycloak の platform-admin |
+| [Langfuse](langfuse/resources/langfuse-route.yaml) | lf-langfuse-web:3000 | 同じグループの確認後、既存の Langfuse アカウントでログイン |
+
+両方とも gateway-platform の HTTPS listener で受ける。新規環境では [Keycloak](../../bootstrap/keycloak/setup.sh) の共有クライアントに両ホストの callback を登録する。
+既存環境では同じディレクトリの register-app-oidc-host.py で各ホストを照合できる。
+[認可表](../../docs/auth/gateway-oidc.md) の Category 3 を使い、認証後は Gateway が付けた認証ヘッダーを取り除く。
+Langfuse の新規登録は無効。内部の Collector と Worker は従来の Service と資格情報を使う。
+
+匿名で各 URL を開き、ログインへ遷移することを確認する。管理者はデモから既存の評価を開き、Langfuse 側でもプロジェクト権限を確認する。
+デモの HTML と Node の入口は [版固定の ConfigMap](gateway/playground-web.yaml) で管理する。更新時は名前と Deployment の参照を同時に変更し、Node と PyYAML のある環境で `python3 scripts/test_llmops_playground.py` を実行する。
+
 ## 配備の境界
 
 - 現行の Pod、Service、セレクター、キュー形式を維持する。実験用の [次期チャート](../../charts/agent-platform/README.md) は別系統。サンプル Registry の変更は現行の経路を変更しない。
-- Gateway の認証設定・JWKS、ツール設定、私有データを含む Runtime と UI のコードは既存 ConfigMap 名で版を固定する。内容の変更と消失は自動修復できない。更新時は新しい版の存在を確認し、Deployment の参照とデモの LAB_VERSIONS を一緒に変更する。Collector 設定の変更時も新しい名前と参照を同時に変更して Pod を更新する。
+- Gateway の認証設定・JWKS、ツール設定、私有データを含む Runtime と設計図は既存 ConfigMap 名で版を固定する。内容の変更と消失は自動修復できない。更新時は新しい版の存在を確認し、Deployment の参照とデモの LAB_VERSIONS を一緒に変更する。Collector 設定の変更時も新しい名前と参照を同時に変更して Pod を更新する。
 - 既存 Secret は外部管理。ログインと会話用の codex-home、general-sessions は [既存 PV に固定](gateway/storage.yaml) する。復旧時はバックアップから戻した PV と対象の対応を確認してから volumeName を更新する。認証情報、会話、モデル鍵、DB のパスワードを Git に含めない。新規クラスタではこれらの依存先を先に用意する。
 - Langfuse のプロジェクト、Prompt、Dataset、評価ルールは Langfuse が保持する。[評価ルールの照合](../../apps/agent-platform/evaluation/rules.md) は配備とは別に行う。
 - 両 Application は自動同期と自己修復を有効にし、削除は手動確認する。共有の network-policy は自動削除も行うため、ファイル移動で通信許可を失わないようにする。

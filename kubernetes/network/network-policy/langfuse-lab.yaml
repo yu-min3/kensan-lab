@@ -20,3 +20,26 @@ spec:
     ports:
     - port: 3000
       protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-web
+  namespace: langfuse-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: web
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: istio-system
+      podSelector:
+        matchLabels:
+          gateway.networking.k8s.io/gateway-name: gateway-platform
+    ports:
+    - port: 3000
+      protocol: TCP
