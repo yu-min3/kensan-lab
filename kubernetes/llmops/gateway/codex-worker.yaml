@@ -69,8 +69,12 @@ spec:
         persistentVolumeClaim:
           claimName: codex-home
       - name: code
-        configMap:
-          name: codex-lab-code-5f7t8hb52t
+        projected:
+          sources:
+          - configMap:
+              name: codex-code-297492a0cc14
+          - secret:
+              name: runtime-notes-587ea8b34493
       - name: cli
         emptyDir: {}
       initContainers:

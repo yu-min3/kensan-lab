@@ -27,7 +27,9 @@
 ## 配備の境界
 
 - 現行の Pod、Service、セレクター、キュー形式を維持する。実験用の [次期チャート](../../charts/agent-platform/README.md) は別系統。サンプル Registry の変更は現行の経路を変更しない。
-- Gateway の設定は [SealedSecret](gateway/routes-sealed.yaml) で管理する。Judge の認証情報を含むため、変更時は復号済みの設定を Git に残さず、許可する ServiceAccount の差分を検証して再封印する。JWKS、ツール設定、Agno と Codex の実行コードは既存 ConfigMap 名で版を固定する。内容の変更と消失は自動修復できない。更新時は新しい版の存在を確認し、Deployment の参照と Playground の LAB_VERSIONS を一緒に変更する。Collector 設定の変更時も新しい名前と参照を同時に変更して Pod を更新する。
+- [配備定義](gateway/) に公開できるコードと設定を置く。Agno と Codex は共通ノート、ツールは検証鍵を SealedSecret から同じディレクトリに投影する。変更時は新しい名前で作成し Deployment の参照を同時に更新する。実行内容を変更する場合は Playground のリリース識別子も更新する。
+- [ルーター](gateway/ai-router.yaml) の設定と ServiceAccount の検証鍵は個別に封印する。検証鍵は自動更新されない。署名鍵の切り替え前に対象クラスタの `/openid/v1/jwks` と照合し、新旧の鍵を含む期間に再封印する。ツール用の検証鍵とは別に扱う。
+- [CI](../../tests/test_llmops_config.py) は Deployment が参照する設定の定義漏れを検出する。既存の外部資格情報は対象外。封印鍵のバックアップがなければ別クラスタでは再封印が必要になる。
 - 既存のログイン用 Secret は外部管理。ログインと会話用の codex-home、general-sessions は [既存 PV に固定](gateway/storage.yaml) する。復旧時はバックアップから戻した PV と対象の対応を確認してから volumeName を更新する。認証情報、会話、モデル鍵、DB のパスワードを Git に含めない。新規クラスタではこれらの依存先を先に用意する。
 - Langfuse のプロジェクト、Prompt、Dataset、評価ルールは Langfuse が保持する。[評価ルールの照合](../../apps/agent-platform/evaluation/rules.md) は配備とは別に行う。
 - 基盤の llmops-gateway と lf の削除は手動確認する。app-ai と network-policy は自動削除も行うため、ファイル移動で通信許可を失わないようにする。

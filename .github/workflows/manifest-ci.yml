@@ -23,6 +23,7 @@ on:
       - "scripts/explore-*.py"
       - "tests/test_explore_ci_paths.py"
       - "tests/test_keycloak_session_policy.py"
+      - "tests/test_llmops_config.py"
       - "bootstrap/keycloak/setup.sh"
       - ".github/workflows/explore-ci.yml"
       - "scripts/cluster-watch/**"
@@ -50,6 +51,7 @@ on:
       - "scripts/explore-*.py"
       - "tests/test_explore_ci_paths.py"
       - "tests/test_keycloak_session_policy.py"
+      - "tests/test_llmops_config.py"
       - "bootstrap/keycloak/setup.sh"
       - ".github/workflows/explore-ci.yml"
       - "scripts/cluster-watch/**"
@@ -156,6 +158,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_explore_ci_paths.py
       - run: bash -n bootstrap/keycloak/setup.sh
       - run: python3 -m unittest discover -s tests -p test_keycloak_session_policy.py
+      - run: python3 -m unittest discover -s tests -p test_llmops_config.py
 
   cluster-watch:
     name: Cluster Watch app state

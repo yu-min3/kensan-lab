@@ -75,5 +75,9 @@ spec:
           readOnly: true
       volumes:
       - name: config
-        configMap:
-          name: tool-demo
+        projected:
+          sources:
+          - configMap:
+              name: tool-config-b8339e517e16
+          - secret:
+              name: tool-jwks-0d2d0e111119

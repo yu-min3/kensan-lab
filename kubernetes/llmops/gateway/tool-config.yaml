@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tool-config-b8339e517e16
+  namespace: ai-gateway-lab
+immutable: true
+data:
+  config.yaml: |
+    config:
+      tracing:
+        otlpEndpoint: http://otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4317
+        randomSampling: true
+    mcp:
+      port: 3000
+      statefulMode: stateless
+      policies:
+        jwtAuth:
+          mode: strict
+          issuer: https://lab.invalid
+          audiences: [tool-demo]
+          jwks: {file: /lab/jwks.json}
+        mcpAuthorization:
+          rules:
+          - allow: 'jwt.sub == "reader" && mcp.tool.name == "getSample"'
+      targets:
+      - name: lab
+        openapi:
+          host: localhost:8080
+          schema:
+            file: /lab/openapi.json
+  openapi.json: |
+    {"openapi":"3.0.3","info":{"title":"Lab read-only tool","version":"1.0"},"servers":[{"url":"/"}],"paths":{"/sample.json":{"get":{"operationId":"getSample","summary":"Read the synthetic test record","responses":{"200":{"description":"Synthetic record","content":{"application/json":{"schema":{"type":"object","properties":{"sample":{"type":"string"}}}}}}}}}}}
+  sample.json: |
+    {"sample":"kensan-gateway-ok"}

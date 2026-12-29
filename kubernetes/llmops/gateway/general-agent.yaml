@@ -107,8 +107,12 @@ spec:
           readOnly: true
       volumes:
       - name: code
-        configMap:
-          name: agno-code-h984h8h9mb
+        projected:
+          sources:
+          - configMap:
+              name: agno-code-2031c03dd320
+          - secret:
+              name: runtime-notes-587ea8b34493
       - name: deps
         emptyDir: {}
       - name: state

@@ -67,8 +67,9 @@ spec:
           secretName: routes-config-590873c0aa7e
           defaultMode: 0440
       - name: issuer
-        configMap:
-          name: lab-sa-jwks
+        secret:
+          secretName: sa-jwks-19fc9d573084
+          defaultMode: 0440
 ---
 apiVersion: v1
 kind: Service
