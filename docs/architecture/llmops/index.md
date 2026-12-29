@@ -6,15 +6,9 @@ The design keeps three identities separate. A **release** fixes the dependencies
 
 ## Running lab and delivery
 
-The [root Application](../argocd.md) discovers two [LLMOps Applications](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/argocd/applications/llmops) on main. Both reconcile drift automatically. Deleting a workload requires a separate prune decision.
+The Playground is an application that consumes the platform. Its browser login ends at the production gateway. It uses a dedicated workload token for inference and exports the completed turn to the Collector. Langfuse owns its own Keycloak login and checks project access when a user follows a trace link.
 
-| Change | Argo CD owner | Desired state |
-|---|---|---|
-| Routing, Agent workload, demo or archive | `llmops-gateway` | [Workloads and Collector](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/llmops/gateway) across the gateway and demo namespaces |
-| Langfuse Web, Worker or storage | `lf` | [Chart values and ClickHouse](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/llmops/langfuse) under the original release name |
-| Allowed connections | `network-policy` | [Shared policies](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/network/network-policy) for all three namespaces |
-
-The [deployment guide](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/llmops) lists external inputs. An Application can be healthy even when an evaluator is missing. Verify the score on a completed turn separately. Langfuse owns the datasets, rules and results.
+The [root Application](../argocd.md) reconciles the application and platform independently. Use the [deployment guide](https://github.com/yu-min3/kensan-lab/tree/main/kubernetes/llmops) to find the owner of a change and check deletion behavior before moving resources. An Application can be healthy even when an evaluator is missing. Verify the score on a completed turn separately. Langfuse owns the datasets, rules and results.
 
 ## Component map
 
