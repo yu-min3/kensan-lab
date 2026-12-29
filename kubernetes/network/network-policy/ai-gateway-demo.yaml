@@ -53,7 +53,17 @@ spec:
   policyTypes:
   - Ingress
   - Egress
-  ingress: []
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: istio-system
+      podSelector:
+        matchLabels:
+          gateway.networking.k8s.io/gateway-name: gateway-platform
+    ports:
+    - port: 8080
+      protocol: TCP
   egress:
   - to:
     - namespaceSelector:

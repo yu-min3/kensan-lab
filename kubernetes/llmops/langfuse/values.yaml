@@ -7,7 +7,7 @@ langfuse:
     telemetryEnabled: false
     signUpDisabled: true
   nextauth:
-    url: http://127.0.0.1:13000
+    url: https://langfuse.platform.yu-min3.com
     secret:
       secretKeyRef:
         name: lab-auth
