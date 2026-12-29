@@ -12,8 +12,8 @@ ADMIN_GROUP="platform-admin"
 DEV_GROUP="platform-dev"
 CLIENT_ID="vault"
 VAULT_HOSTNAME="vault.platform.yu-min3.com"
-if [[ $# -gt 1 || ( $# -eq 1 && ${1:-} != --session-only && ${1:-} != --catalog-only ) ]]; then
-  echo "Usage: $0 [--session-only | --catalog-only]" >&2
+if [[ $# -gt 1 || ( $# -eq 1 && ${1:-} != --session-only && ${1:-} != --catalog-only && ${1:-} != --langfuse-only ) ]]; then
+  echo "Usage: $0 [--session-only | --catalog-only | --langfuse-only]" >&2
   exit 2
 fi
 
@@ -176,57 +176,6 @@ if [[ ${1:-} == --catalog-only ]]; then
   exit 0
 fi
 
-# === Realm 作成 ===
-echo ""
-echo "==> Ensuring realm '$REALM'..."
-current_realm=$(kcadm get realms --fields realm | jq -r --arg realm "$REALM" '.[] | select(.realm == $realm) | .realm')
-if [[ -n $current_realm ]]; then
-  echo "    realm '$REALM' already exists, skip"
-else
-  kcadm create realms \
-    -s "realm=$REALM" \
-    -s enabled=true \
-    -s "displayName=Kensan Lab" \
-    -s loginWithEmailAllowed=true \
-    -s registrationAllowed=false > /dev/null
-  # A fresh Keycloak 26 realm requires three characters by default. Match
-  # the configured bootstrap login without changing any existing realm.
-  kcadm get users/profile -r "$REALM" |
-    jq -ce --argjson length "${#USER_NAME}" '
-      (.attributes[] | select(.name=="username") | .validations.length.min)
-        |= ([., $length] | min)' |
-    kcadm update users/profile -r "$REALM" -n -f - >/dev/null
-  echo "    realm '$REALM' created"
-fi
-
-ensure_group "$ADMIN_GROUP"
-ensure_group "$DEV_GROUP"
-ensure_catalog_groups
-
-# === User 作成 ===
-echo ""
-echo "==> Ensuring user '$USER_NAME' in realm '$REALM'..."
-USER_ID=$(kcadm get users -r "$REALM" --query "username=$USER_NAME" --query exact=true --fields id,username |
-  jq -r --arg user "$USER_NAME" '.[] | select(.username == $user) | .id')
-if [[ -n "$USER_ID" ]]; then
-  echo "    existing user; preserving password and memberships"
-else
-  : "${KENSAN_USER_EMAIL:?Set KENSAN_USER_EMAIL to the verified login email for the new user}"
-  : "${KENSAN_OP_VAULT:?Set KENSAN_OP_VAULT to the dedicated 1Password vault}"
-  # Create user, credential and membership in one request. A failed lookup
-  # must never result in a passwordless user that a retry would skip.
-  user_json=$(op read --no-newline "op://${KENSAN_OP_VAULT}/keycloak-user-yu/password" |
-    jq -Rsec --arg user "$USER_NAME" --arg email "$KENSAN_USER_EMAIL" --arg first "$USER_FIRST" \
-      --arg last "$USER_LAST" --arg group "/$ADMIN_GROUP" '
-        select(length > 0) |
-        {username:$user, email:$email, firstName:$first, lastName:$last,
-         enabled:true, emailVerified:true, groups:[$group, "/backstage-users", "/team-platform-engineering"],
-         credentials:[{type:"password", temporary:false, value:.}] }')
-  printf '%s' "$user_json" | kcadm create users -r "$REALM" -f - >/dev/null
-  unset user_json
-  echo "    created user with a password and group membership"
-fi
-
 # === OIDC Client 共通関数 ===
 # 引数: <client_id> <name> <description> <redirect_uris_json> <web_origins_json> <post_logout_uri>
 # 戻り値: stdout に client UUID を 1 行で出力。
@@ -293,6 +242,77 @@ ensure_oidc_client() (
 
   echo "$uuid"
 )
+
+# The shared gateway enforces platform-admin before this native login.
+ensure_langfuse() {
+  local origin=https://langfuse.platform.yu-min3.com uuid
+  uuid=$(ensure_oidc_client langfuse "Langfuse OIDC" "Langfuse native OIDC behind gateway-platform" \
+    "[\"$origin/api/auth/callback/keycloak\"]" "[\"$origin\"]" "$origin")
+  kcadm get "clients/$uuid/default-client-scopes" -r "$REALM" |
+    jq -e 'map(.name) | contains(["email", "profile"])' >/dev/null || {
+      echo 'Langfuse requires the email and profile default scopes' >&2
+      return 1
+    }
+  sync_client_to_vault langfuse "$uuid" llmops/langfuse/oidc
+}
+
+if [[ ${1:-} == --langfuse-only ]]; then
+  : "${VAULT_ADDR:?Set VAULT_ADDR and sign in to Vault}"
+  vault token lookup >/dev/null
+  ensure_langfuse
+  exit 0
+fi
+
+# === Realm 作成 ===
+echo ""
+echo "==> Ensuring realm '$REALM'..."
+current_realm=$(kcadm get realms --fields realm | jq -r --arg realm "$REALM" '.[] | select(.realm == $realm) | .realm')
+if [[ -n $current_realm ]]; then
+  echo "    realm '$REALM' already exists, skip"
+else
+  kcadm create realms \
+    -s "realm=$REALM" \
+    -s enabled=true \
+    -s "displayName=Kensan Lab" \
+    -s loginWithEmailAllowed=true \
+    -s registrationAllowed=false > /dev/null
+  # A fresh Keycloak 26 realm requires three characters by default. Match
+  # the configured bootstrap login without changing any existing realm.
+  kcadm get users/profile -r "$REALM" |
+    jq -ce --argjson length "${#USER_NAME}" '
+      (.attributes[] | select(.name=="username") | .validations.length.min)
+        |= ([., $length] | min)' |
+    kcadm update users/profile -r "$REALM" -n -f - >/dev/null
+  echo "    realm '$REALM' created"
+fi
+
+ensure_group "$ADMIN_GROUP"
+ensure_group "$DEV_GROUP"
+ensure_catalog_groups
+
+# === User 作成 ===
+echo ""
+echo "==> Ensuring user '$USER_NAME' in realm '$REALM'..."
+USER_ID=$(kcadm get users -r "$REALM" --query "username=$USER_NAME" --query exact=true --fields id,username |
+  jq -r --arg user "$USER_NAME" '.[] | select(.username == $user) | .id')
+if [[ -n "$USER_ID" ]]; then
+  echo "    existing user; preserving password and memberships"
+else
+  : "${KENSAN_USER_EMAIL:?Set KENSAN_USER_EMAIL to the verified login email for the new user}"
+  : "${KENSAN_OP_VAULT:?Set KENSAN_OP_VAULT to the dedicated 1Password vault}"
+  # Create user, credential and membership in one request. A failed lookup
+  # must never result in a passwordless user that a retry would skip.
+  user_json=$(op read --no-newline "op://${KENSAN_OP_VAULT}/keycloak-user-yu/password" |
+    jq -Rsec --arg user "$USER_NAME" --arg email "$KENSAN_USER_EMAIL" --arg first "$USER_FIRST" \
+      --arg last "$USER_LAST" --arg group "/$ADMIN_GROUP" '
+        select(length > 0) |
+        {username:$user, email:$email, firstName:$first, lastName:$last,
+         enabled:true, emailVerified:true, groups:[$group, "/backstage-users", "/team-platform-engineering"],
+         credentials:[{type:"password", temporary:false, value:.}] }')
+  printf '%s' "$user_json" | kcadm create users -r "$REALM" -f - >/dev/null
+  unset user_json
+  echo "    created user with a password and group membership"
+fi
 
 # === Vault OIDC client ===
 VAULT_REDIRECT_URIS=$(jq -nc \
@@ -425,6 +445,7 @@ fi
 vault token lookup >/dev/null
 ensure_session_writer
 ensure_catalog_reader
+ensure_langfuse
 sync_client_to_vault istio-gateway-platform "$GATEWAY_CLIENT_UUID" platform-auth/istio-gateway/platform cookie-secret
 sync_client_to_vault grafana "$GRAFANA_CLIENT_UUID" observability/grafana/oidc
 sync_client_to_vault argocd "$ARGOCD_CLIENT_UUID" security/argocd/oidc

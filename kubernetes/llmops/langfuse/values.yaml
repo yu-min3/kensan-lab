@@ -5,7 +5,18 @@ langfuse:
       argocd.argoproj.io/sync-options: Replace=false
   features:
     telemetryEnabled: false
-    signUpDisabled: true
+    # First OIDC login creates a user. Project access requires membership.
+    signUpDisabled: false
+  auth:
+    disableUsernamePassword: true
+    providers:
+      keycloak:
+        clientId: langfuse
+        issuer: https://auth.yu-mins.com/realms/kensan
+        clientSecret:
+          secretKeyRef:
+            name: langfuse-oidc
+            key: client-secret
   nextauth:
     url: https://langfuse.platform.yu-min3.com
     secret:

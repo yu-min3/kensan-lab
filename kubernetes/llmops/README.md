@@ -17,12 +17,19 @@
 | HTTPS の入口 | 認証後の転送先 | 利用条件 |
 |---|---|---|
 | [Playground](gateway/ai-playground-route.yaml) | demo:8080 | Keycloak の platform-admin |
-| [Langfuse](langfuse/resources/langfuse-route.yaml) | lf-langfuse-web:3000 | 同じグループの確認後、既存の Langfuse アカウントでログイン |
+| [Langfuse](langfuse/resources/langfuse-route.yaml) | lf-langfuse-web:3000 | 同じグループの確認後、専用の Keycloak クライアントで本人確認 |
 
 両方とも gateway-platform の HTTPS listener で受ける。新規環境では [Keycloak](../../bootstrap/keycloak/setup.sh) の共有クライアントに両ホストの callback を登録する。
 既存環境では同じディレクトリの register-app-oidc-host.py で各ホストを照合できる。
 [認可表](../../docs/auth/gateway-oidc.md) の Category 3 を使い、認証後は Gateway が付けた認証ヘッダーを取り除く。
-Langfuse の新規登録は無効。内部の Collector と Worker は従来の Service と資格情報を使う。
+内部の Collector と Worker は従来の Service と資格情報を使う。
+
+### Langfuse の初回利用と復旧
+
+1. [専用クライアント](../../bootstrap/keycloak/README.md#langfuse-login) を用意し、Vault の値を [ExternalSecret](langfuse/resources/external-secret-oidc.yaml) で同期する。共有クライアントが入口を、専用クライアントがアプリのセッションを担当する。
+2. 既存の組織 Owner が Keycloak の確認済みメール宛てに Viewer 招待を登録する。メール送信がなくても同じメールでの初回 SSO で参加できる。既存ユーザーはメンバーとして追加する。組織 Viewer は配下の全プロジェクトを閲覧できる。
+3. 初回 SSO はユーザーを作るので signUpDisabled は false。パスワードでの登録とログインは止め、組織の一律付与や自動アカウント連携は行わない。Keycloak ボタンから入り、対象プロジェクトと既存トレースを確認する。
+4. Owner による復旧が必要な場合は、Gateway の管理者制限を維持し、PR で signUpDisabled を true、disableUsernamePassword を false に同時変更する。既存の管理者で権限を確認し、復旧後は両設定を戻す。既存 Owner の削除や DB の初期化は不要。
 
 匿名で各 URL を開き、ログインへ遷移することを確認する。管理者はデモから既存の評価を開き、Langfuse 側でもプロジェクト権限を確認する。
 デモの HTML と Node の入口は [版固定の ConfigMap](gateway/playground-web.yaml) で管理する。更新時は名前と Deployment の参照を同時に変更し、Node と PyYAML のある環境で `python3 scripts/test_llmops_playground.py` を実行する。
