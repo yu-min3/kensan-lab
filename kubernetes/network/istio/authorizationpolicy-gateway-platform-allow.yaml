@@ -54,6 +54,7 @@ spec:
               - vault.platform.yu-min3.com
               - argocd.platform.yu-min3.com
               - grafana.platform.yu-min3.com
+              - langfuse.platform.yu-min3.com
               - backstage.platform.yu-min3.com
               - argocd.yu-mins.com
               - grafana.yu-mins.com
@@ -77,7 +78,6 @@ spec:
             hosts:
               - hubble.platform.yu-min3.com
               - ai-playground.platform.yu-min3.com
-              - langfuse.platform.yu-min3.com
               - longhorn.platform.yu-min3.com
               - longhorn.yu-mins.com
       when:

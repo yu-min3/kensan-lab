@@ -11,16 +11,6 @@ spec:
   hostnames:
     - langfuse.platform.yu-min3.com
   rules:
-    - filters:
-        # Gateway auth ends here. The backends use their own sessions.
-        - type: RequestHeaderModifier
-          requestHeaderModifier:
-            remove:
-              - authorization
-              - x-auth-request-access-token
-              - x-auth-request-user
-              - x-auth-request-email
-              - x-auth-request-groups
-      backendRefs:
+    - backendRefs:
         - name: lf-langfuse-web
           port: 3000
