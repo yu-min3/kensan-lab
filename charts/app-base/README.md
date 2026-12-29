@@ -14,7 +14,7 @@ kensan-lab platform が application に提供する汎用デプロイ chart。
 
 ## 目的
 
-この chart が生成するのは `Deployment` / `Service` / `ServiceAccount` と、任意で `HTTPRoute`（+ oauth2 用）/ `PVC` / `ghcr pull secret`（ExternalSecret）/ OTel 配線。最大の役割は **secure default の提供**。緩めない運用とする既定を chart に焼き込んでいる（values で機械的には上書き可能。機械強制は Kyverno 層が担う）:
+この chart が生成するのは `Deployment` / `Service` / `ServiceAccount` と、任意で `HTTPRoute`（+ oauth2 用）/ `PVC` / `ghcr pull secret`（ExternalSecret）/ `NetworkPolicy` / OTel 配線。最大の役割は **secure default の提供**。緩めない運用とする既定を chart に焼き込んでいる（values で機械的には上書き可能。機械強制は Kyverno 層が担う）:
 
 - `runAsNonRoot: true`、`allowPrivilegeEscalation: false`
 - `readOnlyRootFilesystem: true`
@@ -26,7 +26,7 @@ kensan-lab platform が application に提供する汎用デプロイ chart。
 
 ## 使い方
 
-ArgoCD の **multi-source** で参照する。chart 本体（このディレクトリ）を source 1、app 固有の `values.yaml` を `$values` ref で渡す。実例は `kubernetes/apps/app-kensan/app.yaml`（CR）と `kubernetes/apps/app-kensan/values.yaml`（values）— **app-base の最初の消費者**。
+ArgoCD の **multi-source** で参照する。chart 本体（このディレクトリ）を source 1、app 固有の `values.yaml` を `$values` ref で渡す。実例は `kubernetes/argocd/applications/apps/app-kensan/app.yaml`（CR）と `kubernetes/apps/app-kensan/values.yaml`（values）— **app-base の最初の消費者**。
 
 ```yaml
 sources:
@@ -41,6 +41,22 @@ sources:
     targetRevision: main
     ref: values
 ```
+
+## アプリの通信制御
+
+`networkPolicy.enabled: true` で、同じリリースの Pod に `gateway-prod` からの Web 着信（`ports.http`）と kube-dns への名前解決（TCP・UDP 53）を許可する。Namespace の後、Deployment の前に同期する（sync-wave -1）。
+
+```yaml
+networkPolicy:
+  enabled: true
+  egress:
+    agentgateway: true
+    traceArchive: true
+```
+
+発信先は個別に選ぶ。どちらも既定は無効。`agentgateway` は ai-router の TCP 8080、`traceArchive` は trace-archive の OTLP/HTTP（TCP 4318）を許可する。接続先の受信許可とワークロード認証は基盤側で設定する。
+
+複数の NetworkPolicy が同じ Pod に適用されると許可範囲が合算される。独自の通信制御を持つアプリは `networkPolicy.enabled` を既定の false に保つ。
 
 ## App専用namespaceの生成
 

@@ -123,3 +123,10 @@ namespace:
   environment: production
   team: ""
   app: ""
+
+# gateway-prod から Web への着信と DNS のみを基本とする。個別の通信制御を持つアプリは既定のまま。
+networkPolicy:
+  enabled: false
+  egress:
+    agentgateway: false
+    traceArchive: false
