@@ -9,7 +9,7 @@ Deleting the `kube-proxy` ConfigMap also keeps `kubeadm upgrade` from reinstalli
 ## Prerequisites
 
 - Cilium is `Synced/Healthy` in Argo CD
-- Cilium's `k8sServiceHost` / `k8sServicePort` point at the API server itself ([values.yaml](../../kubernetes/network/cilium/values.yaml)). Without them Cilium reaches the API through the Service IP `10.96.0.1`, which only kube-proxy can route before Cilium is up, so no node can start Cilium after a reboot.
+- Cilium's `k8sServiceHost` / `k8sServicePort` point at the API server itself ([values.yaml](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/network/cilium/values.yaml)). Without them Cilium reaches the API through the Service IP `10.96.0.1`, which only kube-proxy can route before Cilium is up, so no node can start Cilium after a reboot.
 - Run it in a quiet hour. Removing kube-proxy can drop connections that are open at that moment.
 
 ## Procedure
