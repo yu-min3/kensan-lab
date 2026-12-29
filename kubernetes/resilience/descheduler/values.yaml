@@ -1,0 +1,63 @@
+# Chart: descheduler/descheduler 0.33.0 (Kubernetes 1.33; keep the minor in step with the cluster)
+# App:   kubernetes/argocd/applications/resilience/descheduler/app.yaml
+#
+# Role: after a node comes back (node-recovery), move pods off the crowded nodes
+# so the scheduler can place them on the recovered one. Only LowNodeUtilization runs.
+
+kind: CronJob
+schedule: "0 4 * * *"   # once a night: single-replica apps only blip while nobody uses them
+timeZone: Asia/Tokyo
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
+
+deschedulerPolicy:
+  # The control-plane node never takes workloads; keep it out of the averages.
+  # (DefaultEvictor's own nodeSelector only filters nodeFit targets, not classification.)
+  nodeSelector: "!node-role.kubernetes.io/control-plane"
+  profiles:
+    - name: rebalance
+      pluginConfig:
+        - name: DefaultEvictor
+          args:
+            # Pods are recreated by their owner; emptyDir here only holds
+            # caches, sidecar state and rendered config (checked 2026-12-29).
+            evictLocalStoragePods: true
+            # Data lives on Longhorn volumes that reattach on the new node.
+            ignorePvcPods: false
+            # Only evict a pod if another node can take it (arch, taints, resources).
+            nodeFit: true
+        - name: LowNodeUtilization
+          args:
+            # Compare each node with the cluster average of requests:
+            # more than 10 points above = crowded, more than 10 below = room.
+            # When every node is equally full nothing moves.
+            # Pod count is left out: it is already even and would keep any node
+            # from ever counting as "room" (all listed resources must be below).
+            useDeviationThresholds: true
+            thresholds:
+              cpu: 10
+              memory: 10
+            targetThresholds:
+              cpu: 10
+              memory: 10
+            evictableNamespaces:
+              exclude:
+                - kube-system
+                - longhorn-system
+                - istio-system
+                - argocd
+            evictionLimits:
+              node: 3
+      plugins:
+        balance:
+          enabled:
+            - LowNodeUtilization

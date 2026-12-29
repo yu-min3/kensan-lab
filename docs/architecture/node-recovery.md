@@ -11,6 +11,7 @@ Target nodes are listed in the [ConfigMap](https://github.com/yu-min3/kensan-lab
 | Notice | kubelet stops reporting; the node turns `NotReady` | ~1 min |
 | Move | Pods are evicted to other nodes | ~5 min |
 | **Restart** | **node-recovery cycles the plug** | **after 5 min NotReady** |
+| Move back | The descheduler evicts pods from crowded nodes | next night, 04:00 JST |
 
 ## Decision
 
@@ -54,6 +55,20 @@ kubectl -n node-recovery logs deploy/node-recovery
 | Tapo account | `secret/node-recovery/tapo` via ExternalSecret, mounted as files | Other namespaces |
 
 The Tapo account comes from 1Password and is copied to Vault with `bootstrap/vault/sync-op.py tapo` ([Secret management](../secret-management/index.md)).
+
+## Moving pods back
+
+The scheduler only places a pod when it is created, so a node that comes back stays nearly empty while the others stay full. The [descheduler](https://github.com/kubernetes-sigs/descheduler) (SIG Scheduling) fixes that with its `LowNodeUtilization` plugin ([values](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/resilience/descheduler/values.yaml)):
+
+| Setting | Value | Why |
+|---|---|---|
+| When | CronJob, 04:00 JST daily | Single-replica apps (kensan, markport, keycloak) blip for 1–2 min when evicted |
+| Crowded / room | CPU or memory requests 10 points above / both 10 points below the average | Balance, not absolute load: when every node is full nothing moves |
+| Nodes | Control plane excluded | It takes no workloads and would skew the average |
+| Pods | emptyDir pods included; kube-system, longhorn-system, istio-system, argocd excluded | emptyDir here only holds caches, sidecar state and rendered config; data is on PVCs |
+| Limits | 3 evictions per node per run, PDBs respected, `nodeFit` | Only evict a pod another node can take (arch, taints, resources) |
+
+It only evicts; the regular scheduler picks the new node. Cordoned nodes never count as room, so maintenance needs nothing extra. Keep the chart's minor in step with Kubernetes (chart 0.33 for 1.33).
 
 ## Placement
 
