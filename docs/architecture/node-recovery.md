@@ -2,7 +2,7 @@
 
 `node-recovery` power-cycles a frozen node through its Tapo smart plug. It runs inside the cluster, watches node status through the API, and needs no inbound route.
 
-It covers the two nodes on Tapo plugs: m4neo and sense. The control plane (master) is not on a plug, so a control-plane outage still needs a person. When every node loses power at once, the plugs lose power too; the nodes start on their own when power returns.
+Target nodes are listed in the [ConfigMap](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/observability/node-recovery/configmap.yaml), each with its plug's IP and MAC; today they are m4neo and sense. Nothing else names a node, so adding one is a config change ([how](../runbooks/node-maintenance.md#add-a-target-node)). A node without a plug, such as the control plane today, still needs a person. When every node loses power at once, the plugs lose power too; the nodes start on their own when power returns.
 
 ## Where it sits
 
@@ -49,8 +49,8 @@ kubectl -n node-recovery logs deploy/node-recovery
 
 | Area | Granted | Not granted |
 |---|---|---|
-| Kubernetes | `get` / `patch` on the nodes `m4neo` and `sense`; `create` events in `default` | Anything else |
-| Network | API server; kubelet and ssh ports on nodes; the two plugs on TCP 80; DNS | Everything else (CiliumNetworkPolicy, no ingress) |
+| Kubernetes | `get` / `list` / `watch` on nodes; `patch` on nodes (the code patches only configured targets, and only the annotation); `create` events in `default` | Anything else |
+| Network | API server; kubelet and ssh ports on nodes; the target plugs on TCP 80 (listed one by one); DNS | Everything else (CiliumNetworkPolicy, no ingress) |
 | Tapo account | `secret/node-recovery/tapo` via ExternalSecret, mounted as files | Other namespaces |
 
 The Tapo account comes from 1Password and is copied to Vault with `bootstrap/vault/sync-op.py tapo` ([Secret management](../secret-management/index.md)).

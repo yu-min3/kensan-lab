@@ -13,14 +13,14 @@ LONG_AGO = NOW - timedelta(minutes=10)
 
 
 def view(**kw):
-    base = dict(name="m4neo", ready=False, ready_since=LONG_AGO,
+    base = dict(name="node-a", ready=False, ready_since=LONG_AGO,
                 unschedulable=False, cycles=())
     base.update(kw)
     return NodeView(**base)
 
 
 def run(node, **kw):
-    args = dict(now=NOW, self_node="worker1", api_ok=True, ports_open=False)
+    args = dict(now=NOW, self_node="node-c", api_ok=True, ports_open=False)
     args.update(kw)
     return decide(node, **args)
 
@@ -31,7 +31,7 @@ def run(node, **kw):
     (view(ready=True), {}, "ready"),
     (view(ready_since=NOW - timedelta(minutes=4)), {}, "waiting"),
     (view(unschedulable=True), {}, "cordoned"),
-    (view(), {"self_node": "m4neo"}, "self"),
+    (view(), {"self_node": "node-a"}, "self"),
     (view(), {"ports_open": True}, "ports-open"),
     (view(cycles=(NOW - timedelta(minutes=20),)), {}, "cooldown"),
     (view(cycles=(NOW - timedelta(hours=5), NOW - timedelta(hours=2))), {}, "daily-cap"),
@@ -56,7 +56,7 @@ def test_limits_are_configurable():
 
 def node_obj(**annotations):
     return {
-        "metadata": {"name": "m4neo", "resourceVersion": "42", "annotations": annotations},
+        "metadata": {"name": "node-a", "resourceVersion": "42", "annotations": annotations},
         "spec": {},
         "status": {"conditions": [{"type": "Ready", "status": "Unknown",
                                    "lastTransitionTime": "2026-12-29T11:50:00Z"}]},
@@ -116,7 +116,7 @@ class FakePlug:
 
 
 def recovery(kube, plug, dry_run):
-    return Recovery(kube, [Target("m4neo", "192.0.2.10", plug)], "worker1",
+    return Recovery(kube, [Target("node-a", "192.0.2.10", plug)], "node-c",
                     dry_run=dry_run, probe=lambda ip: False)
 
 
@@ -156,3 +156,28 @@ def test_a_cordoned_node_switched_off_by_hand_is_left_alone():
     kube.obj["spec"]["unschedulable"] = True
     asyncio.run(recovery(kube, plug, dry_run=False).step(NOW))
     assert not plug.on and kube.events == []
+
+
+class MultiKube(FakeKube):
+    """Two frozen nodes; records which ones were read and patched."""
+
+    def __init__(self):
+        super().__init__(None)
+        self.read = []
+
+    def get_node(self, name):
+        self.read.append(name)
+        obj = node_obj()
+        obj["metadata"]["name"] = name
+        return obj
+
+    def record_cycles(self, name, rv, cycles):
+        self.recorded.append(name)
+
+
+def test_only_configured_targets_are_read_and_patched():
+    kube = MultiKube()
+    targets = [Target("node-a", "192.0.2.10", FakePlug()), Target("node-b", "192.0.2.11", FakePlug())]
+    r = Recovery(kube, targets, "node-c", dry_run=False, probe=lambda ip: False)
+    asyncio.run(r.step(NOW))
+    assert kube.read == ["node-a", "node-b"] and kube.recorded == ["node-a", "node-b"]

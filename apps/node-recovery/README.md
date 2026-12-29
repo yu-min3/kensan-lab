@@ -1,6 +1,6 @@
 # node-recovery
 
-Power-cycles a frozen node (m4neo / sense) through its Tapo plug. Design and decision rules: [docs/architecture/node-recovery.md](../../docs/architecture/node-recovery.md). Manifests: [kubernetes/observability/node-recovery](../../kubernetes/observability/node-recovery).
+Power-cycles a frozen target node through its Tapo plug. Targets come from the ConfigMap. Design and decision rules: [docs/architecture/node-recovery.md](../../docs/architecture/node-recovery.md). Manifests: [kubernetes/observability/node-recovery](../../kubernetes/observability/node-recovery).
 
 ```sh
 make test                      # ruff + pytest (no cluster, no plug)

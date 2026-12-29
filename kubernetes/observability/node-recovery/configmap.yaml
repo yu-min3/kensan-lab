@@ -1,4 +1,5 @@
-# Targets and limits. Tapo plugs are matched by MAC as well as IP: the plug
+# Targets and limits. Add a node by adding an entry here and its plug IP to
+# networkpolicy.yaml; nothing else names the nodes. Tapo plugs are matched by MAC as well as IP: the plug
 # is refused if the MAC differs (e.g. after a DHCP change).
 # Design: docs/architecture/node-recovery.md
 apiVersion: v1

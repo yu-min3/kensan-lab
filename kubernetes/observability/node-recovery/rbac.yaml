@@ -8,7 +8,8 @@ metadata:
 imagePullSecrets:
 - name: ghcr-pull-secret
 ---
-# Read nodes; patch only to record power cycles in an annotation.
+# Read the status of all nodes; patch only to record power cycles in an
+# annotation. The code patches nothing but the targets in the ConfigMap.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -18,8 +19,7 @@ metadata:
 rules:
 - apiGroups: ['']
   resources: [nodes]
-  resourceNames: [m4neo, sense]
-  verbs: [get, patch]
+  verbs: [get, list, watch, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

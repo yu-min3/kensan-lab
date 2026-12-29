@@ -30,7 +30,8 @@ spec:
         protocol: TCP
       - port: '22'
         protocol: TCP
-  # The two Tapo plugs (local API on HTTP).
+  # The target plugs (local API on HTTP). Adding a target node in the
+  # ConfigMap needs its plug IP here too.
   - toCIDR:
     - 192.168.0.111/32
     - 192.168.0.103/32
