@@ -4,6 +4,9 @@
 # DaemonSet update 制約 (maxUnavailable=1): docs/runbooks/cilium-update-strategy.md
 
 kubeProxyReplacement: true
+# kube-proxy が無いので、起動時に Service IP (10.96.0.1) ではなく API server を直接指す
+k8sServiceHost: 192.168.0.107
+k8sServicePort: 6443
 
 # Istio CNI と chain させる (exclusive にしない)
 cni:
