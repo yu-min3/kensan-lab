@@ -21,6 +21,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: app-koubou
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: app-ai
   to:
     - group: ""
       kind: Service

@@ -63,8 +63,9 @@ spec:
           secretName: openai-model-api
           defaultMode: 0440
       - name: config
-        configMap:
-          name: routes-config-6047286f377a
+        secret:
+          secretName: routes-config-e71c73d2778d
+          defaultMode: 0440
       - name: issuer
         configMap:
           name: lab-sa-jwks
