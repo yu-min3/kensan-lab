@@ -24,6 +24,7 @@ SOURCES = {
     "feed-google-drive": ("app-kensan/feed-google-drive", {
         "credentials.json": "credentials.json", "output-folder-id": "output-folder-id",
     }),
+    "tapo": ("node-recovery/tapo", {"username": "username", "password": "password"}),
 }
 
 # ESO uses dataFrom.extract here, so operators select the integration's fields explicitly.

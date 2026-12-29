@@ -16,8 +16,9 @@ Metrics, traces, and logs for the whole platform — built around one idea: **ev
 | `loki/` | Log aggregation (single-binary, HTTP push, LogQL, 7-day retention) |
 | `grafana/` | Dashboards + Explore + Alerting (direct Keycloak OIDC) |
 | `blackbox-exporter/` | Active probing — node ICMP, platform HTTPS endpoints, via Probe CRDs |
+| `node-recovery/` | Power-cycles a frozen m4neo / sense through its Tapo plug ([design](https://github.com/yu-min3/kensan-lab/blob/main/docs/architecture/node-recovery.md)). Own `node-recovery` namespace and plain manifests, deployed by its own Application |
 
-All in the `monitoring` namespace, all stamped from one ApplicationSet (`applications/observability/applicationset.yaml`) parameterized by each component's `config.json`.
+All but `node-recovery` are in the `monitoring` namespace, stamped from one ApplicationSet (`applications/observability/applicationset.yaml`) parameterized by each component's `config.json`.
 
 ## Telemetry pipeline
 

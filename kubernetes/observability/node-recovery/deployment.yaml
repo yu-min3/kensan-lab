@@ -1,0 +1,87 @@
+# One replica, no node pinning. If its own node goes down it moves within
+# ~90 s (tolerationSeconds 30) and picks up from the node annotations.
+# DRY_RUN=true logs the decision and emits a WouldPowerCycle event only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: node-recovery
+  namespace: node-recovery
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/name: node-recovery
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      serviceAccountName: node-recovery
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      tolerations:
+      - key: node.kubernetes.io/not-ready
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 30
+      - key: node.kubernetes.io/unreachable
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 30
+      containers:
+      - name: node-recovery
+        image: ghcr.io/yu-min3/kensan-node-recovery:v0.1.0
+        env:
+        - name: DRY_RUN
+          value: "true"
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+        # The loop touches /tmp/heartbeat every interval (30 s).
+        livenessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/heartbeat') > 180)
+          initialDelaySeconds: 60
+          periodSeconds: 60
+        volumeMounts:
+        - name: config
+          mountPath: /etc/node-recovery
+          readOnly: true
+        - name: tapo
+          mountPath: /etc/node-recovery/tapo
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: config
+        configMap:
+          name: node-recovery
+          items:
+          - key: config.json
+            path: config.json
+      - name: tapo
+        secret:
+          secretName: tapo
+      - name: tmp
+        emptyDir: {}
