@@ -1,3 +1,4 @@
+# Static demo inputs: notes.json (two curated excerpts) and architecture.html.
 ---
 apiVersion: bitnami.com/v1alpha1
 kind: SealedSecret

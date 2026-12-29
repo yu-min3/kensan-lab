@@ -3,7 +3,9 @@
 Application workloads that the platform exists to run. Infrastructure and
 platform services live in the sibling directories; everything here is a tenant.
 
-## Layout
+New in-repo apps keep deployment files beside their code under `apps/<name>/deploy/`. See [registration](../argocd/applications/apps/README.md).
+
+## Existing layout
 
 - `app-kensan/` — the kensan knowledge app (`app-kensan` namespace): `values.yaml`
   for the shared `app-base` chart, plus `resources/` for the workspace PVC,

@@ -14,7 +14,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "apps/ai"
-VALUES = yaml.safe_load((ROOT / "kubernetes/apps/app-ai/values.yaml").read_text())
+VALUES = yaml.safe_load((APP / "deploy/values.yaml").read_text())
 HOST, = VALUES["httproute"]["hostnames"]
 
 
@@ -58,12 +58,18 @@ class Playground(unittest.TestCase):
                         finally:
                             conn.close()
 
-                    for _ in range(100):
+                    deadline = time.monotonic() + 15
+                    while time.monotonic() < deadline:
+                        if proc.poll() is not None:
+                            self.fail(f"Playground exited during startup ({proc.returncode})")
                         try:
                             if request("GET", "/health", HOST)[0] == 200:
                                 break
                         except ConnectionRefusedError:
-                            time.sleep(0.02)
+                            pass
+                        time.sleep(0.05)
+                    else:
+                        self.fail(f"Playground did not become healthy on port {port} within 15s")
                     for page in ("/", "/architecture"):
                         status, html = request("GET", page, HOST)
                         self.assertEqual(status, 200)

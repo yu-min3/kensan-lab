@@ -9,6 +9,12 @@ on:
     paths:
       - "kubernetes/**"
       - "charts/**"
+      - "apps/*/deploy/**"
+      - "apps/ai/**"
+      - "scripts/render-apps.py"
+      - "scripts/register-app.py"
+      - "backstage/templates/fastapi-template/skeleton/.backstage/**"
+      - "scripts/test_llmops_playground.py"
       - "environments/**"
       - ".yamllint"
       - "scripts/validate_argocd_apps.py"
@@ -23,12 +29,19 @@ on:
       - ".github/workflows/manifest-ci.yml"
       - "!kubernetes/**/*.md"
       - "!charts/**/*.md"
+      - "!apps/**/*.md"
       - "!environments/**/*.md"
   push:
     branches: [main]
     paths:
       - "kubernetes/**"
       - "charts/**"
+      - "apps/*/deploy/**"
+      - "apps/ai/**"
+      - "scripts/render-apps.py"
+      - "scripts/register-app.py"
+      - "backstage/templates/fastapi-template/skeleton/.backstage/**"
+      - "scripts/test_llmops_playground.py"
       - "environments/**"
       - ".yamllint"
       - "scripts/validate_argocd_apps.py"
@@ -43,6 +56,7 @@ on:
       - ".github/workflows/manifest-ci.yml"
       - "!kubernetes/**/*.md"
       - "!charts/**/*.md"
+      - "!apps/**/*.md"
       - "!environments/**/*.md"
 
 jobs:
@@ -52,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pipx install yamllint
-      - run: yamllint -c .yamllint kubernetes charts environments
+      - run: yamllint -c .yamllint kubernetes charts environments apps/*/deploy
 
   kubeconform:
     name: kubeconform (schema validation)
@@ -66,7 +80,7 @@ jobs:
       # K8s manifest ではないため対象外。CR は -ignore-missing-schemas で skip される
       - name: Validate raw manifests
         run: |
-          find kubernetes environments -name '*.yaml' \
+          find kubernetes environments apps/*/deploy/resources \( -name '*.yaml' -o -name '*.yml' \) \
             ! -name 'values.yaml' \
             ! -name 'values-*.yaml' \
             ! -name 'Chart.yaml' \
@@ -81,11 +95,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # ApplicationSet が inject するのと同等のパラメータを渡して render が壊れていないか確認
-      - name: app-base (app-kensan values)
-        run: helm template app-kensan charts/app-base -f kubernetes/apps/app-kensan/values.yaml > /dev/null
-      - name: app-base (app-kensan markport values)
-        run: helm template app-markport charts/app-base -f kubernetes/apps/app-kensan/values-markport.yaml > /dev/null
+      - run: pip install pyyaml
+      - name: app-base (all in-repo releases)
+        run: python3 scripts/render-apps.py
+      - name: app-base network policy
+        run: bash charts/app-base/tests/network-policy-render.sh
       - name: app-base DNS lifecycle labels
         run: bash charts/app-base/tests/dns-render.sh
       - name: app-base pod surface
@@ -133,6 +147,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install pyyaml
       - run: python3 scripts/validate_argocd_apps.py
+      - run: python3 scripts/register-app.py --check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 scripts/test_llmops_playground.py
       - run: python3 scripts/check-explore-ci-paths.py
       - run: python3 -m unittest discover -s tests -p test_explore_ci_paths.py
       - run: bash -n bootstrap/keycloak/setup.sh

@@ -6,7 +6,7 @@
 
 | 何を変更するか | Git の変更先 | Argo CD |
 |---|---|---|
-| Playground とアプリ側の通信許可 | [アプリの配備定義](../apps/app-ai/) | [app-ai](../argocd/applications/apps/app-ai/app.yaml) |
+| Playground とアプリ側の通信許可 | [アプリの配備定義](../../apps/ai/deploy/) | [app-ai](../argocd/applications/apps/app-ai/app.yaml) |
 | ルーター、Agno、Codex、旧デモ、MCP、RustFS | [gateway](gateway/) の各サービス名の YAML | llmops-gateway |
 | OTLP の運用・保存・評価 | [Collector 設定](gateway/collector-config.yaml) と [Deployment](gateway/trace-archive.yaml) | llmops-gateway |
 | Web・Worker・PostgreSQL・Redis | [values](langfuse/values.yaml) と [公式チャートの版](../argocd/applications/llmops/langfuse/app.yaml) | lf |
@@ -15,7 +15,7 @@
 
 ## ブラウザからの利用
 
-- [Playground](../apps/app-ai/values.yaml) は [app-base](../../charts/app-base/README.md) を使うアプリ。Gateway が人を認証し、[アプリ](../../apps/ai/) は専用の ServiceAccount で推論を依頼する。移行中は旧デモも残す。
+- [Playground](../../apps/ai/deploy/values.yaml) は [app-base](../../charts/app-base/README.md) を使うアプリ。Gateway が人を認証し、[アプリ](../../apps/ai/) は専用の ServiceAccount で推論を依頼する。移行中は旧デモも残す。
 - [Langfuse](langfuse/resources/langfuse-route.yaml) は専用の Keycloak クライアントでログインする。アクセスは Langfuse の組織とプロジェクトで管理する。[認証方式の選び方](../../docs/auth/gateway-oidc.md) を参照。
 
 ### Langfuse の初回利用と復旧

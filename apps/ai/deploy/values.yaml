@@ -5,6 +5,12 @@ namespace:
   team: yu
   app: ai
 
+networkPolicy:
+  enabled: true
+  egress:
+    agentgateway: true
+    traceArchive: true
+
 image:
   repository: ghcr.io/yu-min3/ai-playground
   digest: sha256:f87d11aae55c343ebcac66d08830b39c65044b622ea1098976de26614d57037f
