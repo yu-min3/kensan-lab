@@ -38,7 +38,7 @@ spec:
         image: ghcr.io/yu-min3/kensan-node-recovery:v0.1.0
         env:
         - name: DRY_RUN
-          value: "true"
+          value: "false"
         - name: NODE_NAME
           valueFrom:
             fieldRef:
