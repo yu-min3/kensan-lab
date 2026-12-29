@@ -13,6 +13,8 @@ spec:
       labels:
         app: demo
     spec:
+      # The demo Service would inject a tcp:// URL into Node’s numeric DEMO_PORT.
+      enableServiceLinks: false
       automountServiceAccountToken: false
       nodeSelector:
         kubernetes.io/arch: amd64
