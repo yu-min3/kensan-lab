@@ -6,7 +6,7 @@ import sys
 
 import yaml
 
-root = Path(__file__).resolve().parents[1] / "kubernetes/llmops/gateway"
+root = Path(__file__).resolve().parents[1] / "kubernetes/llmops/agentgateway"
 keys = json.load(sys.stdin)["keys"]
 if not keys or any(set(k) - {"kty", "use", "kid", "alg", "n", "e"} or
                    k.get("kty") != "RSA" or not all(k.get(x) for x in ("n", "e", "kid"))
