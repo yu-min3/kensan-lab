@@ -98,8 +98,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pyyaml
+      - name: Check out comparison base
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .render-base
+          persist-credentials: false
       - name: app-base (all in-repo releases)
-        run: python3 scripts/render-apps.py
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 scripts/render-apps.py --base .render-base --summary "$GITHUB_STEP_SUMMARY"
+          else
+            python3 scripts/render-apps.py
+          fi
       - name: app-base network policy
         run: bash charts/app-base/tests/network-policy-render.sh
       - name: app-base DNS lifecycle labels

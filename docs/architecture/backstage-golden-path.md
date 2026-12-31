@@ -44,7 +44,7 @@ Fill in:
 
 ### 2. The scaffolder runs three actions
 
-1. **`publish:github`** — creates the app repository from the skeleton: FastAPI service, Dockerfile, a GitHub Actions build-and-push workflow (GHCR), `deploy/values.yaml` and `deploy/resources/` (Namespace and ServiceMonitor), `catalog-info.yaml`, and an MkDocs TechDocs skeleton.
+1. **`publish:github`** — creates the app repository from the skeleton: FastAPI service, Dockerfile, a GitHub Actions build-and-push workflow (GHCR), `deploy/values.yaml` (including Namespace and ServiceMonitor settings), `catalog-info.yaml`, and an MkDocs TechDocs skeleton.
 2. **`publish:github:pull-request`** — opens a PR against `kensan-lab` adding the Application CR under `kubernetes/argocd/applications/apps/<name>/`. Deliberately a PR, not a direct commit: the platform keeps its review gate even on the automated path.
 3. **`catalog:register`** — the new component appears in the service catalog with TechDocs.
 
@@ -54,7 +54,7 @@ Review checklist is short by construction — the CR is generated, scoped to `ap
 
 ### 4. The app goes live
 
-Argo CD renders the platform's `app-base` chart with the app's values and syncs the additional resources. The generated manifests already integrate the platform:
+Argo CD renders the platform's `app-base` chart with the app's values to create the namespace, workload, routes and ServiceMonitor. In production, `serviceMonitor.enabled` also grants the monitoring pods access through the chart-managed NetworkPolicy. The generated manifests already integrate the platform:
 
 - **Ingress + SSO** — HTTPRoute attaches to the shared Gateway; OIDC is enforced at the edge (oauth2-proxy ext_authz), so the app trusts authenticated headers and implements no login.
 - **Network access** — for new production apps the chart restricts inbound HTTP to the production gateway and Prometheus. Outbound rules allow DNS and the selected telemetry collector. Review additional dependencies before deploying. Explore keeps its own network setup.

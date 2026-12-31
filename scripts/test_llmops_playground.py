@@ -31,6 +31,39 @@ class Playground(unittest.TestCase):
             release = item.pop("release")
             self.assertEqual(release, hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest())
 
+    def test_trace_destination(self):
+        # Exercise both exporters with fake fetch. No model, collector or credentials.
+        with tempfile.TemporaryDirectory() as folder:
+            notes = Path(folder) / "notes.json"
+            notes.write_text("[]")
+            env = {
+                "PATH": os.environ["PATH"],
+                "APP_NOTES_FILE": str(notes),
+                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://collector.invalid/v1/traces",
+            }
+            subprocess.run(["node", "--input-type=module", "-e", """
+                import assert from "node:assert/strict";
+                import {appRun} from "./app-agent.mjs";
+                import {beginTurn} from "./evaluation.mjs";
+                const sent = [];
+                globalThis.fetch = async (url, request) => {
+                    if (url === "http://model.invalid/v1/responses") {
+                        return Response.json({output:[{content:[{type:"output_text", text:"ok"}]}]});
+                    }
+                    const resource = JSON.parse(request.body).resourceSpans[0];
+                    sent.push([url, resource.scopeSpans[0].spans[0].name]);
+                    return new Response();
+                };
+                const traceId = "a".repeat(32);
+                const turn = beginTurn(traceId, null, "app", "hello");
+                const result = await appRun({traceId, session:"test", input:"hello",
+                    origin:"http://model.invalid", parentId:turn.id});
+                assert.equal(result.status, 200);
+                turn.end(200, result.output);
+                const endpoint = process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;
+                assert.deepEqual(sent, [[endpoint, "AppAgent.run"], [endpoint, "demo.turn"]]);
+            """], cwd=APP, env=env, check=True)
+
     def test_origin(self):
         with tempfile.TemporaryDirectory() as folder:
             for name in ("demo.mjs", "index.html", "prompt.mjs"):

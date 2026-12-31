@@ -1,6 +1,6 @@
 import {randomBytes} from "node:crypto";
 
-const endpoint = process.env.APP_OTLP_HTTP;
+export const endpoint = process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;
 const versions = JSON.parse(process.env.LAB_VERSIONS || "{}");
 const now = () => (BigInt(Date.now()) * 1000000n).toString();
 

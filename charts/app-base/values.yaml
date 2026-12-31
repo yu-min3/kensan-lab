@@ -84,7 +84,6 @@ otel:
   enabled: false
   collector: platform # platform / llmops
   endpoint: "" # 任意の URL は送信制御をアプリ側で管理する場合のみ
-  tracesEndpointEnv: "" # 独自のトレース専用環境変数を読むアプリ向け（/v1/traces まで渡す）
   serviceName: "" # 省略時は Release 名
 
 httproute:
@@ -126,11 +125,13 @@ namespace:
   team: ""
   app: ""
 
+serviceMonitor:
+  enabled: false # /metrics on the named http port
+
 # 本番の新規アプリは Backstage が有効化。既存リリースは個別移行する。
 networkPolicy:
   enabled: false
   ingress: true # false はこの方向を管理しない
   egress: true
   dns: true
-  prometheus: false # ServiceMonitor を使う場合
   agentgateway: false
