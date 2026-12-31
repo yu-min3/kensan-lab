@@ -110,6 +110,8 @@ jobs:
           else
             python3 scripts/render-apps.py
           fi
+      - name: app-base values schema
+        run: bash charts/app-base/tests/schema-render.sh
       - name: app-base network policy
         run: bash charts/app-base/tests/network-policy-render.sh
       - name: app-base DNS lifecycle labels
