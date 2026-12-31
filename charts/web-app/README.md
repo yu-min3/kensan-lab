@@ -20,8 +20,7 @@ telemetry: platform
   adds DNS and public IPv4 TCP 443. Applications enforce HTTPS. Other policies
   can add access. Keep FQDN restrictions and non-HTTP services separate.
 - `agentgateway` requests a projected token and the app listener. The receiver
-  still authorizes the identity. The legacy `agent-runtime` connection uses
-  the platform CA and a namespace-scoped Vault key. Verify it before rollout.
+  still authorizes the identity. Legacy runtime connections are unsupported.
 - A shared volume requires a name. Preserve the bound PV with `volumeName`
   on adoption. Other releases use `claim` and may request a read-only mount.
   Compare PVC specs, UID and data before and after. A single-writer rollout
