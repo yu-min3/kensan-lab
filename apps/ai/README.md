@@ -10,4 +10,4 @@ Build from this directory for linux/amd64 and linux/arm64. Pin the published dig
 
 Use the [standard registration](../../kubernetes/argocd/applications/apps/README.md). The chart creates the namespace. The [sealed files](deploy/resources/notes-and-diagram-sealed.yaml) provide a fixed demo catalogue and a static diagram for the architecture page. The SDK route sends the catalogue in developer instructions on every request. Only package material intended for model access.
 
-The chart allows traffic from the production gateway and outbound DNS, agentgateway (inference and agents) and trace-archive (OTLP). Platform owners also approve the receiving policy and the workload identity. The browser login does not authorize model access.
+The chart allows traffic from the production gateway and outbound DNS, agentgateway (inference and agents) and trace-archive (OTLP). The app agent and evaluation exporter share `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`. Without this endpoint neither exports traces. Platform owners also approve the receiving policy and the workload identity. The browser login does not authorize model access.

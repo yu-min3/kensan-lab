@@ -61,10 +61,18 @@ securityContext:
 ghcrPullSecret:
   enabled: ${{ values.ghcrPullSecretEnabled }}
 
-# Production has a ServiceMonitor. Explore uses a separate gateway and telemetry setup.
+namespace:
+  create: true
+  team: "${{ values.ownerSlug }}"
+  app: "${{ values.name }}"
+
+# Keep /metrics available for the runtime dashboard in both environments.
+serviceMonitor:
+  enabled: true
+
+# Only production uses the shared ingress and egress policy.
 networkPolicy:
   enabled: ${{ values.networkPolicyEnabled }}
-  prometheus: ${{ values.networkPolicyEnabled }}
 
 otel:
   enabled: ${{ values.otelEnabled }}

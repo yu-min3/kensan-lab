@@ -74,7 +74,7 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           env:
             {{- $otel := .Values.otel }}
-            {{- if and $otel.enabled (not $otel.tracesEndpointEnv) }}
+            {{- if and $otel.enabled (ne $otel.collector "llmops") }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ include "app-base.otelEndpoint" . | quote }}
             - name: OTEL_SERVICE_NAME
@@ -83,8 +83,8 @@ spec:
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-            {{- if and $otel.enabled $otel.tracesEndpointEnv }}
-            - name: {{ $otel.tracesEndpointEnv | quote }}
+            {{- if and $otel.enabled (eq $otel.collector "llmops") }}
+            - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
               value: {{ printf "%s/v1/traces" (include "app-base.otelEndpoint" . | trimSuffix "/") | quote }}
             {{- end }}
           livenessProbe:

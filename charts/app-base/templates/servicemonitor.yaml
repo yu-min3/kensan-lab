@@ -1,0 +1,22 @@
+{{- if not (kindIs "bool" .Values.serviceMonitor.enabled) }}
+{{- fail "serviceMonitor.enabled must be a boolean" }}
+{{- end }}
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "app-base.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "app-base.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "app-base.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      # The runtime dashboard uses a one-minute rate window.
+      interval: 15s
+      scrapeTimeout: 10s
+{{- end }}
