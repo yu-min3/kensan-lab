@@ -83,6 +83,22 @@ namespace名はHelmのrelease namespace（Argo Applicationのdestination.namespa
 
 他のrawマニフェストが必要なら3つ目のsourceとして足せる。
 
+## データ用 PVC
+
+| 使い方 | values | チャートの動作 |
+|---|---|---|
+| ステートレス | `pvc.enabled: false`（既定） | data 用 PVC を作成・マウントしない |
+| 新規作成 | `pvc.enabled: true`、`pvc.create: true` | PVC を1件生成し、その claim を data としてマウント |
+| 既存の領域を利用 | `pvc.enabled: true`、`pvc.create: false`、`pvc.name` に既存名 | 参照のみ。容量や削除保護は既存 PVC の定義が管理 |
+
+生成する PVC には Namespace と同じ `Prune=false` と Helm の `keep` を付ける。
+Git から定義を外しても自動 prune されず、Argo CD に差分が残り得る。
+Application の削除時の保持、Namespace 自体の削除、手動削除、バックアップは別に扱う。
+
+claim 名や `nameOverride` を変更してもデータは移らない。既存データを再利用するときは
+同じ Namespace と claim 名を指定し、切替前後で PVC の UID と PV の対応を確認する。
+既存の raw PVC を残したまま同名の PVC を生成しない。
+
 ## 主要 values
 
 全項目と既定値は [`values.yaml`](./values.yaml) を参照。よく上書きするもの:
@@ -93,7 +109,7 @@ namespace名はHelmのrelease namespace（Argo Applicationのdestination.namespa
 | `nameOverride` | Release 名 | リソース名の上書き |
 | `env` | `[]` | `[{name, value}]` でそのまま container env に入る |
 | `resources` | `{}` | requests / limits |
-| `pvc.enabled` / `pvc.create` / `pvc.name` | `false` / `true` / `<release>-data` | `create: false` + `name` で既存 claim に乗る |
+| `pvc.enabled` / `pvc.create` / `pvc.name` | `false` / `true` / `<nameOverride または Release 名>-data` | `create: false` + `name` で既存 claim に乗る |
 | `otel.enabled` | `false` | OTLP endpoint / service name を env で配線（計装自体は app の責任） |
 | `httproute.enabled` / `httproute.hostnames` | `false` / `[]` | Gateway API HTTPRoute（gateway: `gateway-prod` / `istio-system`） |
 | `auth.gatewayOAuth2.enabled` | `false` | gateway 層 Keycloak SSO（ext_authz）。有効化には PE 側 3 点セットが別途必要（`values.yaml` 参照） |

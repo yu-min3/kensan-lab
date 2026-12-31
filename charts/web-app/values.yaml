@@ -1,0 +1,18 @@
+# アプリが書ける項目の全部。型と必須は values.schema.json が検査する。
+name: ""          # 省略時は release 名から app- を除いたもの
+team: ""          # 書いた release が Namespace と pull secret を持つ
+image: {repository: "", tag: "", digest: ""}
+replicas: 1
+command: []
+args: []
+port: 8080
+health: /healthz
+user: 65532       # イメージの実行 UID
+env: {}
+resources: {}
+expose: {hosts: [], identity: false}
+storage: {}       # size で新設 / claim で既存を参照
+connects: {}
+telemetry: ""     # platform / llmops
+metrics: false
+advanced: {}      # 既存の例外。変更時は生成差分をレビューする
