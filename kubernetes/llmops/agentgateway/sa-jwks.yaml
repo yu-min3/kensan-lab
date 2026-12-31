@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab-sa-jwks-fb2b38168b9a
+  namespace: ai-gateway-lab
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+immutable: true
+data:
+  jwks.json: '{"keys": [{"alg": "RS256", "e": "AQAB", "kid": "i8X0JN4j7v-mnYmV3KRPvtqiJ3C4Bsa2ce3uZmk9wyw",
+    "kty": "RSA", "n": "yXONCeUBJDPLtFL7QL0M4hYp4CpfM8gyUOB6AmLDLz_vXOd_V0BEiYeMYvFai21sOQ-QqTe6bCrxtL5wv7AXLYJ0PWgmaLp8351LUS5gt424dfOwAq-TbclaD-KseJ2iyWrBenr-A-sWu72KTjkGdTImxsyhaQvd79Dqms7UfsItzdijhLLpiGCds7CRBTDTZlWAuC9bY2cV3s2EXxLtbw66Icdu2QmMjjAEJtC_dndPiaLZKTQzhjX-1PrPoSxyqELm5DF0RG75sH6p2R0IaWRa8JKdIFXICtka6U6hafBEzCYEL6KsZxh74FS-ZyZR91e4l88mOx9xPI4z4u8oyQ",
+    "use": "sig"}]}'

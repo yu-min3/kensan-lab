@@ -12,6 +12,7 @@ on:
       - "apps/*/deploy/**"
       - "apps/ai/**"
       - "scripts/render-apps.py"
+      - "tests/test_render_apps.py"
       - "scripts/register-app.py"
       - "scripts/deploy-app.sh"
       - "tests/test_register_app.py"
@@ -25,6 +26,7 @@ on:
       - "scripts/explore-*.py"
       - "tests/test_explore_ci_paths.py"
       - "tests/test_keycloak_session_policy.py"
+      - "tests/test_llmops_config.py"
       - "bootstrap/keycloak/setup.sh"
       - ".github/workflows/explore-ci.yml"
       - "scripts/cluster-watch/**"
@@ -41,6 +43,7 @@ on:
       - "apps/*/deploy/**"
       - "apps/ai/**"
       - "scripts/render-apps.py"
+      - "tests/test_render_apps.py"
       - "scripts/register-app.py"
       - "scripts/deploy-app.sh"
       - "tests/test_register_app.py"
@@ -54,6 +57,7 @@ on:
       - "scripts/explore-*.py"
       - "tests/test_explore_ci_paths.py"
       - "tests/test_keycloak_session_policy.py"
+      - "tests/test_llmops_config.py"
       - "bootstrap/keycloak/setup.sh"
       - ".github/workflows/explore-ci.yml"
       - "scripts/cluster-watch/**"
@@ -107,13 +111,16 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: .render-base
           persist-credentials: false
-      - name: app-base (all in-repo releases)
+      - run: python3 tests/test_render_apps.py
+      - name: Application charts (all in-repo releases)
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             python3 scripts/render-apps.py --base .render-base --summary "$GITHUB_STEP_SUMMARY"
           else
             python3 scripts/render-apps.py
           fi
+      - name: app-base values schema
+        run: bash charts/app-base/tests/schema-render.sh
       - name: app-base network policy
         run: bash charts/app-base/tests/network-policy-render.sh
       - name: web-app contract
@@ -124,6 +131,8 @@ jobs:
         run: bash charts/app-base/tests/pod-surface-render.sh
       - name: app-base namespace contract
         run: bash charts/app-base/tests/namespace-render.sh
+      - name: app-base PVC contract
+        run: bash charts/app-base/tests/pvc-render.sh
       # explore の Application 群と demo app。explore-ci が kind を起こす前に、
       # render できないだけの壊れ方はここで落とす (数秒 vs 15 分)
       - name: explore applications (kind root app)
@@ -176,6 +185,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_explore_ci_paths.py
       - run: bash -n bootstrap/keycloak/setup.sh
       - run: python3 -m unittest discover -s tests -p test_keycloak_session_policy.py
+      - run: python3 -m unittest discover -s tests -p test_llmops_config.py
 
   cluster-watch:
     name: Cluster Watch app state

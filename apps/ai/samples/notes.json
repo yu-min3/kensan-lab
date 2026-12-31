@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Claude Code の OTel メトリクス設定（架空の演習）",
+    "source": "samples/telemetry.md",
+    "keywords": ["Claude Code", "OTel", "メトリクス", "OpenTelemetry"],
+    "excerpt": "演習用マシンの送信先は https://telemetry.example.invalid です。起動前にメトリクスの送信先を指定し、検証画面で受信を確認します。演習番号は LAB-42 です。"
+  },
+  {
+    "title": "テスト環境の利用時間（架空の演習）",
+    "source": "samples/schedule.md",
+    "keywords": ["時間", "利用", "停止", "演習"],
+    "excerpt": "演習環境は平日の日本時間10時から16時まで利用できます。演習番号は LAB-73 です。"
+  }
+]
