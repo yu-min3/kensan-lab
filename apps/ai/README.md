@@ -1,6 +1,6 @@
 # AI Playground
 
-This application runs the lab UI and the App Agent loop. The [application values](deploy/values.yaml) select the release, the [app-base chart](../../charts/app-base/README.md) generates both browser routes, and the [platform](../../kubernetes/llmops/README.md) owns model access and evaluation.
+This application runs the lab UI and the App Agent loop. The [application values](deploy/values.yaml) select the release, the [web-app chart](../../charts/web-app/README.md) generates both browser routes, and the [platform](../../kubernetes/llmops/README.md) owns model access and evaluation.
 
 Run `python3 scripts/test_llmops_playground.py` from the repository root with Node 22 and PyYAML installed. Tests use inert adapters and synthetic content. Run `bash apps/ai/check-images.sh` from the repository root to build and probe all three images offline after the build. The images share a synthetic catalogue. Rebuild all three after changing it.
 
