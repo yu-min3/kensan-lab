@@ -75,6 +75,7 @@ jobs:
               "loadButtonEnabled": "false",
               "ghcrPullSecretEnabled": "true",
               "otelEnabled": "true",
+              "networkPolicyEnabled": "true",
               "gatewayName": "gateway-prod",
               "gatewayNamespace": "istio-system",
               "platformRepoUrl": "https://github.com/yu-min3/kensan-lab",
@@ -126,9 +127,29 @@ jobs:
       # rather than on somebody's first deploy.
       - name: Render through charts/app-base
         run: |
-          helm template widget charts/app-base -f /tmp/scaffolded/deploy/values.yaml > /tmp/rendered.yaml
+          helm template widget charts/app-base -n app-widget -f /tmp/scaffolded/deploy/values.yaml > /tmp/rendered.yaml
+          python3 - <<'PY'
+          import pathlib, yaml
+          root = pathlib.Path("/tmp/scaffolded")
+          app = yaml.safe_load((root / ".backstage/kubernetes/argocd/applications/apps/APPDIR/app.yaml").read_text())
+          assert len(app["spec"]["sources"]) == 2
+          assert not list((root / "deploy/resources").glob("*.yaml"))
+          objects = list(yaml.safe_load_all(open("/tmp/rendered.yaml")))
+          ns, = [o["metadata"] for o in objects if o["kind"] == "Namespace"]
+          assert ns["name"] == app["spec"]["destination"]["namespace"] == "app-widget"
+          assert ns["annotations"]["argocd.argoproj.io/sync-options"] == "Prune=false"
+          assert ns["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"
+          monitor, = [o for o in objects if o["kind"] == "ServiceMonitor"]
+          service, = [o for o in objects if o["kind"] == "Service"]
+          assert monitor["metadata"]["namespace"] == ns["name"]
+          assert monitor["spec"]["selector"]["matchLabels"] == service["spec"]["selector"]
+          assert monitor["spec"]["endpoints"][0]["port"] == service["spec"]["ports"][0]["name"]
+          PY
           grep -q 'kind: Deployment' /tmp/rendered.yaml
           grep -q 'kind: HTTPRoute' /tmp/rendered.yaml
+          grep -q 'kind: NetworkPolicy' /tmp/rendered.yaml
+          grep -q 'prometheus-kube-prometheus-prometheus' /tmp/rendered.yaml
+          grep -q 'standalone-collector' /tmp/rendered.yaml
           # The image declares a named USER, so the values must pin the numeric
           # UID or the kubelet refuses to start the container under
           # runAsNonRoot. Cheap to assert, expensive to debug on a cluster.
@@ -196,7 +217,19 @@ jobs:
           assert "10.96.0.50:5000/demo/" in explore_values["imageRepository"]
           assert explore_values["imageTag"] == "pending"
           assert explore_values["ghcrPullSecretEnabled"] == "False"
+          assert production_values["networkPolicyEnabled"] == "True"
+          assert explore_values["networkPolicyEnabled"] == "False"
           assert explore_values["gatewayName"] == "gateway-explore"
+          import subprocess
+          output = subprocess.check_output([
+              "helm", "template", "widget", "charts/app-base", "-n", "app-widget",
+              "-f", "/tmp/scaffolded/deploy/values.yaml", "--set",
+              "networkPolicy.enabled=false,otel.enabled=false,ghcrPullSecret.enabled=false,"
+              "httproute.gateway.name=gateway-explore",
+          ])
+          kinds = [o["kind"] for o in yaml.safe_load_all(output)]
+          assert kinds.count("Namespace") == kinds.count("ServiceMonitor") == 1
+          assert "NetworkPolicy" not in kinds
           assert "gitea-http.gitea.svc.cluster.local" in explore_values["platformRepoUrl"]
           assert "gitea-http.gitea.svc.cluster.local" in explore_values["applicationRepoUrl"]
 

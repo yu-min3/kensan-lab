@@ -167,10 +167,11 @@ spec:
   - from:
     - namespaceSelector:
         matchLabels:
-          kubernetes.io/metadata.name: ai-gateway-demo
+          kubernetes.io/metadata.name: app-ai
       podSelector:
         matchLabels:
-          app: demo
+          app.kubernetes.io/name: ai-playground
+          app.kubernetes.io/instance: app-ai
     ports:
     - port: 8080
       protocol: TCP
@@ -213,10 +214,11 @@ spec:
   - from:
     - namespaceSelector:
         matchLabels:
-          kubernetes.io/metadata.name: ai-gateway-demo
+          kubernetes.io/metadata.name: app-ai
       podSelector:
         matchLabels:
-          app: demo
+          app.kubernetes.io/name: ai-playground
+          app.kubernetes.io/instance: app-ai
     ports:
     - port: 4318
       protocol: TCP

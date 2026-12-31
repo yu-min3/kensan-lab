@@ -243,7 +243,7 @@ ensure_oidc_client() (
   echo "$uuid"
 )
 
-# The shared gateway enforces platform-admin before this native login.
+# Langfuse handles OIDC directly and authorizes organization membership.
 ensure_langfuse() {
   local origin=https://langfuse.platform.yu-min3.com uuid
   uuid=$(ensure_oidc_client langfuse "Langfuse OIDC" "Langfuse native OIDC behind gateway-platform" \
@@ -337,8 +337,6 @@ ensure_oidc_client \
 # 新 protected host を追加するときは `GATEWAY_PROTECTED_HOSTS` に追記して
 # script を再実行する (ensure_oidc_client が既存 client を update する)。
 GATEWAY_PROTECTED_HOSTS=(
-  ai-playground.platform.yu-min3.com
-  langfuse.platform.yu-min3.com
   backstage.platform.yu-min3.com
   prometheus.platform.yu-min3.com
   hubble.platform.yu-min3.com
@@ -351,6 +349,7 @@ GATEWAY_PROTECTED_HOSTS=(
   # gateway-prod 側の protected host (新 kensan、ADR-010 の app 系への拡張)
   kensan.app.yu-min3.com # 本番 host（Phase 7 で legacy から継承, #394）
   kensan.yu-mins.com # kensan アプリの外部公開 (Cloudflare Tunnel → gateway-prod)
+  ai-playground.app.yu-min3.com
   koubou.app.yu-min3.com # 工房のApp入口（LANのみ）
   konro.app.yu-min3.com # konro（作り置き並行調理アプリ、LAN のみ・外部公開なし）
   kensan-markport.app.yu-min3.com # kensan の workspace ビューア（LAN のみ、ADR-023）

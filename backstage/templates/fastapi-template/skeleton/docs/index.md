@@ -6,7 +6,7 @@ ${{ values.description }}
 
 This service was generated from Backstage's FastAPI template. It contains a FastAPI backend, a React frontend, CI workflows, deployment values and this documentation.
 
-The platform owns the shared Helm chart, `charts/app-base`. This repository owns `deploy/values.yaml` and the namespace and ServiceMonitor manifests in `deploy/resources/`. Argo CD combines those sources to deploy the service into `app-${{ values.name }}`.
+The platform owns the shared Helm chart, `charts/app-base`. This repository owns `deploy/values.yaml`. Argo CD combines those sources to deploy the service into `app-${{ values.name }}`.
 
 ## Local Development
 
@@ -71,7 +71,6 @@ app/                         FastAPI backend
 frontend/                    React frontend and Vite configuration
 tests/                       Backend tests
 deploy/values.yaml           Values for the platform's charts/app-base
-deploy/resources/            Namespace and ServiceMonitor manifests
 docs/index.md                TechDocs content
 mkdocs.yml                   TechDocs site configuration
 catalog-info.yaml            Backstage Component and API definitions
@@ -92,7 +91,7 @@ The platform's Gateway-level Istio AuthorizationPolicy delegates authentication 
 
 ## Monitoring and Endpoints
 
-`deploy/resources/servicemonitor.yaml` connects the service's `/metrics` endpoint to Prometheus. The backend exposes `http_requests_total` and `http_request_duration_seconds` for HTTP request counts and latency.
+`serviceMonitor.enabled` in `deploy/values.yaml` connects the service's `/metrics` endpoint to Prometheus. The backend exposes `http_requests_total` and `http_request_duration_seconds` for HTTP request counts and latency.
 
 | Endpoint | Purpose |
 | --- | --- |

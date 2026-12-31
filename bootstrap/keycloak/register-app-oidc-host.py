@@ -3,7 +3,7 @@
 
 Reads the existing admin credential only in process memory. Does not print,
 persist, or put credentials in argv. Does not run the realm-wide bootstrap.
-Default is read-only; --apply appends the approved App or LLMOps callback and web origin only.
+Default is read-only; --apply appends the approved App callback and web origin only.
 """
 import argparse,base64,json,re,subprocess,urllib.parse,urllib.request,uuid
 BASE='https://auth.yu-mins.com'
@@ -11,8 +11,8 @@ CLIENT='istio-gateway-platform'
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--kubeconfig',required=True);p.add_argument('--context',required=True);p.add_argument('--host',required=True);p.add_argument('--apply',action='store_true');a=p.parse_args()
- if a.host not in {'ai-playground.platform.yu-min3.com','langfuse.platform.yu-min3.com'} and not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]*[a-z0-9])?[.]app[.]yu-min3[.]com',a.host):
-  p.error('expected an approved App or LLMOps host')
+ if not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]*[a-z0-9])?[.]app[.]yu-min3[.]com',a.host):
+  p.error('expected an approved App host')
  HOST='https://'+a.host
  password=base64.b64decode(subprocess.run(['kubectl','--kubeconfig',a.kubeconfig,'--context',a.context,'-n','platform-auth-prod','get','secret','keycloak-secret','-o','jsonpath={.data.KEYCLOAK_ADMIN_PASSWORD}'],capture_output=True,check=True).stdout).decode()
  opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))

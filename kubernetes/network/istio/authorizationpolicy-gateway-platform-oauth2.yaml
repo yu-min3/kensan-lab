@@ -37,8 +37,6 @@ spec:
             hosts:
               - prometheus.platform.yu-min3.com
               - hubble.platform.yu-min3.com
-              - ai-playground.platform.yu-min3.com
-              - langfuse.platform.yu-min3.com
               - longhorn.platform.yu-min3.com
               # `.yu-mins.com` (Cloudflare Tunnel 経由) も同じく oauth2-proxy ext_authz を強制
               - prometheus.yu-mins.com

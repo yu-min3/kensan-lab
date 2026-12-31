@@ -1,0 +1,111 @@
+nameOverride: ai-playground
+namespace:
+  create: true
+  environment: production
+  team: yu
+  app: ai
+
+networkPolicy:
+  enabled: true
+  agentgateway: true
+
+otel:
+  enabled: true
+  collector: llmops
+
+image:
+  repository: ghcr.io/yu-min3/ai-playground
+  digest: sha256:8917c8cdc68c5016421fc568b53475c666374e6a0a177babf69559a329fe6095
+ghcrPullSecret:
+  enabled: true
+securityContext:
+  runAsUser: 10001
+automountServiceAccountToken: false
+probes:
+  path: /health
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    cpu: "1"
+    memory: 384Mi
+
+# Only the workload identity is sent to agentgateway.
+extraVolumes:
+  - name: identity
+    projected:
+      sources:
+        - serviceAccountToken:
+            path: token
+            audience: kensan-ai-lab
+            expirationSeconds: 600
+  - name: content
+    secret:
+      secretName: playground-content
+extraVolumeMounts:
+  - name: identity
+    mountPath: /identity
+    readOnly: true
+  - name: content
+    mountPath: /app/notes.json
+    subPath: notes.json
+    readOnly: true
+  - name: content
+    mountPath: /app/architecture.html
+    subPath: architecture.html
+    readOnly: true
+
+httproute:
+  enabled: true
+  gateway:
+    sectionName: https
+  hostnames:
+    - ai-playground.app.yu-min3.com
+  filters:
+    - type: RequestHeaderModifier
+      requestHeaderModifier:
+        remove:
+          - authorization
+          - x-auth-request-access-token
+          - x-auth-request-user
+          - x-auth-request-email
+          - x-auth-request-groups
+auth:
+  gatewayOAuth2:
+    enabled: true
+
+env:
+  - name: DEMO_PORT
+    value: "8080"
+  - name: LAB_VERSIONS
+    value: |-
+      {
+        "app": {
+          "harness.version": "8490abf81f56f1de673f1248412970d7b03a1ff651d87a9c7c4eb7c9ea176086",
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
+          "notes.version": "4aede0ddf835725ae180e378715a92b19bab276c7d6742030b4167f901310117",
+          "release": "297bd3a89f9e3718a965ed2e39daeabc179583ffc828b8cff515d382787ac58e"
+        },
+        "general": {
+          "harness.version": "0cf50eddfb05daedbfa91d04f5d75d7f727750139ded245fde2143e471980a3f",
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
+          "notes.version": "4aede0ddf835725ae180e378715a92b19bab276c7d6742030b4167f901310117",
+          "release": "684641195b31ede8098a5e7d843de8359360aebbe761eb51c04f65b40317dfe1"
+        },
+        "model": {
+          "harness.version": "a873a4005cf042f71542c47184bf92fa4b9390ac8ce102f9c691e344d4127441",
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
+          "release": "e337c23807c6148506820dab7853f19df5b96f1b564145d433a8f6dd72aa8514"
+        },
+        "sdk": {
+          "harness.version": "21cdc3388e97c46e23936f84cddba6206543b621d07cae5daa862e642aeaa846",
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
+          "release": "af476e05b94ea8743c6dfad489f0c9d335caa981920c8d246dd2dbb1d1b83fcb"
+        },
+        "codex": {
+          "harness.version": "c204eca209630d989c772c82d54fe3f59cf39bb2ac333478e895a851cb3786fd",
+          "gateway.version": "d4556a411e19fb1a79838411d8272774d3f2d94ab7e6e0bf7c115d74d20deac5",
+          "release": "4cc327723953cff464ee6bec08655f8f2b64d3018bac278ff9c62dcf076c7960"
+        }
+      }
