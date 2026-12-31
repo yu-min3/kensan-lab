@@ -26,7 +26,7 @@ kensan-lab platform が application に提供する汎用デプロイ chart。
 
 ## 使い方
 
-ArgoCD の **multi-source** で参照する。chart 本体（このディレクトリ）を source 1、app 固有の `values.yaml` を `$values` ref で渡す。実例は `kubernetes/argocd/applications/apps/app-canary/app.yaml`（CR）と `kubernetes/apps/app-canary/values.yaml`（values）。
+ArgoCD の **multi-source** で参照する。chart 本体（このディレクトリ）を source 1、app 固有の `values.yaml` を `$values` ref で渡す。実例は [kind の Application](../../environments/kind/applications/templates/demo-app.yaml) と [values](../../environments/kind/values/demo-app.yaml)。
 
 ```yaml
 sources:
@@ -34,9 +34,9 @@ sources:
     targetRevision: main
     path: charts/app-base
     helm:
-      releaseName: app-<name>
+      releaseName: app-demo
       valueFiles:
-        - $values/kubernetes/apps/app-<name>/values.yaml
+        - $values/environments/kind/values/demo-app.yaml
   - repoURL: https://github.com/yu-min3/kensan-lab
     targetRevision: main
     ref: values

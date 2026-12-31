@@ -13,23 +13,13 @@ Offline-generated FastAPI source for the existing kensan-lab repository. This ge
 
 The image owns `/api/release`; `/api/marker` stores a bounded marker in the retained canary-data PVC. Local tests use a temporary data directory.
 
-Run `make test` or `make build` locally. Initial private image publication needs separate review of the exact source SHA, tag and new-package approval. Later images use the independently gated image workflow, and GitOps values pin its verified digest. Generation performs no publication or deployment.
+Run `make test` or `make build` locally. Initial private image publication needs separate review of the exact source SHA, tag and new-package approval. Image publishing uses the independently gated image workflow. Generation performs no publication or deployment.
 
-## Fixed deployment and credential references
+## Retained storage
 
-| Item | Fixed reference |
-|---|---|
-| Namespace / Argo Application | app-canary / app-canary |
-| Service / ServiceAccount | canary / canary |
-| Container / Service port | 8000 / 8000 |
-| Internal user path | /api/release (initial v1, reviewed source change v2) |
-| Image package | ghcr.io/yu-min3/kensan-lab/canary |
-| Namespace-local image pull Secret | app-canary/ghcr-pull-secret |
-| ExternalSecret store | ClusterSecretStore vault-backend |
-| Existing Vault reference | ghcr/pull-token, property dockerconfigjson |
-| PVC | app-canary/canary-data (Longhorn, 1Gi, Prune=false) |
-
-The existing app-base chart creates the namespace-local ExternalSecret and binds the resulting pull Secret to the canary ServiceAccount. Review the existing Vault reference and the token's access to the private canary package before deployment. Do not copy a Secret from another namespace, print credential contents, or create new Vault privileges as part of generation.
+The cluster keeps the app-canary namespace and its canary-data PVC. The Argo CD
+Application tracks only those two objects. There is no live service or image
+pull credential. The source, package and isolated CI remain available.
 
 ## Initial private-package review
 
