@@ -68,7 +68,7 @@ spec:
           defaultMode: 0440
       - name: issuer
         configMap:
-          name: lab-sa-jwks
+          name: lab-sa-jwks-fb2b38168b9a
 ---
 apiVersion: v1
 kind: Service
