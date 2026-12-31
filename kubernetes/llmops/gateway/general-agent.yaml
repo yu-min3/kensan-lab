@@ -25,52 +25,17 @@ spec:
         fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
-      initContainers:
-      - name: dependencies
-        image: python:3.12-slim
-        securityContext: &id001
+      containers:
+      - name: agent
+        image: ghcr.io/yu-min3/agno-general@sha256:b46045f2d95ed25cfe8a3a5c5eb439268f137f32276f7db11bdd652f08fc8aa6
+        securityContext:
           allowPrivilegeEscalation: false
           capabilities:
             drop:
             - ALL
-        command:
-        - python
-        - -m
-        - pip
-        - install
-        - --disable-pip-version-check
-        - --no-cache-dir
-        - '--only-binary=:all:'
-        - --target=/deps
-        - -r
-        - /app/requirements.txt
-        volumeMounts:
-        - name: code
-          mountPath: /app
-          readOnly: true
-        - name: deps
-          mountPath: /deps
-      containers:
-      - name: agent
-        image: python:3.12-slim
-        securityContext: *id001
-        command:
-        - python
-        - -m
-        - uvicorn
-        - server:app
-        - --app-dir
-        - /app
-        - --host
-        - 0.0.0.0
-        - --port
-        - '8000'
-        - --no-access-log
         env:
         - name: HOME
           value: /tmp
-        - name: PYTHONPATH
-          value: /deps
         - name: AGNO_TELEMETRY
           value: 'false'
         - name: OTEL_EXPORTER_OTLP_ENDPOINT
@@ -94,23 +59,12 @@ spec:
             cpu: '1'
             memory: 768Mi
         volumeMounts:
-        - name: code
-          mountPath: /app
-          readOnly: true
-        - name: deps
-          mountPath: /deps
-          readOnly: true
         - name: state
           mountPath: /state
         - name: identity
           mountPath: /identity
           readOnly: true
       volumes:
-      - name: code
-        configMap:
-          name: agno-code-h984h8h9mb
-      - name: deps
-        emptyDir: {}
       - name: state
         persistentVolumeClaim:
           claimName: general-sessions
@@ -121,6 +75,8 @@ spec:
               audience: kensan-ai-lab
               expirationSeconds: 600
               path: token
+      imagePullSecrets:
+      - name: ghcr-pull-secret
 ---
 apiVersion: v1
 kind: Service
