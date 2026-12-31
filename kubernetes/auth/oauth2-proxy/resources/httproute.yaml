@@ -24,7 +24,6 @@ spec:
     - "backstage.platform.yu-min3.com"
     - "prometheus.platform.yu-min3.com"
     - "hubble.platform.yu-min3.com"
-    - "ai-playground.platform.yu-min3.com"
     - "longhorn.platform.yu-min3.com"
     # Cloudflare Tunnel 経由 (`*.yu-mins.com`) — oauth2-proxy が host ごとに
     # callback URL を組み立てるため、ここでも `/oauth2/*` を受ける必要がある。

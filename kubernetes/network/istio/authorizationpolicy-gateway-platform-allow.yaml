@@ -77,7 +77,6 @@ spec:
         - operation:
             hosts:
               - hubble.platform.yu-min3.com
-              - ai-playground.platform.yu-min3.com
               - longhorn.platform.yu-min3.com
               - longhorn.yu-mins.com
       when:
