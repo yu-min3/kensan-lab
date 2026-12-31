@@ -8,7 +8,8 @@ New in-repo apps keep deployment files beside their code under `apps/<name>/depl
 ## Existing layout
 
 - [Kensan and Markport](../../apps/kensan/deploy/) use the shared web-app chart.
-- `app-konro/` — the konro app (`app-konro` namespace)
+- [Konro](../../apps/konro/deploy/) uses web-app with a single-writer PVC.
+- `app-canary/` keeps the legacy chart.
 
 Each application follows the `app-{name}` flat namespace convention with the
 three-axis labels; the Argo CD `Application` CRs that deploy them are in

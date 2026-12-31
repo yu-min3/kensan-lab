@@ -1,0 +1,19 @@
+team: yu
+image:
+  repository: ghcr.io/yu-min3/konro
+  tag: v0.13.1
+env:
+  TZ: Asia/Tokyo
+  KONRO_AI_BACKEND: responses
+expose:
+  hosts: [konro]
+connects:
+  web: true
+  agentgateway: true
+storage:
+  name: konro-data
+  size: 1Gi
+  path: /data
+resources:
+  requests: {cpu: 25m, memory: 32Mi}
+  limits: {memory: 128Mi}
