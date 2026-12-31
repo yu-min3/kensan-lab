@@ -1,7 +1,7 @@
 team: yu
 image:
   repository: ghcr.io/yu-min3/konro
-  tag: v0.13.0
+  tag: v0.13.1
 env:
   TZ: Asia/Tokyo
   KONRO_AI_BACKEND: responses
