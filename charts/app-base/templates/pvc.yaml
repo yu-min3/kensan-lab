@@ -1,8 +1,14 @@
+{{- if not (and (kindIs "bool" .Values.pvc.enabled) (kindIs "bool" .Values.pvc.create)) }}
+{{- fail "pvc.enabled and pvc.create must be booleans" }}
+{{- end }}
 {{- if and .Values.pvc.enabled .Values.pvc.create }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ include "app-base.pvcName" . }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+    helm.sh/resource-policy: keep
   labels:
     {{- include "app-base.labels" . | nindent 4 }}
 spec:

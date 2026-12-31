@@ -164,7 +164,8 @@ func TestURLSchemeCompletion(t *testing.T) {
 		{"www.sirogohan.com/recipe/oyakodon/", "https://www.sirogohan.com/recipe/oyakodon/"},
 		{" example.org/recipe?a=1#step ", "https://example.org/recipe?a=1"},
 		{"//example.org/recipe", "https://example.org/recipe"},
-		{"http://example.org/recipe", "http://example.org/recipe"},
+		{"http://example.org/recipe", "https://example.org/recipe"},
+		{"http://example.org:80/recipe?q=x#step", "https://example.org/recipe?q=x"},
 		{"https://example.org/recipe", "https://example.org/recipe"},
 		{"example.org:443/recipe", "https://example.org:443/recipe"},
 	} {
@@ -175,7 +176,7 @@ func TestURLSchemeCompletion(t *testing.T) {
 			}
 		})
 	}
-	for _, in := range []string{"", "javascript:alert(1)", "file:///etc/passwd", "user:pw@example.org", "example.org:8080/recipe"} {
+	for _, in := range []string{"", "javascript:alert(1)", "file:///etc/passwd", "user:pw@example.org", "example.org:8080/recipe", "https://example.org:80/recipe"} {
 		if _, err := validURL(in); err == nil {
 			t.Errorf("accepted %q", in)
 		}
