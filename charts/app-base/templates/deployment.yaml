@@ -73,14 +73,19 @@ spec:
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           env:
-            {{- if .Values.otel.enabled }}
+            {{- $otel := .Values.otel }}
+            {{- if and $otel.enabled (not $otel.tracesEndpointEnv) }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: {{ .Values.otel.endpoint | quote }}
+              value: {{ include "app-base.otelEndpoint" . | quote }}
             - name: OTEL_SERVICE_NAME
-              value: {{ .Values.otel.serviceName | default (include "app-base.name" .) | quote }}
+              value: {{ $otel.serviceName | default (include "app-base.name" .) | quote }}
             {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if and $otel.enabled $otel.tracesEndpointEnv }}
+            - name: {{ $otel.tracesEndpointEnv | quote }}
+              value: {{ printf "%s/v1/traces" (include "app-base.otelEndpoint" . | trimSuffix "/") | quote }}
             {{- end }}
           livenessProbe:
             httpGet:

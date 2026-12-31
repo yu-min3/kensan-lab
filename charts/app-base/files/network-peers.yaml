@@ -1,0 +1,26 @@
+# Same OTLP port, separate trust boundaries. Keep the Service and its Pod selector together.
+collectors:
+  platform:
+    service: otel-collector-opentelemetry-collector
+    namespace: monitoring
+    labels:
+      app.kubernetes.io/name: opentelemetry-collector
+      app.kubernetes.io/instance: otel-collector
+      component: standalone-collector
+    port: 4318
+  llmops:
+    service: trace-archive
+    namespace: ai-gateway-lab
+    labels:
+      app: trace-archive
+    port: 4318
+agentgateway:
+  namespace: ai-gateway-lab
+  labels:
+    app: ai-router
+  port: 8080
+prometheus:
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/instance: prometheus-kube-prometheus-prometheus

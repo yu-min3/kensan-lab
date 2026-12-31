@@ -7,9 +7,12 @@ namespace:
 
 networkPolicy:
   enabled: true
-  egress:
-    agentgateway: true
-    traceArchive: true
+  agentgateway: true
+
+otel:
+  enabled: true
+  collector: llmops
+  tracesEndpointEnv: APP_OTLP_HTTP
 
 image:
   repository: ghcr.io/yu-min3/ai-playground
@@ -107,5 +110,3 @@ env:
           "release": "e8aa34074e1e344afa25f06bd486c4315ae41cd3ff7c4c3c3e75cf194aae8d26"
         }
       }
-  - name: APP_OTLP_HTTP
-    value: http://trace-archive.ai-gateway-lab:4318/v1/traces

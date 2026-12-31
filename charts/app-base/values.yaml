@@ -82,7 +82,9 @@ pvc:
 # OTel 環境変数の配線（計装自体は app の責任）
 otel:
   enabled: false
-  endpoint: http://otel-collector-opentelemetry-collector.monitoring:4318
+  collector: platform # platform / llmops
+  endpoint: "" # 任意の URL は送信制御をアプリ側で管理する場合のみ
+  tracesEndpointEnv: "" # 独自のトレース専用環境変数を読むアプリ向け（/v1/traces まで渡す）
   serviceName: "" # 省略時は Release 名
 
 httproute:
@@ -124,9 +126,11 @@ namespace:
   team: ""
   app: ""
 
-# gateway-prod から Web への着信と DNS のみを基本とする。個別の通信制御を持つアプリは既定のまま。
+# 本番の新規アプリは Backstage が有効化。既存リリースは個別移行する。
 networkPolicy:
   enabled: false
-  egress:
-    agentgateway: false
-    traceArchive: false
+  ingress: true # false はこの方向を管理しない
+  egress: true
+  dns: true
+  prometheus: false # ServiceMonitor を使う場合
+  agentgateway: false

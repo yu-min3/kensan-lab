@@ -61,6 +61,11 @@ securityContext:
 ghcrPullSecret:
   enabled: ${{ values.ghcrPullSecretEnabled }}
 
+# Production has a ServiceMonitor. Explore uses a separate gateway and telemetry setup.
+networkPolicy:
+  enabled: ${{ values.networkPolicyEnabled }}
+  prometheus: ${{ values.networkPolicyEnabled }}
+
 otel:
   enabled: ${{ values.otelEnabled }}
   serviceName: ${{ values.name }}

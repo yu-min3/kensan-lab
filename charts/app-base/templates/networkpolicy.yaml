@@ -1,8 +1,40 @@
-{{- $policy := .Values.networkPolicy -}}
-{{- range $flag := list $policy.enabled $policy.egress.agentgateway $policy.egress.traceArchive -}}
-{{- if not (kindIs "bool" $flag) }}{{ fail "networkPolicy flags must be booleans" }}{{ end -}}
+{{- define "app-base.peer" -}}
+namespaceSelector:
+  matchLabels:
+    kubernetes.io/metadata.name: {{ required "missing peer namespace" .namespace }}
+podSelector:
+  matchLabels:
+    {{- required "missing peer labels" .labels | toYaml | nindent 4 }}
 {{- end -}}
-{{- if $policy.enabled }}
+
+{{- $p := .Values.networkPolicy -}}
+{{- range $key := keys $p }}
+  {{- if not (has $key (list "enabled" "ingress" "egress" "dns" "agentgateway" "prometheus")) }}
+    {{- fail (printf "unknown networkPolicy.%s" $key) }}
+  {{- end }}
+{{- end }}
+{{- range $flag := list $p.enabled $p.ingress $p.egress $p.dns $p.agentgateway $p.prometheus }}
+  {{- if not (kindIs "bool" $flag) }}{{ fail "networkPolicy flags must be booleans" }}{{ end }}
+{{- end }}
+{{- if $p.enabled }}
+{{- $peers := .Files.Get "files/network-peers.yaml" | fromYaml }}
+{{- $route := .Values.httproute }}
+{{- $otel := .Values.otel }}
+{{- if not (and (kindIs "bool" $route.enabled) (kindIs "bool" $otel.enabled)) }}
+  {{- fail "httproute.enabled and otel.enabled must be booleans" }}
+{{- end }}
+{{- if not (or $p.ingress $p.egress) }}{{ fail "select at least one networkPolicy direction" }}{{ end }}
+{{- if and $p.prometheus (not $p.ingress) }}{{ fail "prometheus requires managed ingress" }}{{ end }}
+{{- if and $p.agentgateway (not $p.egress) }}{{ fail "agentgateway requires managed egress" }}{{ end }}
+{{- if and $p.ingress $route.enabled (or (ne $route.gateway.namespace "istio-system") (ne $route.gateway.name "gateway-prod")) }}
+  {{- fail "custom gateway requires app-managed ingress" }}
+{{- end }}
+{{- if and $p.egress (not $p.dns) (or $p.agentgateway $otel.enabled) }}
+  {{- fail "managed agentgateway and OTel destinations require DNS" }}
+{{- end }}
+{{- if and $p.egress $otel.enabled $otel.endpoint }}
+  {{- fail "custom otel.endpoint requires app-managed egress" }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -14,43 +46,48 @@ spec:
   podSelector:
     matchLabels:
       {{- include "app-base.selectorLabels" . | nindent 6 }}
-  policyTypes: [Ingress, Egress]
+  policyTypes:
+    {{- if $p.ingress }}
+    - Ingress
+    {{- end }}
+    {{- if $p.egress }}
+    - Egress
+    {{- end }}
+  {{- if and $p.ingress (or $route.enabled $p.prometheus) }}
   ingress:
     - from:
+        {{- if $route.enabled }}
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: istio-system
+              kubernetes.io/metadata.name: {{ $route.gateway.namespace }}
           podSelector:
             matchLabels:
-              gateway.networking.k8s.io/gateway-name: gateway-prod
+              gateway.networking.k8s.io/gateway-name: {{ $route.gateway.name }}
+        {{- end }}
+        {{- if $p.prometheus }}
+        - {{ include "app-base.peer" $peers.prometheus | nindent 10 | trim }}
+        {{- end }}
       ports:
         - port: {{ .Values.ports.http }}
           protocol: TCP
+  {{- end }}
+  {{- if and $p.egress (or $p.dns $p.agentgateway $otel.enabled) }}
   egress:
-    {{- if $policy.egress.agentgateway }}
+    {{- $targets := list }}
+    {{- if $p.agentgateway }}
+      {{- $targets = append $targets $peers.agentgateway }}
+    {{- end }}
+    {{- if $otel.enabled }}
+      {{- $targets = append $targets (index $peers.collectors $otel.collector) }}
+    {{- end }}
+    {{- range $target := $targets }}
     - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: ai-gateway-lab
-          podSelector:
-            matchLabels:
-              app: ai-router
+        - {{ include "app-base.peer" $target | nindent 10 | trim }}
       ports:
-        - port: 8080
+        - port: {{ required "missing peer port" $target.port }}
           protocol: TCP
     {{- end }}
-    {{- if $policy.egress.traceArchive }}
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: ai-gateway-lab
-          podSelector:
-            matchLabels:
-              app: trace-archive
-      ports:
-        - port: 4318
-          protocol: TCP
-    {{- end }}
+    {{- if $p.dns }}
     - to:
         - namespaceSelector:
             matchLabels:
@@ -63,4 +100,6 @@ spec:
           protocol: UDP
         - port: 53
           protocol: TCP
+    {{- end }}
+  {{- end }}
 {{- end }}

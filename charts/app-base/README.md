@@ -44,19 +44,27 @@ sources:
 
 ## アプリの通信制御
 
-`networkPolicy.enabled: true` で、同じリリースの Pod に `gateway-prod` からの Web 着信（`ports.http`）と kube-dns への名前解決（TCP・UDP 53）を許可する。Namespace の後、Deployment の前に同期する（sync-wave -1）。
+本番の Backstage 雛形では新規アプリに `networkPolicy.enabled` と `networkPolicy.prometheus` を設定する。
+既存リリースと Explore には自動適用しない。対象は同じリリースの name と instance が一致する Pod。
+Namespace（wave -2）、ポリシー（-1）、Deployment の順に同期する。
 
-```yaml
-networkPolicy:
-  enabled: true
-  egress:
-    agentgateway: true
-    traceArchive: true
-```
+| 入力 | 生成する許可 |
+|---|---|
+| `httproute.enabled` | gateway-prod の Pod から ports.http への受信。非公開なら生成しない |
+| `networkPolicy.prometheus` | 監視 Pod から同じ HTTP ポートへの受信。パスの制限はない |
+| `networkPolicy.dns` | kube-dns への UDP と TCP 53。既定は有効。共通の送信制御で OTel または agentgateway を使う場合は必須 |
+| `otel.enabled` | 選択した Collector だけに OTLP/HTTP を送信 |
+| `networkPolicy.agentgateway` | ai-router のアプリ用リスナーへの送信。受信側の許可と認証は別に必要 |
 
-発信先は個別に選ぶ。どちらも既定は無効。`agentgateway` は ai-router の TCP 8080、`traceArchive` は trace-archive の OTLP/HTTP（TCP 4318）を許可する。接続先の受信許可とワークロード認証は基盤側で設定する。
+[接続先の定義](files/network-peers.yaml) はチャートで管理する。OTel は共有の `platform` が既定。
+[Playground](../../apps/ai/deploy/values.yaml) は `llmops` を選ぶ。`otel.tracesEndpointEnv` を指定すると
+標準の環境変数の代わりに指定した変数へ /v1/traces 付きの URL を設定する。
 
-複数の NetworkPolicy が同じ Pod に適用されると許可範囲が合算される。独自の通信制御を持つアプリは `networkPolicy.enabled` を既定の false に保つ。
+受信か送信をアプリ側で管理する場合は `networkPolicy.ingress` または `networkPolicy.egress` を false にする。
+**false の方向は制限しない。** 管理対象の方向に許可ルールがなければその方向を隔離する。
+別の Gateway や任意の `otel.endpoint` を使う場合は該当方向をアプリ側で管理する。
+外部 Web、LAN、固有ドメイン等にはアプリの resources/ で追加ルールを定義する。
+複数のポリシーの許可は合算される。追加ルールで既存の許可を狭めることはできない。
 
 ## App専用namespaceの生成
 

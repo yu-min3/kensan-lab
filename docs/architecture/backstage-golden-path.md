@@ -57,7 +57,7 @@ Review checklist is short by construction — the CR is generated, scoped to `ap
 Argo CD renders the platform's `app-base` chart with the app's values and syncs the additional resources. The generated manifests already integrate the platform:
 
 - **Ingress + SSO** — HTTPRoute attaches to the shared Gateway; OIDC is enforced at the edge (oauth2-proxy ext_authz), so the app trusts authenticated headers and implements no login.
-- **Zero-trust defaults** — the namespace baseline (default-deny NetworkPolicy, PSA, Istio mTLS) applies without app-side configuration; review any additional access required by the workload.
+- **Network access** — for new production apps the chart restricts inbound HTTP to the production gateway and Prometheus. Outbound rules allow DNS and the selected telemetry collector. Review additional dependencies before deploying. Explore keeps its own network setup.
 - **Observability** — a ServiceMonitor is included; telemetry goes to the central OTel Collector ([integration guide](../runbooks/observability-integration.md)).
 
 ### 5. Iterate

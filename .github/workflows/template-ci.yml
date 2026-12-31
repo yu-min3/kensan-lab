@@ -75,6 +75,7 @@ jobs:
               "loadButtonEnabled": "false",
               "ghcrPullSecretEnabled": "true",
               "otelEnabled": "true",
+              "networkPolicyEnabled": "true",
               "gatewayName": "gateway-prod",
               "gatewayNamespace": "istio-system",
               "platformRepoUrl": "https://github.com/yu-min3/kensan-lab",
@@ -129,6 +130,9 @@ jobs:
           helm template widget charts/app-base -f /tmp/scaffolded/deploy/values.yaml > /tmp/rendered.yaml
           grep -q 'kind: Deployment' /tmp/rendered.yaml
           grep -q 'kind: HTTPRoute' /tmp/rendered.yaml
+          grep -q 'kind: NetworkPolicy' /tmp/rendered.yaml
+          grep -q 'prometheus-kube-prometheus-prometheus' /tmp/rendered.yaml
+          grep -q 'standalone-collector' /tmp/rendered.yaml
           # The image declares a named USER, so the values must pin the numeric
           # UID or the kubelet refuses to start the container under
           # runAsNonRoot. Cheap to assert, expensive to debug on a cluster.
@@ -196,6 +200,8 @@ jobs:
           assert "10.96.0.50:5000/demo/" in explore_values["imageRepository"]
           assert explore_values["imageTag"] == "pending"
           assert explore_values["ghcrPullSecretEnabled"] == "False"
+          assert production_values["networkPolicyEnabled"] == "True"
+          assert explore_values["networkPolicyEnabled"] == "False"
           assert explore_values["gatewayName"] == "gateway-explore"
           assert "gitea-http.gitea.svc.cluster.local" in explore_values["platformRepoUrl"]
           assert "gitea-http.gitea.svc.cluster.local" in explore_values["applicationRepoUrl"]
