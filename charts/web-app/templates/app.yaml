@@ -1,7 +1,6 @@
 {{- $v := .Values }}{{- $name := include "app.name" . }}
 {{- $p := include "app.platform" . | fromYaml }}
 {{- $private := hasPrefix $p.pullSecret.prefix $v.image.repository }}
-{{- $runtime := index $v.connects "agent-runtime" }}
 {{- if and $v.storage.size (not $v.storage.shared) (gt (int $v.replicas) 1) }}
   {{- fail "single-writer storage requires one replica" }}
 {{- end }}
@@ -12,7 +11,7 @@
   {{- fail "openIngress cannot be combined with published endpoints" }}
 {{- end }}
 {{- range $key, $_ := $v.env }}
-  {{- if or (hasPrefix "OTEL_EXPORTER_OTLP_" $key) (eq $key "OTEL_SERVICE_NAME") (and $runtime (hasPrefix $runtime.envPrefix $key)) }}
+  {{- if or (hasPrefix "OTEL_EXPORTER_OTLP_" $key) (eq $key "OTEL_SERVICE_NAME") }}
     {{- fail (printf "reserved environment variable: %s" $key) }}
   {{- end }}
 {{- end }}
@@ -147,24 +146,5 @@ spec:
       backendRefs: [{name: {{ $name }}, port: {{ $v.port }}}]
     {{- end }}
 {{- end }}
-{{- end }}
-{{- if $runtime }}
-{{- $cred := (index $p.connections "agent-runtime").credentials }}
----
-apiVersion: v1
-kind: ConfigMap
-metadata: {name: agent-runtime-ca}
-data:
-  ca.crt: | {{- .Files.Get "files/agent-runtime-ca.crt" | nindent 4 }}
----
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata: {name: agent-runtime-credentials, annotations: {argocd.argoproj.io/sync-wave: "-1"}}
-spec:
-  refreshInterval: 1h
-  secretStoreRef: {name: vault-backend, kind: ClusterSecretStore}
-  target: {name: agent-runtime-credentials, creationPolicy: Owner}
-  data:
-    - {secretKey: {{ $cred.property }}, remoteRef: {key: {{ .Release.Namespace }}/{{ $cred.vaultKey }}, property: {{ $cred.property }}}}
 {{- end }}
 {{ include "app.networkPolicy" . }}

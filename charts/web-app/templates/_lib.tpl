@@ -50,7 +50,7 @@ containers:
     args: {{- toYaml . | nindent 6 }}
     {{- end }}
     securityContext: {{- include "app.containerSecurity" (int64 $v.user) | nindent 6 }}
-    {{- if or $v.env $v.telemetry (index $c "agent-runtime") }}
+    {{- if or $v.env $v.telemetry }}
     env:
       {{- range $k, $val := $v.env }}
       - {name: {{ $k }}, value: {{ $val | quote }}}
@@ -64,16 +64,6 @@ containers:
       - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "{{ $url }}"}
       - {name: OTEL_SERVICE_NAME, value: "{{ include "app.name" $root }}"}
       {{- end }}{{- end }}
-      {{- with index $c "agent-runtime" }}
-      {{- $def := index $p.connections "agent-runtime" }}
-      {{- $pre := .envPrefix }}
-      {{- range $k, $val := $def.env }}
-      - {name: {{ $pre }}{{ $k }}, value: "{{ $val }}"}
-      {{- end }}
-      - {name: {{ $pre }}CLIENT_ID, value: "{{ include "app.owner" $root }}-agent-runtime"}
-      - {name: {{ $pre }}CA_FILE, value: "{{ $def.credentials.mountPath }}/ca.crt"}
-      - {name: {{ $pre }}CLIENT_SECRET_FILE, value: "{{ $def.credentials.mountPath }}/{{ $def.credentials.property }}"}
-      {{- end }}
     {{- end }}
     ports:
       - {name: http, containerPort: {{ $v.port }}}
@@ -84,7 +74,7 @@ containers:
     {{- with $v.resources }}
     resources: {{- toYaml . | nindent 6 }}
     {{- end }}
-    {{- if or $st $c.agentgateway (index $c "agent-runtime") $adv.volumeMounts }}
+    {{- if or $st $c.agentgateway $adv.volumeMounts }}
     volumeMounts:
       {{- if $st }}
       - {name: data, mountPath: {{ $st.path | quote }}, readOnly: {{ $st.readOnly | default false }}}
@@ -92,12 +82,9 @@ containers:
       {{- if $c.agentgateway }}
       - {name: identity, mountPath: {{ $p.connections.agentgateway.identity.mountPath }}, readOnly: true}
       {{- end }}
-      {{- if index $c "agent-runtime" }}
-      - {name: agent-runtime, mountPath: {{ (index $p.connections "agent-runtime").credentials.mountPath }}, readOnly: true}
-      {{- end }}
       {{- with $adv.volumeMounts }}{{- toYaml . | nindent 6 }}{{- end }}
     {{- end }}
-{{- if or $st $c.agentgateway (index $c "agent-runtime") $adv.volumes }}
+{{- if or $st $c.agentgateway $adv.volumes }}
 volumes:
   {{- if $st }}
   - name: data
@@ -109,26 +96,14 @@ volumes:
       sources:
         - serviceAccountToken: {path: token, audience: {{ $p.connections.agentgateway.identity.audience }}, expirationSeconds: 600}
   {{- end }}
-  {{- if index $c "agent-runtime" }}
-  - name: agent-runtime
-    projected:
-      defaultMode: 0440
-      sources:
-        - configMap: {name: agent-runtime-ca}
-        - secret: {name: agent-runtime-credentials}
-  {{- end }}
   {{- with $adv.volumes }}{{- toYaml . | nindent 2 }}{{- end }}
 {{- end }}
 
 {{- end }}
 
 {{- define "app.peer" -}}
-{{- if .cidr -}}
-- ipBlock: {cidr: {{ .cidr }}}
-{{- else -}}
 - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .namespace }}}}
   podSelector: {matchLabels: {{ toJson .labels }}}
-{{- end -}}
 {{- end }}
 
 {{- /* 実行主体ごとに1件。許可はすべて宣言から導く */ -}}
