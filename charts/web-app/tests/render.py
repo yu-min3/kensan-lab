@@ -63,6 +63,7 @@ class Contract(unittest.TestCase):
         result = render(storage={"name": "workspace", "volumeName": "bound-pv", "size": "10Gi",
                                  "path": "/data", "shared": True})
         pvc = result["PersistentVolumeClaim"][0]
+        self.assertNotIn("strategy", result["Deployment"][0]["spec"])
         self.assertEqual(pvc["metadata"]["name"], "workspace")
         self.assertEqual(pvc["spec"]["volumeName"], "bound-pv")
         self.assertEqual(pvc["spec"]["accessModes"], ["ReadWriteMany"])
@@ -76,7 +77,7 @@ class Contract(unittest.TestCase):
         result = render(storage={"size": "1Gi", "path": "/data"}, advanced={"openIngress": True})
         self.assertEqual(net(result)["policyTypes"], ["Egress"])
         self.assertEqual(net(result)["egress"], [])
-        self.assertEqual(result["Deployment"][0]["spec"]["strategy"]["rollingUpdate"]["maxSurge"], 0)
+        self.assertEqual(result["Deployment"][0]["spec"]["strategy"], {"type": "Recreate"})
 
     def test_gateway_without_legacy_credentials(self):
         result = render(connects={"agentgateway": True})

@@ -23,7 +23,7 @@ telemetry: platform
   still authorizes the identity. Legacy runtime connections are unsupported.
 - A shared volume requires a name. Preserve the bound PV with `volumeName`
   on adoption. Other releases use `claim` and may request a read-only mount.
-  Compare PVC specs, UID and data before and after. A single-writer rollout
+  Compare PVC specs, UID and data before and after. A single-writer rollout uses `Recreate`. It
   stops the old replica first and may briefly interrupt service.
 - Review every `advanced` change. The existing viewer needs initialization,
   scratch volumes, a sysctl and a host rewrite. A private observer can require

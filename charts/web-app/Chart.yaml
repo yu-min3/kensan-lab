@@ -2,4 +2,4 @@ apiVersion: v2
 name: web-app
 description: HTTP application with platform-managed routing, storage and service connections
 type: application
-version: 0.2.0
+version: 0.2.1

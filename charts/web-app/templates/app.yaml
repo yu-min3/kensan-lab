@@ -66,7 +66,7 @@ spec:
   replicas: {{ $v.replicas }}
   {{- /* RWO を2 Pod が別ノードで取り合うと更新が止まる */}}
   {{- if and $v.storage.size (not $v.storage.shared) }}
-  strategy: {type: RollingUpdate, rollingUpdate: {maxSurge: 0, maxUnavailable: 1}}
+  strategy: {type: Recreate}
   {{- end }}
   selector:
     matchLabels: {{- include "app.labels" (dict "root" . "name" $name) | nindent 6 }}
