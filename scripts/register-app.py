@@ -19,7 +19,17 @@ def registration(name):
     deploy = Path("apps") / name / "deploy"
     if not (ROOT / deploy / "values.yaml").is_file():
         raise SystemExit(f"Missing {deploy}/values.yaml")
-    text = TEMPLATE.read_text()
+    # The scaffold sets the default for new registrations. Preserve existing pins.
+    spec = yaml.safe_load((SKELETON.parents[1] / "template.yaml").read_text())["spec"]
+    fetch = next(step for step in spec["steps"] if step["id"] == "fetch-base")
+    revision = fetch["input"]["values"]["chartRevision"]
+    manifest = ROOT / APPS / f"app-{name}/app.yaml"
+    if manifest.is_file() and manifest.stat().st_size:
+        sources = yaml.safe_load(manifest.read_text())["spec"]["sources"]
+        revision = next(s["targetRevision"] for s in sources if s.get("path") == "charts/app-base")
+    if not re.fullmatch(r"[0-9a-f]{40}", str(revision)):
+        raise ValueError("Production app-base requires a full Git SHA")
+    text = TEMPLATE.read_text().replace("${{ values.chartRevision }}", revision)
     for key, value in (("name", name), ("platformRepoUrl", REPO), ("applicationRepoUrl", REPO)):
         text = text.replace("${{ values." + key + " }}", value)
     if "${{" in text or "{%" in text:

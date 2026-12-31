@@ -180,6 +180,7 @@ spec:
           loadButtonEnabled: false
           gatewayName: gateway-prod
           gatewayNamespace: istio-system
+          chartRevision: e66aaeb95847b1925fb333854562c51f34335a1d
           platformRepoUrl: https://github.com/yu-min3/kensan-lab
           applicationRepoUrl: ${{ "https://github.com/" + (parameters.repoUrl | parseRepoUrl).owner + "/" + (parameters.repoUrl | parseRepoUrl).repo }}
 

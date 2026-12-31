@@ -2,7 +2,11 @@
 """Render local app-base releases. Compare two checkouts without publishing values."""
 import argparse
 from pathlib import Path
+import io
+import re
 import subprocess
+import tarfile
+import tempfile
 
 import yaml
 
@@ -10,7 +14,23 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/yu-min3/kensan-lab"
 
 
-def render(root):
+def chart_path(root, revision, cache):
+    # main is only valid on the pre-migration side of a comparison.
+    if revision == "main" and root != ROOT:
+        return root / "charts/app-base"
+    if not re.fullmatch(r"[0-9a-f]{40}", str(revision)):
+        raise ValueError(f"Expected a pinned app-base commit, got {revision}")
+    dest = cache / revision
+    if not dest.exists():
+        archive = subprocess.check_output(
+            ["git", "archive", "--format=tar", revision, "charts/app-base"], cwd=ROOT
+        )
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(dest, filter="data")
+    return dest / "charts/app-base"
+
+
+def render(root, cache):
     releases = {}
     for manifest in sorted((root / "kubernetes/argocd/applications/apps").rglob("*.yaml")):
         for app in yaml.safe_load_all(manifest.read_text()):
@@ -21,13 +41,13 @@ def render(root):
             for source in sources:
                 if source.get("path") != "charts/app-base" or source["repoURL"] != REPO:
                     continue
-                render_release(root, app, source, refs, releases)
+                render_release(root, app, source, refs, releases, cache)
     if not releases:
         raise ValueError("No in-repo app-base releases found")
     return releases
 
 
-def render_release(root, app, source, refs, releases):
+def render_release(root, app, source, refs, releases, cache):
     helm = source["helm"]
     release = helm.get("releaseName", app["metadata"]["name"])
     namespace = app["spec"]["destination"]["namespace"]
@@ -35,9 +55,8 @@ def render_release(root, app, source, refs, releases):
     if any(refs[ref.removeprefix("$")] != REPO for ref, _ in files):
         print(f"{release}: skipping external values")
         return
-    if source["targetRevision"] != "main":
-        raise ValueError(f"{release}: refusing to substitute HEAD for a pinned chart")
-    args = ["helm", "template", release, source["path"], "-n", namespace]
+    chart = chart_path(root, source["targetRevision"], cache)
+    args = ["helm", "template", release, chart, "-n", namespace]
     for _, path in files:
         args.extend(["-f", (root / path).resolve().relative_to(root)])
     key = f"{namespace}/{release}"
@@ -47,7 +66,7 @@ def render_release(root, app, source, refs, releases):
     output = subprocess.check_output(args, cwd=root)
     for obj in yaml.safe_load_all(output):
         if not obj:
-            return
+            continue
         meta = obj["metadata"]
         identity = "/".join([obj["kind"], meta.get("namespace", namespace), meta["name"]])
         if identity in resources:
@@ -83,10 +102,12 @@ if __name__ == "__main__":
     parser.add_argument("--base", type=Path, help="PR base checkout")
     parser.add_argument("--summary", type=Path, help="GitHub Actions step summary")
     args = parser.parse_args()
-    current = render(ROOT)
-    if args.base:
-        diff = report(render(args.base.resolve()), current)
-        print(diff)
-        if args.summary:
-            with args.summary.open("a") as summary:
-                summary.write(diff)
+    with tempfile.TemporaryDirectory() as directory:
+        cache = Path(directory)
+        current = render(ROOT, cache)
+        if args.base:
+            diff = report(render(args.base.resolve(), cache), current)
+            print(diff)
+            if args.summary:
+                with args.summary.open("a") as summary:
+                    summary.write(diff)

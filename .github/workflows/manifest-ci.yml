@@ -13,6 +13,7 @@ on:
       - "apps/ai/**"
       - "scripts/render-apps.py"
       - "scripts/register-app.py"
+      - "backstage/templates/fastapi-template/template.yaml"
       - "backstage/templates/fastapi-template/skeleton/.backstage/**"
       - "scripts/test_llmops_playground.py"
       - "environments/**"
@@ -40,6 +41,7 @@ on:
       - "apps/ai/**"
       - "scripts/render-apps.py"
       - "scripts/register-app.py"
+      - "backstage/templates/fastapi-template/template.yaml"
       - "backstage/templates/fastapi-template/skeleton/.backstage/**"
       - "scripts/test_llmops_playground.py"
       - "environments/**"
@@ -95,6 +97,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # chart commits for both sides of the comparison
+          persist-credentials: false
       - run: pip install pyyaml
       - name: Check out comparison base
         if: github.event_name == 'pull_request'

@@ -10,6 +10,19 @@ optional raw resources. Keep workload configuration in the app.
 | New in-repo app | `apps/<name>/deploy/values.yaml` | Same scaffold with repository-relative paths and release `app-<name>` |
 | Existing legacy releases | See each Application's valueFiles | Migrate separately, preserving release names, shared namespaces and extra sources |
 
+## Chart revisions
+
+Production pins only the chart source to a full commit SHA from the platform
+repository. Values and raw resources follow their own branches. Update the
+chart source of one release at a time, starting with Canary. Check the Helm
+diff in Manifest CI before merging. To roll back, revert the pin together
+with any incompatible values changes.
+
+New registrations use the production Backstage template's `chartRevision`.
+Changing this default does not upgrade existing registrations. Explore keeps
+`main` in its local Gitea repository. When regenerating an existing registration,
+write to a temporary file first to avoid truncating its current pin.
+
 ## In-repo example
 
 Place any additional YAML in [deploy/resources](../../../../apps/ai/deploy/resources/).
@@ -17,7 +30,7 @@ Use `namespace.create: true` for a new namespace. Only one release should create
 For a new registration, create the target directory and run from the repository root:
 
 ```sh
-python3 scripts/register-app.py ai > kubernetes/argocd/applications/apps/app-ai/app.yaml
+python3 scripts/register-app.py ai > app-ai.yaml && mv app-ai.yaml kubernetes/argocd/applications/apps/app-ai/app.yaml
 python3 scripts/register-app.py --check
 python3 scripts/render-apps.py
 ```

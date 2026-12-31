@@ -90,6 +90,7 @@ spec:
           loadButtonEnabled: true
           gatewayName: gateway-explore
           gatewayNamespace: istio-system
+          chartRevision: main
           platformRepoUrl: http://gitea-http.gitea.svc.cluster.local:3000/demo/kensan-lab
           applicationRepoUrl: ${{ "http://gitea-http.gitea.svc.cluster.local:3000/demo/" + (parameters.repoUrl | parseRepoUrl).repo }}
 

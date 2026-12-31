@@ -38,6 +38,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       # The scaffolder substitutes these; here they are filled in with sample
       # values so the skeleton can be treated as a real project.
@@ -51,7 +54,12 @@ jobs:
         run: |
           cp -r "${SKELETON}" /tmp/scaffolded
           python3 - <<'PY'
-          import pathlib, re
+          import pathlib, re, yaml
+          template = yaml.safe_load(pathlib.Path("backstage/templates/fastapi-template/template.yaml").read_text())
+          fetch = next(step for step in template["spec"]["steps"] if step["id"] == "fetch-base")
+          revision = fetch["input"]["values"]["chartRevision"]
+          assert re.fullmatch("[0-9a-f]{40}", revision)
+          pathlib.Path("/tmp/chart-revision").write_text(revision)
           # What the scaffolder would fill in, for a service called widget.
           sample = {
               "name": "widget",
@@ -78,6 +86,7 @@ jobs:
               "networkPolicyEnabled": "true",
               "gatewayName": "gateway-prod",
               "gatewayNamespace": "istio-system",
+              "chartRevision": revision,
               "platformRepoUrl": "https://github.com/yu-min3/kensan-lab",
               "applicationRepoUrl": "https://github.com/yu-min3/app-widget",
           }
@@ -127,12 +136,17 @@ jobs:
       # rather than on somebody's first deploy.
       - name: Render through charts/app-base
         run: |
-          helm template widget charts/app-base -n app-widget -f /tmp/scaffolded/deploy/values.yaml > /tmp/rendered.yaml
+          mkdir -p /tmp/pinned
+          git archive "$(cat /tmp/chart-revision)" charts/app-base | tar -x -C /tmp/pinned
+          helm template widget /tmp/pinned/charts/app-base -n app-widget -f /tmp/scaffolded/deploy/values.yaml > /tmp/rendered.yaml
           python3 - <<'PY'
           import pathlib, yaml
           root = pathlib.Path("/tmp/scaffolded")
           app = yaml.safe_load((root / ".backstage/kubernetes/argocd/applications/apps/APPDIR/app.yaml").read_text())
           assert len(app["spec"]["sources"]) == 2
+          chart, values = app["spec"]["sources"]
+          assert chart["targetRevision"] == pathlib.Path("/tmp/chart-revision").read_text()
+          assert values["targetRevision"] == "main"
           assert not list((root / "deploy/resources").glob("*.yaml"))
           objects = list(yaml.safe_load_all(open("/tmp/rendered.yaml")))
           ns, = [o["metadata"] for o in objects if o["kind"] == "Namespace"]
@@ -215,6 +229,7 @@ jobs:
           }
           assert production_values["imageRepository"].startswith("$" + "{{")
           assert "10.96.0.50:5000/demo/" in explore_values["imageRepository"]
+          assert explore_values["chartRevision"] == "main"
           assert explore_values["imageTag"] == "pending"
           assert explore_values["ghcrPullSecretEnabled"] == "False"
           assert production_values["networkPolicyEnabled"] == "True"

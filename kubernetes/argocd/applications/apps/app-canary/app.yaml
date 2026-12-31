@@ -24,7 +24,7 @@ spec:
 
   sources:
     - repoURL: https://github.com/yu-min3/kensan-lab
-      targetRevision: main
+      targetRevision: e66aaeb95847b1925fb333854562c51f34335a1d
       path: charts/app-base
       helm:
         releaseName: canary

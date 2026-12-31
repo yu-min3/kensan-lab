@@ -17,7 +17,7 @@ spec:
 
   sources:
     - repoURL: ${{ values.platformRepoUrl }}
-      targetRevision: main
+      targetRevision: ${{ values.chartRevision }}
       path: charts/app-base
       helm:
         releaseName: ${{ values.name }}
