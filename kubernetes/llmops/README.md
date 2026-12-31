@@ -15,7 +15,7 @@
 
 ## ブラウザからの利用
 
-- [Playground](../../apps/ai/deploy/values.yaml) は [app-base](../../charts/app-base/README.md) を使うアプリ。Gateway が人を認証し、[アプリ](../../apps/ai/) は専用の ServiceAccount で推論を依頼する。
+- [Playground](../../apps/ai/deploy/values.yaml) は [web-app](../../charts/web-app/README.md) を使うアプリ。Gateway が人を認証し、[アプリ](../../apps/ai/) は専用の ServiceAccount で推論を依頼する。
 - [Langfuse](langfuse/resources/langfuse-route.yaml) は専用の Keycloak クライアントでログインする。アクセスは Langfuse の組織とプロジェクトで管理する。[認証方式の選び方](../../docs/auth/gateway-oidc.md) を参照。
 
 ### Langfuse の初回利用と復旧

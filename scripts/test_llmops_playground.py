@@ -15,12 +15,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "apps/ai"
 VALUES = yaml.safe_load((APP / "deploy/values.yaml").read_text())
-HOST, = VALUES["httproute"]["hostnames"]
+PLATFORM = yaml.safe_load((ROOT / "charts/web-app/files/platform.yaml").read_text())
+LABEL, = VALUES["expose"]["hosts"]
+HOST = f"{LABEL}.{PLATFORM['domain']}"
 
 
 class Playground(unittest.TestCase):
     def test_bundle(self):
-        env = {x["name"]: x["value"] for x in VALUES["env"]}
+        env = VALUES["env"]
         versions = json.loads(env["LAB_VERSIONS"])
         bundles = {
             "model": (APP, ["demo.mjs", "prompt.mjs"]),

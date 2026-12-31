@@ -57,7 +57,7 @@ Namespace（wave -2）、ポリシー（-1）、Deployment の順に同期する
 | `networkPolicy.agentgateway` | ai-router のアプリ用リスナーへの送信。受信側の許可と認証は別に必要 |
 
 [接続先の定義](files/network-peers.yaml) はチャートで管理する。OTel は共有の `platform` が既定。
-[Playground](../../apps/ai/deploy/values.yaml) は `llmops` を選ぶ。トレース専用のため `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` に /v1/traces 付きの URL を渡す。共有側は `OTEL_EXPORTER_OTLP_ENDPOINT` にベース URL を渡す。
+`llmops` を選ぶとトレース専用のため `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` に /v1/traces 付きの URL を渡す。共有側は `OTEL_EXPORTER_OTLP_ENDPOINT` にベース URL を渡す。
 
 受信か送信をアプリ側で管理する場合は `networkPolicy.ingress` または `networkPolicy.egress` を false にする。
 **false の方向は制限しない。** 管理対象の方向に許可ルールがなければその方向を隔離する。
