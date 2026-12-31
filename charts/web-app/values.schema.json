@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63
+        },
+        {
+          "const": ""
+        }
+      ]
+    },
+    "team": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63
+        },
+        {
+          "const": ""
+        }
+      ]
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^(sha256:[0-9a-f]{64})?$"
+        }
+      },
+      "required": [
+        "repository"
+      ]
+    },
+    "replicas": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "command": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "args": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "health": {
+      "type": "string",
+      "pattern": "^/"
+    },
+    "user": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "pattern": "^[a-zA-Z_][a-zA-Z_0-9]*$"
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": {
+          "type": "object"
+        },
+        "limits": {
+          "type": "object"
+        }
+      }
+    },
+    "expose": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][-a-z0-9.]*$"
+          }
+        },
+        "identity": {
+          "type": "boolean"
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+        },
+        "claim": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "shared": {
+          "type": "boolean"
+        },
+        "readOnly": {
+          "type": "boolean"
+        },
+        "volumeName": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63
+        }
+      },
+      "oneOf": [
+        {
+          "maxProperties": 0
+        },
+        {
+          "required": [
+            "size",
+            "path"
+          ],
+          "not": {
+            "required": [
+              "claim"
+            ]
+          }
+        },
+        {
+          "required": [
+            "claim",
+            "path"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "size"
+                ]
+              },
+              {
+                "required": [
+                  "name"
+                ]
+              },
+              {
+                "required": [
+                  "shared"
+                ]
+              },
+              {
+                "required": [
+                  "volumeName"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "dependencies": {
+        "volumeName": [
+          "name"
+        ]
+      }
+    },
+    "connects": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "web": {
+          "type": "boolean"
+        },
+        "agentgateway": {
+          "type": "boolean"
+        },
+        "agent-runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "envPrefix": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*_$"
+            }
+          },
+          "required": [
+            "envPrefix"
+          ]
+        }
+      }
+    },
+    "telemetry": {
+      "enum": [
+        "",
+        "platform",
+        "llmops"
+      ]
+    },
+    "metrics": {
+      "type": "boolean"
+    },
+    "advanced": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "initContainers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "not": {
+              "required": [
+                "securityContext"
+              ]
+            }
+          }
+        },
+        "volumes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "emptyDir"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "emptyDir": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "volumeMounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "mountPath"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "mountPath": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "readOnly": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "routeFilters": {
+          "type": "array",
+          "items": {
+            "enum": [
+              {
+                "type": "URLRewrite",
+                "urlRewrite": {
+                  "hostname": "localhost"
+                }
+              }
+            ]
+          }
+        },
+        "podSecurityContext": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sysctls": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  {
+                    "name": "net.ipv4.ip_unprivileged_port_start",
+                    "value": "0"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "openIngress": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "required": [
+    "image"
+  ]
+}

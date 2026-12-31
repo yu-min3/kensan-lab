@@ -1,0 +1,42 @@
+# 基盤だけが編集する。宛先・認証方式・保存先はここから導く。
+environment: production
+domain: app.yu-min3.com
+storageClass: longhorn
+gateway:
+  name: gateway-prod
+  namespace: istio-system
+  listener: https
+  external: {kensan.yu-mins.com: http-tunnel-yumins}
+pullSecret: {prefix: ghcr.io/yu-min3/, key: ghcr/pull-token}
+prometheus:
+  namespace: monitoring
+  labels: {app.kubernetes.io/name: prometheus, app.kubernetes.io/instance: prometheus-kube-prometheus-prometheus}
+telemetry:
+  platform:
+    service: otel-collector-opentelemetry-collector
+    namespace: monitoring
+    port: 4318
+    labels: {app.kubernetes.io/name: opentelemetry-collector, app.kubernetes.io/instance: otel-collector, component: standalone-collector}
+  llmops:
+    service: trace-archive
+    namespace: ai-gateway-lab
+    port: 4318
+    tracesOnly: true
+    labels: {app: trace-archive}
+web:
+  ports: [443]
+  except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8, 224.0.0.0/4]
+connections:
+  agentgateway:
+    peers:
+      - {namespace: ai-gateway-lab, labels: {app: ai-router}, port: 8080}
+    identity: {audience: kensan-ai-lab, mountPath: /identity}
+  agent-runtime:
+    peers:
+      - {cidr: 192.168.0.113/32, port: 8791}
+      # auth.yu-mins.com はクラスタ内 DNS で gateway-platform に向く
+      - {namespace: istio-system, labels: {gateway.networking.k8s.io/gateway-name: gateway-platform}, port: 443}
+    credentials: {mountPath: /etc/agent-runtime, vaultKey: agent-runtime, property: client-secret}
+    env:
+      URL: https://192.168.0.113:8791
+      TOKEN_URL: https://auth.yu-mins.com/realms/kensan/protocol/openid-connect/token

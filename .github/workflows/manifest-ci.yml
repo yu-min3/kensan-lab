@@ -112,6 +112,8 @@ jobs:
           fi
       - name: app-base network policy
         run: bash charts/app-base/tests/network-policy-render.sh
+      - name: web-app contract
+        run: python3 charts/web-app/tests/render.py
       - name: app-base DNS lifecycle labels
         run: bash charts/app-base/tests/dns-render.sh
       - name: app-base pod surface
