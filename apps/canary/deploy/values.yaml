@@ -49,3 +49,9 @@ namespace:
   create: true
   team: platform-engineering
   app: canary
+
+# No outbound dependency. Keep pods/proxy access for the platform observer.
+networkPolicy:
+  enabled: true
+  ingress: false
+  dns: false

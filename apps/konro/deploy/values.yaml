@@ -67,3 +67,8 @@ namespace:
   create: true
   team: yu
   app: konro
+
+# Gateway-only ingress. Keep recipe imports, OIDC and the LAN runtime reachable.
+networkPolicy:
+  enabled: true
+  egress: false

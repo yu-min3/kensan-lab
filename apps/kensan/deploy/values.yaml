@@ -48,3 +48,7 @@ namespace:
   create: true
   team: yu
   app: kensan
+
+# Only the web release. Jobs, Syncthing and Markport have distinct selectors.
+networkPolicy:
+  enabled: true
