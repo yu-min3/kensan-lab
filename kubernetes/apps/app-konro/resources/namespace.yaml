@@ -1,4 +1,4 @@
-# ADR-006: app-{name} flat + 3-axis labels（app-kensan/resources/namespace.yaml と同型）
+# ADR-006: app-{name} flat + 3-axis labels
 apiVersion: v1
 kind: Namespace
 metadata:

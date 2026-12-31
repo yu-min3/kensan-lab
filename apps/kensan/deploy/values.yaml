@@ -1,0 +1,22 @@
+team: yu
+image:
+  repository: ghcr.io/yu-min3/kensan
+  tag: v0.3.24
+env:
+  KENSAN_DATA_DIR: /data
+  # daily と @due は現地時刻で日付を判定する。
+  TZ: Asia/Tokyo
+expose:
+  # 公開先の変更は Gateway の認証対象と同時に行う。
+  hosts: [kensan, kensan.yu-mins.com]
+storage:
+  # Markport、Syncthing、定期処理と共有する既存の保存領域。
+  name: kensan-workspace
+  volumeName: pvc-cd6553e2-2bd6-4b7c-b43d-18b0a600b707
+  size: 10Gi
+  shared: true
+  path: /data
+telemetry: platform
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {memory: 256Mi}

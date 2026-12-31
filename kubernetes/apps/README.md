@@ -7,9 +7,7 @@ New in-repo apps keep deployment files beside their code under `apps/<name>/depl
 
 ## Existing layout
 
-- `app-kensan/` — the kensan knowledge app (`app-kensan` namespace): `values.yaml`
-  for the shared `app-base` chart, plus `resources/` for the workspace PVC,
-  Syncthing, and its NetworkPolicy
+- [Kensan and Markport](../../apps/kensan/deploy/) use the shared web-app chart.
 - `app-konro/` — the konro app (`app-konro` namespace)
 
 Each application follows the `app-{name}` flat namespace convention with the

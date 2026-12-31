@@ -85,7 +85,7 @@ find kubernetes/argocd/ backstage/ apps/ -type f \( -name "*.yaml" -o -name "*.y
 |-----------|------|-------|
 | Argo CD Apps | `kubernetes/argocd/applications/**/app.yaml` | `repoURL` |
 | Root App | `kubernetes/argocd/root-apps/platform-root-app.yaml` | `repoURL` |
-| Container image (new kensan) | `kubernetes/apps/app-kensan/values.yaml` | `image.repository: ghcr.io/yu-min3/kensan` |
+| Container image (new kensan) | `apps/kensan/deploy/values.yaml` | `image.repository: ghcr.io/yu-min3/kensan` |
 | Backstage image | `kubernetes/backstage/backstage-deployment.yaml` | `ghcr.io/yu-min3/backstage` |
 
 ### 3. LoadBalancer IP Range

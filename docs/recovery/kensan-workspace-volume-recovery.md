@@ -8,7 +8,7 @@ recreated. Written in response to PR #365 review finding H-1.
 
 ```
 PV: pvc-cd6553e2-2bd6-4b7c-b43d-18b0a600b707   ← 3 places depend on this exact name
- ├─ the PVC's spec.volumeName (kubernetes/apps/app-kensan/resources/pvc-workspace.yaml)
+ ├─ the PVC's spec.volumeName (apps/kensan/deploy/values.yaml → storage.volumeName)
  ├─ the NFS Service's selector (kubernetes/storage/longhorn/resources/service-workspace-nfs.yaml)
  └─ the Mac's autofs map (the export path in /etc/auto_kensan)
 ```
@@ -22,14 +22,14 @@ PV: pvc-cd6553e2-2bd6-4b7c-b43d-18b0a600b707   ← 3 places depend on this exact
 
 1. Clear the PV's `claimRef` so it can be re-bound:
    `kubectl patch pv pvc-cd6553e2-… --type=json -p '[{"op":"remove","path":"/spec/claimRef"}]'`
-2. Re-apply the PVC manifest (`pvc-workspace.yaml`, which already pins `volumeName`) → it binds to the same PV
+2. Sync app-kensan through Argo CD with the existing `storage.volumeName` → it binds to the same PV
 3. Restart the app pod — the NFS Service's selector is unchanged, so it recovers on its own
 
 ## Case B: recreating the volume from scratch (the PV name changes)
 
 1. Restore a new volume from an R2 backup (Longhorn UI: Backup → Restore)
 2. Note the new PV name, and **update all 3 places at once**:
-    - `pvc-workspace.yaml`'s `spec.volumeName`
+    - `storage.volumeName` in `apps/kensan/deploy/values.yaml`
     - `service-workspace-nfs.yaml`'s selector `longhorn.io/share-manager`
     - The Mac: the export path in `/etc/auto_kensan` → `sudo automount -vc`
 3. PR → merge → confirm the app recovers

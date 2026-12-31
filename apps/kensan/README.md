@@ -80,7 +80,7 @@ go run ./cmd/kensan
 
 ## 運用アーキテクチャ
 
-デプロイ定義は `kubernetes/apps/app-kensan/`（`charts/app-base` chart の最初の消費者）。`app-kensan` 専用 namespace で動く。
+デプロイ定義は `apps/kensan/deploy/`（`charts/web-app` chart）。`app-kensan` 専用 namespace で動く。
 
 - **ダッシュボード** — 地図で目指す姿と実績の位置を見渡し、元のプロジェクトカードで活動と次の節目を把握する。技術レーダー・年報と、日記の閲覧・編集・追記を同じホームで使う。
 - **使う機能に集中する** — 独立した「今日」「タスク」「プロジェクト管理」のUIは廃止。旧URLはホームまたは元の概要カードへ案内する。管理操作を折りたたみとして残さない。既存Markdownと互換APIは保持する。

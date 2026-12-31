@@ -136,5 +136,5 @@ GitHub Starsは公開repositoryならcredentialなしで取得でき、rate limi
 ## 関連ドキュメント
 
 - `apps/feed/README.md` — batchのcommand、環境変数、実装範囲
-- `kubernetes/apps/app-kensan/FEED.md` — Secret登録、手動実行、障害時の運用
+- `apps/kensan/deploy/FEED.md` — Secret登録、手動実行、障害時の運用
 - `apps/kensan/docs/architecture.md` — kensan全体のアーキテクチャ

@@ -26,7 +26,7 @@ kensan-lab platform が application に提供する汎用デプロイ chart。
 
 ## 使い方
 
-ArgoCD の **multi-source** で参照する。chart 本体（このディレクトリ）を source 1、app 固有の `values.yaml` を `$values` ref で渡す。実例は `kubernetes/argocd/applications/apps/app-kensan/app.yaml`（CR）と `kubernetes/apps/app-kensan/values.yaml`（values）— **app-base の最初の消費者**。
+ArgoCD の **multi-source** で参照する。chart 本体（このディレクトリ）を source 1、app 固有の `values.yaml` を `$values` ref で渡す。実例は `kubernetes/argocd/applications/apps/app-konro/app.yaml`（CR）と `kubernetes/apps/app-konro/values.yaml`（values）。
 
 ```yaml
 sources:
