@@ -15,6 +15,7 @@
 
 ## ブラウザからの利用
 
+- Konro の ServiceAccount は `POST /v1/responses` のみ許可する。Pod 間の 8080 番は [NetworkPolicy](../network/network-policy/ai-gateway-lab.yaml) が制限し、JWT の audience と subject、メソッド、パスは Gateway が検査する。クエリ文字列はパス判定に含めない。認可を変更したら Playground の gateway.version と release も更新する。
 - [Playground](../../apps/ai/deploy/values.yaml) は [web-app](../../charts/web-app/README.md) を使うアプリ。Gateway が人を認証し、[アプリ](../../apps/ai/) は専用の ServiceAccount で推論を依頼する。
 - [Langfuse](langfuse/resources/langfuse-route.yaml) は専用の Keycloak クライアントでログインする。アクセスは Langfuse の組織とプロジェクトで管理する。[認証方式の選び方](../../docs/auth/gateway-oidc.md) を参照。
 
