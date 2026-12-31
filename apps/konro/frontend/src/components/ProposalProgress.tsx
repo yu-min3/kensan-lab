@@ -5,6 +5,8 @@ import {isActiveProposal} from '../proposals';
 import {Panel} from './Editor';
 
 const reasons: Record<string, string> = {
+  outcome_unknown: '結果が不明です。再試行すると利用料が再度発生する場合があります。',
+  inference_failed: 'AIの処理を完了できませんでした。入力内容や接続を確認してください。',
   billing_blocked: 'AIの認証・利用設定を確認できず停止しています。設定の確認後に再試行してください。',
   quota_wait: 'AIの利用枠が空くのを待っています。利用できるようになったら再試行してください。',
   auth_required: 'AIへの再ログインが必要です。ログイン後に再試行してください。',

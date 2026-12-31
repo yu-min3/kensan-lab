@@ -8,6 +8,8 @@ import { Field, Panel } from "../components/Editor";
 const reasons: Record<string, string> = {
   quota_wait: "利用枠が空くのを待っています。自動での再実行はしません。時間をおいて再確認してください。",
   auth_required: "抽出サービスに接続できません。読み取れた内容は残しています。手入力するか、時間をおいて再試行してください。",
+  outcome_unknown: '結果が不明です。再試行すると利用料が再度発生する場合があります。',
+  inference_failed: 'AIの処理を完了できませんでした。入力内容や接続を確認してください。',
   billing_blocked: "抽出サービスを利用できないため停止しています。読み取れた内容を編集できます。",
   interrupted: "抽出サービスとの接続が中断しました。再試行できます。",
   invalid_output: "抽出結果を読み取れませんでした。下書きはそのままです。もう一度試すか、手入力で編集できます。",
