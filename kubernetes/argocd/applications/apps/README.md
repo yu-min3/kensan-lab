@@ -28,3 +28,15 @@ scaffold. Routine image and configuration changes only touch app-owned files.
 Manifest CI compares the PR base and merge checkout by release and resource identity. The job summary lists additions, changes and removals without displaying values. Run `python3 scripts/render-apps.py --base /path/to/base-checkout` locally. External values and raw manifests are outside this comparison.
 
 Edge login and access to protected backends require separate platform approval.
+
+### 段階移行
+
+登録時に基盤側で chart と既存の識別子を選ぶ。既定は app-base のまま。
+新しい values を用意し、生成結果をレビューしてから app.yaml を更新する。
+
+- 新 chart の例は `python3 scripts/register-app.py demo --web`。
+- Release 名が app- 接頭辞なしで自動削除を止めている場合は `--short-release --manual-prune` を追加する。
+- 同じ Namespace に別の配備がある場合は `--companion reader` で values-reader.yaml を明示する。Namespace の所有者は本体だけにする。
+
+生成コマンドは先頭行に記録する。`--check` はその引数で再生成して比較する。
+出荷スクリプトは Python 3 と PyYAML を使う。`python3 scripts/register-app.py demo --release-values` で対象を確認する。出荷対象は主リリースの image.tag が vX.Y.Z の場合に限る。

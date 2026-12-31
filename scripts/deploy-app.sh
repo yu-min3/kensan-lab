@@ -7,7 +7,7 @@
 #
 # 前提とする規約（新しいアプリはこの形に乗せるだけで deploy が手に入る）:
 #   apps/<app>/Makefile                     — test / k8s-build TAG=... の 2 ターゲット
-#   kubernetes/apps/app-<app>/values.yaml   — image.tag が唯一のバージョン記述
+#   Argo CD が参照する values.yaml   — image.tag が唯一のバージョン記述
 #   ghcr.io/yu-min3/<app>                   — image リポジトリ
 #   ns app-<app> / deploy <app>             — 反映確認先
 #
@@ -33,7 +33,8 @@ APP="${1:-}"
 shift
 
 APP_DIR="$REPO_ROOT/apps/$APP"
-VALUES="$REPO_ROOT/kubernetes/apps/app-$APP/values.yaml"
+# Follow the registered primary release while old and new layouts coexist.
+VALUES="$(python3 "$SCRIPT_DIR/register-app.py" "$APP" --release-values)"
 IMAGE="ghcr.io/yu-min3/$APP"
 
 VERSION=""
@@ -65,6 +66,7 @@ docker buildx version >/dev/null 2>&1 || die "docker buildx が必要"
   || die "working tree が dirty（未追跡含む）。アプリのコード変更を先に全て commit してから実行"
 
 BRANCH="$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD)"
+[[ $(grep -Ec '^[[:space:]]*tag:' "$VALUES") == 1 ]] || die "tag が一意ではありません"
 CUR="$(grep -E '^[[:space:]]*tag:' "$VALUES" | head -1 | awk '{print $2}')"
 
 # --- derive version (auto patch bump) ---
