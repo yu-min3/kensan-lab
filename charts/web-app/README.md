@@ -25,6 +25,9 @@ telemetry: platform
   on adoption. Other releases use `claim` and may request a read-only mount.
   Compare PVC specs, UID and data before and after. A single-writer rollout uses `Recreate`. It
   stops the old replica first and may briefly interrupt service.
+  Only that Deployment uses client-side apply so an existing default
+  rollingUpdate field is removed when switching strategy. The PVC and
+  other objects retain the Application's sync settings.
 - Review every `advanced` change. The existing viewer needs initialization,
   scratch volumes, a sysctl and a host rewrite. A private observer can require
   `openIngress`, which leaves inbound traffic unrestricted by this policy.

@@ -1,7 +1,8 @@
 {{- $v := .Values }}{{- $name := include "app.name" . }}
 {{- $p := include "app.platform" . | fromYaml }}
+{{- $singleWriter := and $v.storage.size (not $v.storage.shared) }}
 {{- $private := hasPrefix $p.pullSecret.prefix $v.image.repository }}
-{{- if and $v.storage.size (not $v.storage.shared) (gt (int $v.replicas) 1) }}
+{{- if and $singleWriter (gt (int $v.replicas) 1) }}
   {{- fail "single-writer storage requires one replica" }}
 {{- end }}
 {{- if and $v.storage.shared (not $v.storage.name) }}
@@ -61,11 +62,16 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ $name }}
-  annotations: {reloader.stakater.com/auto: "true"}
+  annotations:
+    reloader.stakater.com/auto: "true"
+    {{- if $singleWriter }}
+    {{- /* SSA は既存の既定値 rollingUpdate を削除できず Recreate と競合する */}}
+    argocd.argoproj.io/sync-options: ServerSideApply=false
+    {{- end }}
 spec:
   replicas: {{ $v.replicas }}
   {{- /* RWO を2 Pod が別ノードで取り合うと更新が止まる */}}
-  {{- if and $v.storage.size (not $v.storage.shared) }}
+  {{- if $singleWriter }}
   strategy: {type: Recreate}
   {{- end }}
   selector:

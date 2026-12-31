@@ -77,7 +77,20 @@ class Contract(unittest.TestCase):
         result = render(storage={"size": "1Gi", "path": "/data"}, advanced={"openIngress": True})
         self.assertEqual(net(result)["policyTypes"], ["Egress"])
         self.assertEqual(net(result)["egress"], [])
-        self.assertEqual(result["Deployment"][0]["spec"]["strategy"], {"type": "Recreate"})
+
+    def test_single_writer_rollout(self):
+        volume = {"size": "1Gi", "name": "data", "path": "/data"}
+        result = render(storage=volume)
+        deploy = result["Deployment"][0]
+        self.assertEqual(deploy["spec"]["strategy"], {"type": "Recreate"})
+        key = "argocd.argoproj.io/sync-options"
+        self.assertEqual(deploy["metadata"]["annotations"][key], "ServerSideApply=false")
+        with self.assertRaises(subprocess.CalledProcessError):
+            render(storage=volume, replicas=2)
+        for storage in ({}, {**volume, "shared": True}, {"claim": "data", "path": "/data"}):
+            other = render(storage=storage)["Deployment"][0]
+            self.assertNotIn(key, other["metadata"]["annotations"])
+            self.assertNotIn("strategy", other["spec"])
 
     def test_gateway_without_legacy_credentials(self):
         result = render(connects={"agentgateway": True})
