@@ -23,6 +23,15 @@ class Registration(unittest.TestCase):
         self.app = root / module["APPS"] / "app-demo/app.yaml"
         self.app.parent.mkdir(parents=True)
 
+    def test_default_web_app(self):
+        def sources(options):
+            return yaml.safe_load(self.generate("demo", options))["spec"]["sources"]
+
+        current = sources([])
+        self.assertEqual(current[0]["path"], "charts/web-app")
+        self.assertEqual(current, sources(["--web"]))
+        self.assertEqual(current[0]["helm"]["valueFiles"], ["$values/apps/demo/deploy/values.yaml"])
+
     def test_migration(self):
         self.app.write_text(self.generate("demo", ["--web", "--short-release", "--manual-prune"]))
         spec = yaml.safe_load(self.app.read_text())["spec"]
@@ -34,12 +43,13 @@ class Registration(unittest.TestCase):
         sibling = self.deploy / "values-reader.yaml"
         sibling.write_text("team: duplicate")
         self.assertEqual(len(yaml.safe_load(self.generate("demo"))["spec"]["sources"]), 2)
-        options = ["--web", "--companion", "reader"]
+        options = ["--companion", "reader"]
         with self.assertRaises(SystemExit):
             self.generate("demo", options)
         sibling.write_text("image: {tag: v1.0.0}")
         self.app.write_text(self.generate("demo", options))
         sources = yaml.safe_load(self.app.read_text())["spec"]["sources"]
+        self.assertEqual(sources[-1]["path"], "charts/web-app")
         self.assertEqual(sources[-1]["helm"]["releaseName"], "app-reader")
         self.assertEqual(self.resolve("demo"), self.values)
         self.values.write_text("image: {digest: example}")
