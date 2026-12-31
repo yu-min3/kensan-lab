@@ -40,3 +40,5 @@ Edge login and access to protected backends require separate platform approval.
 
 生成コマンドは先頭行に記録する。`--check` はその引数で再生成して比較する。
 出荷スクリプトは Python 3 と PyYAML を使う。`python3 scripts/register-app.py demo --release-values` で対象を確認する。出荷対象は主リリースの image.tag が vX.Y.Z の場合に限る。
+
+出荷時は `--image-tag` で現在値を取得し、テスト後に `--update-tag CURRENT NEW` で同じ値か確認してから書き換える。YAML の image.tag のみを対象にするため、インライン形式、引用符、コメントを維持できる。重複定義、digest 指定、ほかの値も変わるアンカーは拒否する。

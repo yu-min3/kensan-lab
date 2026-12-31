@@ -11,6 +11,7 @@ class Registration(unittest.TestCase):
         module = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/register-app.py"))
         self.generate = module["registration"]
         self.resolve = module["release_values"]
+        self.tag = module["image_tag"]
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         root = Path(folder.name)
@@ -43,4 +44,32 @@ class Registration(unittest.TestCase):
         self.assertEqual(self.resolve("demo"), self.values)
         self.values.write_text("image: {digest: example}")
         with self.assertRaises(SystemExit):
-            self.resolve("demo")
+            self.tag(self.resolve("demo"))
+
+    def test_image_tag_formats(self):
+        for source in [
+            'image: {repository: demo, tag: v1.2.3}\n',
+            'image:\n  tag: "v1.2.3" # コメント\n',
+            "image:\r\n  tag: 'v1.2.3'\r\n",
+        ]:
+            with self.subTest(source=source):
+                text = 'other: {tag: old}\n' + source + 'nested:\n  tag: untouched\n'
+                self.values.write_bytes(text.encode())
+                self.assertEqual(self.tag(self.values), "v1.2.3")
+                self.tag(self.values, ("v1.2.3", "v1.2.4"))
+                self.assertEqual(self.values.read_bytes(), text.replace("v1.2.3", "v1.2.4").encode())
+
+    def test_reject_ambiguous_or_stale_tag(self):
+        for source in [
+            'image: {tag: v1.2.3, tag: v1.2.3}',
+            'image: {tag: v1.2.4}',
+            'image: {tag: v1.2.3, digest: sha256:abc}',
+            'image: {tag: &version v1.2.3}\nother: *version',
+            'image: &image {tag: v1.2.3}\nother: *image',
+            'image: {}\nother: {tag: v1.2.3}',
+        ]:
+            with self.subTest(source=source):
+                self.values.write_text(source)
+                with self.assertRaises(SystemExit):
+                    self.tag(self.values, ("v1.2.3", "v1.2.4"))
+                self.assertEqual(self.values.read_text(), source)

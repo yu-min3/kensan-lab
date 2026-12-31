@@ -66,16 +66,16 @@ docker buildx version >/dev/null 2>&1 || die "docker buildx が必要"
   || die "working tree が dirty（未追跡含む）。アプリのコード変更を先に全て commit してから実行"
 
 BRANCH="$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD)"
-[[ $(grep -Ec '^[[:space:]]*tag:' "$VALUES") == 1 ]] || die "tag が一意ではありません"
-CUR="$(grep -E '^[[:space:]]*tag:' "$VALUES" | head -1 | awk '{print $2}')"
+CUR="$(python3 "$SCRIPT_DIR/register-app.py" "$APP" --image-tag)"
 
 # --- derive version (auto patch bump) ---
 if [[ -z "$VERSION" ]]; then
   base="${CUR#v}"; IFS='.' read -r MA MI PA <<<"$base"
   [[ "$MA" =~ ^[0-9]+$ && "$MI" =~ ^[0-9]+$ && "$PA" =~ ^[0-9]+$ ]] \
     || die "現タグ '$CUR' から自動 bump 不可。バージョンを明示して: deploy-app.sh $APP vX.Y.Z"
-  VERSION="v${MA}.${MI}.$((PA + 1))"
+  VERSION="v${MA}.${MI}.$((10#$PA + 1))"
 fi
+[[ "$VERSION" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]] || die "バージョンは vX.Y.Z で指定してください"
 [[ "$VERSION" == "$CUR" ]] && die "新バージョン($VERSION)が現タグと同じ"
 
 echo "─────────────────────────────────────"
@@ -95,12 +95,7 @@ make -C "$APP_DIR" test
 
 # 2. bump image.tag
 step "bump values.yaml tag → $VERSION"
-if command -v yq >/dev/null; then
-  yq -i ".image.tag = \"$VERSION\"" "$VALUES"
-else
-  sed -i.bak -E "s|^([[:space:]]*tag:[[:space:]]*).*|\1$VERSION|" "$VALUES" && rm -f "$VALUES.bak"
-fi
-grep -qE "tag:[[:space:]]*$VERSION" "$VALUES" || die "tag の書き換えに失敗"
+python3 "$SCRIPT_DIR/register-app.py" "$APP" --update-tag "$CUR" "$VERSION"
 
 # 3. commit tag bump (working tree は clean だったので values.yaml の 1 ファイルだけ)
 step "git commit"

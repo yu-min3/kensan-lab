@@ -77,22 +77,59 @@ def release_values(name):
     if len(files) != 1 or files[0] not in allowed:
         sys.exit("Expected one registered primary values file")
     path = root / files[0].removeprefix("$values/")
-    image = yaml.safe_load(path.read_text())["image"]
-    if image.get("digest") or not re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+", image.get("tag", "")):
-        sys.exit("Expected a release using image.tag vX.Y.Z")
     return path
+
+
+VERSION = re.compile(r"v[0-9]+[.][0-9]+[.][0-9]+")
+
+
+def image_tag(path, change=None):
+    """Edit only the YAML scalar so comments and unrelated tags survive."""
+    text = path.read_bytes().decode()
+    node = yaml.compose(text, Loader=yaml.SafeLoader)
+    for field in ("image", "tag"):
+        if not isinstance(node, yaml.MappingNode):
+            sys.exit("Expected image.tag in a values mapping")
+        matches = [v for k, v in node.value if k.value == field]
+        if len(matches) != 1:
+            sys.exit("Expected exactly one image.tag")
+        node = matches[0]
+    data = yaml.safe_load(text)
+    if (not isinstance(node, yaml.ScalarNode) or not VERSION.fullmatch(node.value)
+            or data["image"].get("digest")):
+        sys.exit("Expected a release using image.tag vX.Y.Z")
+    if change is None:
+        return node.value
+    current, new = change
+    if current != node.value or not VERSION.fullmatch(new):
+        sys.exit("Stale image.tag or invalid new version")
+    start, end = node.start_mark.index, node.end_mark.index
+    quote = node.style or ""
+    if quote not in ("", "'", '"') or text[start:end] != quote + current + quote:
+        sys.exit("Expected a plain or quoted version")
+    updated = text[:start] + quote + new + quote + text[end:]
+    data["image"] = {**data["image"], "tag": new}
+    if yaml.safe_load(updated) != data:
+        sys.exit("Refusing changes outside image.tag")
+    path.write_bytes(updated.encode())
+    return new
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name", nargs="?")
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--release-values", action="store_true")
+    release = parser.add_mutually_exclusive_group()
+    release.add_argument("--release-values", action="store_true")
+    release.add_argument("--image-tag", action="store_true")
+    release.add_argument("--update-tag", nargs=2, metavar=("CURRENT", "NEW"))
     args, options = parser.parse_known_args()
-    if args.release_values:
+    if args.release_values or args.image_tag or args.update_tag:
         if args.check or options or not re.fullmatch("[a-z0-9]{1,49}", args.name or ""):
             parser.error("supply just the registered app name for --release-values")
-        print(release_values(args.name))
+        path = release_values(args.name)
+        tag = image_tag(path, args.update_tag)
+        print(path if args.release_values else tag)
         return 0
     if args.check and options:
         parser.error("--check reads options from the generated header")
