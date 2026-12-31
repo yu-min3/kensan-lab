@@ -63,17 +63,16 @@ Subsequent onboarding uses Keycloak alone.
 
 ## Langfuse login
 
-The shared gateway client handles `/oauth2/callback` for Playground and Langfuse.
-Keep the gateway's `platform-admin` check in place for Langfuse. Its separate
-confidential client handles `/api/auth/callback/keycloak` after gateway access.
-The group mapper adds claims. It does not restrict access on its own.
+Langfuse uses its own confidential client. Keycloak authenticates the user.
+Langfuse controls access through organization and project membership.
+See the [deployment guide](https://github.com/yu-min3/kensan-lab/blob/main/kubernetes/llmops/README.md) for onboarding.
 
 For an existing realm, set `VAULT_ADDR`, sign in to Vault and run
 `bootstrap/keycloak/setup.sh --langfuse-only`. This reconciles only the
 Langfuse client, verifies the email and profile scopes, then publishes
 `client-id` and `client-secret` to the KV path below. Confirm that
 External Secrets has refreshed before rolling out changes. Operators need an
-enabled account with a verified email and platform-admin membership.
+enabled account with a verified email and membership in the intended organization.
 
 ## Human login
 

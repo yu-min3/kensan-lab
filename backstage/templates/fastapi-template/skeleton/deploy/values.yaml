@@ -61,6 +61,19 @@ securityContext:
 ghcrPullSecret:
   enabled: ${{ values.ghcrPullSecretEnabled }}
 
+namespace:
+  create: true
+  team: "${{ values.ownerSlug }}"
+  app: "${{ values.name }}"
+
+# Keep /metrics available for the runtime dashboard in both environments.
+serviceMonitor:
+  enabled: true
+
+# Only production uses the shared ingress and egress policy.
+networkPolicy:
+  enabled: ${{ values.networkPolicyEnabled }}
+
 otel:
   enabled: ${{ values.otelEnabled }}
   serviceName: ${{ values.name }}

@@ -3,7 +3,7 @@ kind: Namespace
 metadata:
   name: ai-gateway-demo
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-options: Prune=confirm,PruneLast=true,Delete=false
   labels:
     kensan-lab.platform/environment: infrastructure
     pod-security.kubernetes.io/enforce: restricted

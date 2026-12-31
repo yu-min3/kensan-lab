@@ -3,6 +3,8 @@ kind: NetworkPolicy
 metadata:
   name: app-agent-archive
   namespace: ai-gateway-demo
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   podSelector:
     matchLabels:
@@ -26,6 +28,8 @@ kind: NetworkPolicy
 metadata:
   name: app-agent-otel
   namespace: ai-gateway-demo
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   podSelector:
     matchLabels:
@@ -46,6 +50,8 @@ kind: NetworkPolicy
 metadata:
   name: demo-only
   namespace: ai-gateway-demo
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   podSelector:
     matchLabels:

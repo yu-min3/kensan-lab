@@ -14,7 +14,7 @@ kensan-lab platform が application に提供する汎用デプロイ chart。
 
 ## 目的
 
-この chart が生成するのは `Deployment` / `Service` / `ServiceAccount` と、任意で `HTTPRoute`（+ oauth2 用）/ `PVC` / `ghcr pull secret`（ExternalSecret）/ OTel 配線。最大の役割は **secure default の提供**。緩めない運用とする既定を chart に焼き込んでいる（values で機械的には上書き可能。機械強制は Kyverno 層が担う）:
+この chart が生成するのは `Deployment` / `Service` / `ServiceAccount` と、任意で `HTTPRoute`（+ oauth2 用）/ `PVC` / `ghcr pull secret`（ExternalSecret）/ `Namespace` / `ServiceMonitor` / `NetworkPolicy` / OTel 配線。最大の役割は **secure default の提供**。緩めない運用とする既定を chart に焼き込んでいる（values で機械的には上書き可能。機械強制は Kyverno 層が担う）:
 
 - `runAsNonRoot: true`、`allowPrivilegeEscalation: false`
 - `readOnlyRootFilesystem: true`
@@ -26,7 +26,7 @@ kensan-lab platform が application に提供する汎用デプロイ chart。
 
 ## 使い方
 
-ArgoCD の **multi-source** で参照する。chart 本体（このディレクトリ）を source 1、app 固有の `values.yaml` を `$values` ref で渡す。実例は `kubernetes/apps/app-kensan/app.yaml`（CR）と `kubernetes/apps/app-kensan/values.yaml`（values）— **app-base の最初の消費者**。
+ArgoCD の **multi-source** で参照する。chart 本体（このディレクトリ）を source 1、app 固有の `values.yaml` を `$values` ref で渡す。実例は `kubernetes/argocd/applications/apps/app-kensan/app.yaml`（CR）と `kubernetes/apps/app-kensan/values.yaml`（values）— **app-base の最初の消費者**。
 
 ```yaml
 sources:
@@ -41,6 +41,29 @@ sources:
     targetRevision: main
     ref: values
 ```
+
+## アプリの通信制御
+
+本番の Backstage 雛形では新規アプリに `networkPolicy.enabled` と `serviceMonitor.enabled` を設定する。
+Explore は ServiceMonitor を維持し、NetworkPolicy は生成しない。既存リリースはどちらも既定で無効。対象は同じリリースの name と instance が一致する Pod。
+Namespace（wave -2）、ポリシー（-1）、Deployment の順に同期する。
+
+| 入力 | 生成する許可 |
+|---|---|
+| `httproute.enabled` | gateway-prod の Pod から ports.http への受信。非公開なら生成しない |
+| `serviceMonitor.enabled` | ServiceMonitor で /metrics を収集。NetworkPolicy が有効なら監視 Pod から同じ HTTP ポートへの受信も許可。パスの制限はない |
+| `networkPolicy.dns` | kube-dns への UDP と TCP 53。既定は有効。共通の送信制御で OTel または agentgateway を使う場合は必須 |
+| `otel.enabled` | 選択した Collector だけに OTLP/HTTP を送信 |
+| `networkPolicy.agentgateway` | ai-router のアプリ用リスナーへの送信。受信側の許可と認証は別に必要 |
+
+[接続先の定義](files/network-peers.yaml) はチャートで管理する。OTel は共有の `platform` が既定。
+[Playground](../../apps/ai/deploy/values.yaml) は `llmops` を選ぶ。トレース専用のため `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` に /v1/traces 付きの URL を渡す。共有側は `OTEL_EXPORTER_OTLP_ENDPOINT` にベース URL を渡す。
+
+受信か送信をアプリ側で管理する場合は `networkPolicy.ingress` または `networkPolicy.egress` を false にする。
+**false の方向は制限しない。** 管理対象の方向に許可ルールがなければその方向を隔離する。
+別の Gateway や任意の `otel.endpoint` を使う場合は該当方向をアプリ側で管理する。
+外部 Web、LAN、固有ドメイン等にはアプリの resources/ で追加ルールを定義する。
+複数のポリシーの許可は合算される。追加ルールで既存の許可を狭めることはできない。
 
 ## App専用namespaceの生成
 

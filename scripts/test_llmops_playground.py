@@ -1,4 +1,4 @@
-"""Run the deployed web bundle against inert adapters. No network outside loopback."""
+"""Run the Playground image sources against inert adapters. No network outside loopback."""
 import hashlib
 import http.client
 import json
@@ -12,33 +12,62 @@ import unittest
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1] / "kubernetes/llmops/gateway"
-WEB = yaml.safe_load((ROOT / "playground-web.yaml").read_text())
-POD = next(yaml.safe_load_all((ROOT / "demo.yaml").read_text()))["spec"]["template"]["spec"]
-HOST = "ai-playground.platform.yu-min3.com"
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "apps/ai"
+VALUES = yaml.safe_load((APP / "deploy/values.yaml").read_text())
+HOST, = VALUES["httproute"]["hostnames"]
 
 
 class Playground(unittest.TestCase):
     def test_bundle(self):
-        sources = POD["volumes"][0]["projected"]["sources"]
-        self.assertEqual(sources[0]["configMap"]["name"], WEB["metadata"]["name"])
-        data = WEB["data"]
-        self.assertEqual(set(data), {"demo.mjs", "index.html", "prompt.mjs"})
-        self.assertTrue(set(data).isdisjoint(i["path"] for i in sources[1]["configMap"]["items"]))
-        # Same file order and NUL framing as the lab release generator.
-        digest = hashlib.sha256()
-        for name in ("demo.mjs", "prompt.mjs"):
-            digest.update(name.encode() + b"\0" + hashlib.sha256(data[name].encode()).digest())
-        env = {x["name"]: x["value"] for x in POD["containers"][0]["env"]}
-        model = json.loads(env["LAB_VERSIONS"])["model"]
-        self.assertEqual(model["harness.version"], digest.hexdigest())
-        release = model.pop("release")
-        self.assertEqual(release, hashlib.sha256(json.dumps(model, sort_keys=True).encode()).hexdigest())
+        env = {x["name"]: x["value"] for x in VALUES["env"]}
+        versions = json.loads(env["LAB_VERSIONS"])
+        for route, names in [("model", ["demo.mjs", "prompt.mjs"]), ("app", ["app-agent.mjs"])]:
+            digest = hashlib.sha256()
+            for name in names:
+                digest.update(name.encode() + b"\0" + hashlib.sha256((APP / name).read_bytes()).digest())
+            self.assertEqual(versions[route]["harness.version"], digest.hexdigest())
+        for item in versions.values():
+            release = item.pop("release")
+            self.assertEqual(release, hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest())
+
+    def test_trace_destination(self):
+        # Exercise both exporters with fake fetch. No model, collector or credentials.
+        with tempfile.TemporaryDirectory() as folder:
+            notes = Path(folder) / "notes.json"
+            notes.write_text("[]")
+            env = {
+                "PATH": os.environ["PATH"],
+                "APP_NOTES_FILE": str(notes),
+                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://collector.invalid/v1/traces",
+            }
+            subprocess.run(["node", "--input-type=module", "-e", """
+                import assert from "node:assert/strict";
+                import {appRun} from "./app-agent.mjs";
+                import {beginTurn} from "./evaluation.mjs";
+                const sent = [];
+                globalThis.fetch = async (url, request) => {
+                    if (url === "http://model.invalid/v1/responses") {
+                        return Response.json({output:[{content:[{type:"output_text", text:"ok"}]}]});
+                    }
+                    const resource = JSON.parse(request.body).resourceSpans[0];
+                    sent.push([url, resource.scopeSpans[0].spans[0].name]);
+                    return new Response();
+                };
+                const traceId = "a".repeat(32);
+                const turn = beginTurn(traceId, null, "app", "hello");
+                const result = await appRun({traceId, session:"test", input:"hello",
+                    origin:"http://model.invalid", parentId:turn.id});
+                assert.equal(result.status, 200);
+                turn.end(200, result.output);
+                const endpoint = process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;
+                assert.deepEqual(sent, [[endpoint, "AppAgent.run"], [endpoint, "demo.turn"]]);
+            """], cwd=APP, env=env, check=True)
 
     def test_origin(self):
         with tempfile.TemporaryDirectory() as folder:
-            for name, body in WEB["data"].items():
-                (Path(folder) / name).write_text(body)
+            for name in ("demo.mjs", "index.html", "prompt.mjs"):
+                (Path(folder) / name).write_bytes((APP / name).read_bytes())
             (Path(folder) / "app-agent.mjs").write_text("export function appRun(){throw Error()}")
             (Path(folder) / "evaluation.mjs").write_text(
                 "export const feedback=()=>false, beginTurn=()=>{}, observeStream=()=>{};"
@@ -62,12 +91,18 @@ class Playground(unittest.TestCase):
                         finally:
                             conn.close()
 
-                    for _ in range(100):
+                    deadline = time.monotonic() + 15
+                    while time.monotonic() < deadline:
+                        if proc.poll() is not None:
+                            self.fail(f"Playground exited during startup ({proc.returncode})")
                         try:
                             if request("GET", "/health", HOST)[0] == 200:
                                 break
                         except ConnectionRefusedError:
-                            time.sleep(0.02)
+                            pass
+                        time.sleep(0.05)
+                    else:
+                        self.fail(f"Playground did not become healthy on port {port} within 15s")
                     for page in ("/", "/architecture"):
                         status, html = request("GET", page, HOST)
                         self.assertEqual(status, 200)
