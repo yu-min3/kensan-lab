@@ -2,6 +2,10 @@
 
 `/watch` は今日の意図・最新プロジェクトログ・未確認フィードを表示する。通常ホームの地図・羅針盤と `/daily` は維持する。日記全文は常設表示・AI入力へ含めない。表示の再取得（60秒）はAIを起動しない。
 
+## 配備状態
+
+定期実行は停止中。旧接続の環境変数、CA、認証鍵は配備しない。手動で Job を作成しても `--dry-run` で入力の件数とハッシュだけを出力し、共有領域は読み取り専用でマウントする。既存の要約、未完了状態、過去の Job は維持する。
+
 ## 実行と入力
 
 同じimageの `/usr/local/bin/project-watch` を短命バッチとして実行する。`KENSAN_DATA_DIR` は必須。`--dry-run` は入力hashと資料件数だけを出し、runtime呼出し・状態書込みをしない。
@@ -24,7 +28,7 @@ JSON成果物はアプリ表示用で、人間のREADME・目標・日記・todo
 
 原子的renameで保存する。成果物公開後にstate更新が止まっても、次回同jobの結果を再取得して復旧する。途中の新しい人間の記録を再送入力へ混ぜない。prompt・schema・JSON入力も状態へ固定保存し、CLI再起動後も同じpayloadを送る。
 
-## agent-runtime接続
+## 旧実装の接続契約（未配備）
 
 Konroと同じバージョン付きHTTP契約を小さな専用clientで使う。Konroの内部packageやprovider資格には依存しない。
 
@@ -52,16 +56,10 @@ waitingは通常のCLI終了なので、Kubernetes JobのCompleteだけではAI�
 
 出力はJSON schemaだけでなく、文字数・既知の出典ID・プロジェクトとの対応も検証する。未知の出典・任意HTMLを採用しない。意味の正しさを完全に保証するものではないため、元の根拠へ進むリンクを残す。失敗しても前回成功要約と現在の元ログを表示できる。
 
-## 本番運用
+## 再開の条件
 
-2026-10-30、v0.3.18を配備。専用clientのTLS/認証、初回生成と出典検証、UID65532の別Pod間flockとatomic renameを確認して定期実行を有効化した。以下は再配備・環境移行時の受入手順。
+1. 送信先と資料の範囲を決め、保存済みの失敗状態を旧サービスの実行記録と照合する。`--reset-failed` はそのまま新しい送信へ進み得るため、状態確認には使わない。
+2. 対応するイメージ、認証、通信許可を用意する。合成データで排他、保存、再起動時の重複防止を確認してから、書き込みと推論を戻す。
+3. 許可された単発実行で結果と根拠を確認し、最後に Git で停止を解除する。定刻後10分以内に解除すると直近分が起動する可能性がある。
 
-1. multi-arch imageを公開し、CronJobとappのimageを配備する同一releaseへ合わせる。現在のv0.3.18はamd64/arm64とも公開済み。
-2. Keycloakに専用confidential clientを作り、audience `agent-runtime` を設定する。Konro資格は流用しない。
-3. senseのruntime許可clientへ追加する。配備用unitの共有30件/UTC日・FIFO1件・実行5分と、購読枠を再確認する。
-4. app-kensanへ`kensan-agent-runtime` Secret（key `client-secret`）と`kensan-agent-runtime-ca` ConfigMap（key `ca.crt`）をSealedSecret/ConfigMapで用意する。raw secretはGitへ入れない。
-5. workspace PVC上でflockが別Pod間でも排他できること、UID65532の書込みとatomic renameを確認する。
-6. 許可された本番操作で1回実行し、TLS・認証・schema・根拠・再開・既存Konro動作を確認する。
-7. 成功後GitOpsでsuspendを外す。JST08〜22時2時間毎、concurrencyPolicy Forbid、batch retryなし。
-
-停止時はsuspendへ戻す。動作中jobは別に状態を確認し、必要時に取消する。生成物は残せば常設画面から読める。既存READMEや日記の巻き戻しは不要。
+以前の定義は Git 履歴から確認できる。旧サービスは停止中のため、定義を戻すだけでは再開できない。
