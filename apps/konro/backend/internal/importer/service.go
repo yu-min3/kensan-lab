@@ -94,6 +94,12 @@ func (s *Service) read(id string) (*Draft, error) {
 	if json.Unmarshal(b, &d) != nil {
 		return nil, errors.New("下書きが読み込めません")
 	}
+	// A legacy request cannot be polled by the local worker. Use the manual
+	// editing path without rewriting the original file on a read or restart.
+	if s.worker != nil && !agentclient.Local(d.Job) && active(&d) {
+		d.Pending = false
+		d.Detached = true
+	}
 	d.AgentAvailable = s.agent != nil || s.worker != nil
 	return &d, nil
 }
