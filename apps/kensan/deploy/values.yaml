@@ -43,3 +43,8 @@ resources:
     memory: 64Mi
   limits:
     memory: 256Mi
+
+namespace:
+  create: true
+  team: yu
+  app: kensan

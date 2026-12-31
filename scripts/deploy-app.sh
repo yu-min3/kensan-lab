@@ -7,7 +7,7 @@
 #
 # 前提とする規約（新しいアプリはこの形に乗せるだけで deploy が手に入る）:
 #   apps/<app>/Makefile                     — test / k8s-build TAG=... の 2 ターゲット
-#   kubernetes/apps/app-<app>/values.yaml   — image.tag が唯一のバージョン記述
+#   apps/<app>/deploy/values.yaml          — image.tag が唯一のバージョン記述
 #   ghcr.io/yu-min3/<app>                   — image リポジトリ
 #   ns app-<app> / deploy <app>             — 反映確認先
 #
@@ -33,7 +33,7 @@ APP="${1:-}"
 shift
 
 APP_DIR="$REPO_ROOT/apps/$APP"
-VALUES="$REPO_ROOT/kubernetes/apps/app-$APP/values.yaml"
+VALUES="$APP_DIR/deploy/values.yaml"
 IMAGE="ghcr.io/yu-min3/$APP"
 
 VERSION=""
@@ -60,6 +60,7 @@ fi
 command -v gh >/dev/null      || die "gh CLI が必要"
 docker buildx version >/dev/null 2>&1 || die "docker buildx が必要"
 [[ -f "$VALUES" ]]           || die "values.yaml が見つからない: $VALUES"
+grep -Eq '^  tag: v[0-9]+[.][0-9]+[.][0-9]+[[:space:]]*$' "$VALUES" || die "この出荷手順は image.tag が vX.Y.Z のアプリ専用です"
 # 未追跡ファイルも含めて完全 clean を要求（untracked が image に入って git に無い不整合を防ぐ）
 [[ -z "$(git -C "$REPO_ROOT" status --porcelain)" ]] \
   || die "working tree が dirty（未追跡含む）。アプリのコード変更を先に全て commit してから実行"

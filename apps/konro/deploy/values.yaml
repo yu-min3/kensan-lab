@@ -62,3 +62,8 @@ resources:
     memory: 32Mi
   limits:
     memory: 128Mi
+
+namespace:
+  create: true
+  team: yu
+  app: konro

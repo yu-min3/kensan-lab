@@ -8,7 +8,7 @@ recreated. Written in response to PR #365 review finding H-1.
 
 ```
 PV: pvc-cd6553e2-2bd6-4b7c-b43d-18b0a600b707   ← 3 places depend on this exact name
- ├─ the PVC's spec.volumeName (kubernetes/apps/app-kensan/resources/pvc-workspace.yaml)
+ ├─ the PVC's spec.volumeName (apps/kensan/deploy/resources/pvc-workspace.yaml)
  ├─ the NFS Service's selector (kubernetes/storage/longhorn/resources/service-workspace-nfs.yaml)
  └─ the Mac's autofs map (the export path in /etc/auto_kensan)
 ```

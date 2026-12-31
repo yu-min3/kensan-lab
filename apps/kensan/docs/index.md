@@ -24,7 +24,7 @@ other component. It proves the platform end-to-end, not just in manifests.
 | Concern | Location |
 |---|---|
 | App source | `apps/kensan/` (backend + frontend) |
-| Deploy definition | `kubernetes/apps/app-kensan/` (Argo CD Application via `charts/app-base`) |
+| Deploy definition | `apps/kensan/deploy/` (Argo CD Application via `charts/app-base`) |
 | Namespace | `app-kensan` |
 | Data | workspace PVC (Longhorn), synced to a laptop over LAN via Syncthing |
 

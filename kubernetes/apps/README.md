@@ -1,22 +1,13 @@
-# apps
+# Application boundaries
 
-Application workloads that the platform exists to run. Infrastructure and
-platform services live in the sibling directories; everything here is a tenant.
+The [registration guide](../argocd/applications/apps/README.md) describes how
+Argo CD combines app-owned deployment files with the shared chart.
 
-New in-repo apps keep deployment files beside their code under `apps/<name>/deploy/`. See [registration](../argocd/applications/apps/README.md).
+| Owner | Location |
+|---|---|
+| Application | [Canary](../../apps/canary/deploy/), [Kensan and Markport](../../apps/kensan/deploy/), [Konro](../../apps/konro/deploy/), [AI Playground](../../apps/ai/deploy/) |
+| Platform | [Application registrations](../argocd/applications/apps/) and [app-base](../../charts/app-base/) |
+| Platform observer | [Read-only RBAC](app-canary/observer/rbac.yaml) spans the application and Argo CD namespaces. It belongs to a separate Application under the platform project. |
 
-## Existing layout
-
-- `app-kensan/` — the kensan knowledge app (`app-kensan` namespace): `values.yaml`
-  for the shared `app-base` chart, plus `resources/` for the workspace PVC,
-  Syncthing, and its NetworkPolicy
-- `app-konro/` — the konro app (`app-konro` namespace)
-
-Each application follows the `app-{name}` flat namespace convention with the
-three-axis labels; the Argo CD `Application` CRs that deploy them are in
-`../argocd/applications/apps/`.
-
-## Related
-
-- Namespace naming and labels: [ADR-006](../../docs/adr/006-namespace-naming.md) · [ADR-014](../../docs/adr/014-namespace-naming-label-contract-v2.md)
-- How an application gets here: [Backstage Golden Path](../../docs/architecture/backstage-golden-path.md)
+Keep existing claims in the app's resources directory. Each release references
+its claim by name. Only the primary release creates a shared namespace.

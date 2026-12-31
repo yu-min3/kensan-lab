@@ -8,9 +8,11 @@ optional raw resources. Keep workload configuration in the app.
 |---|---|---|
 | External repository | `deploy/values.yaml` | [Backstage scaffold](../../../../backstage/templates/fastapi-template/skeleton/.backstage/kubernetes/argocd/applications/apps/APPDIR/app.yaml) |
 | New in-repo app | `apps/<name>/deploy/values.yaml` | Same scaffold with repository-relative paths and release `app-<name>` |
-| Existing legacy releases | See each Application's valueFiles | Migrate separately, preserving release names, shared namespaces and extra sources |
+| Shared namespace | `deploy/values-<sibling>.yaml` | Additional release `app-<sibling>` in the same Application. Only the primary release creates the namespace. |
 
 ## In-repo example
+
+Reserve `values-*.yaml` for sibling releases, not environment overrides. The existing Canary keeps its original release name and manual pruning. Its observer RBAC stays in a separate platform Application.
 
 Place any additional YAML in [deploy/resources](../../../../apps/ai/deploy/resources/).
 Use `namespace.create: true` for a new namespace. Only one release should create a shared namespace. Keep existing standalone namespaces with their current owner.

@@ -36,4 +36,4 @@ Briefingと一部Projectの取得に失敗しても、独立した残りの処�
 最終的に1件でも失敗があればprocessは非zeroで終了する。
 
 KubernetesのCronJobと手動再実行手順は
-`kubernetes/apps/app-kensan/FEED.md`を参照。
+`apps/kensan/deploy/FEED.md`を参照。
