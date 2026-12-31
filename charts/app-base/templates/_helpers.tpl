@@ -22,7 +22,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- $peers := .Files.Get "files/network-peers.yaml" | fromYaml -}}
 {{- $collector := required "unknown otel.collector" (index $peers.collectors $otel.collector) -}}
 {{- range .Values.env -}}
-  {{- if eq .name (default "OTEL_EXPORTER_OTLP_ENDPOINT" $otel.tracesEndpointEnv) -}}
+  {{- if has .name (list "OTEL_EXPORTER_OTLP_ENDPOINT" "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") -}}
     {{- fail "set the exporter endpoint through otel, not env" -}}
   {{- end -}}
 {{- end -}}

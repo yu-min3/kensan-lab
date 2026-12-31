@@ -39,7 +39,7 @@ These targets operate on the Python backend. Run `npm run build` from `frontend/
 
 ## Deployment
 
-The platform owns `charts/app-base`. This service owns `deploy/values.yaml` and `deploy/resources/` (namespace and ServiceMonitor). Backstage creates a platform configuration PR that registers an Argo CD Application and the OAuth2 cross-namespace ReferenceGrant.
+The platform owns `charts/app-base`. This service owns `deploy/values.yaml`. Backstage creates a platform configuration PR that registers an Argo CD Application and the OAuth2 cross-namespace ReferenceGrant.
 
 Review and merge that platform PR to add the service. The active Git host determines the image workflow:
 
@@ -54,7 +54,7 @@ Runtime configuration such as replicas, theme and greeting is also in `deploy/va
 - `Dockerfile`: frontend build, backend tests and runtime image
 - `pyproject.toml`, `uv.lock`: Python dependencies
 - `deploy/values.yaml`: values consumed by the shared platform chart
-- `deploy/resources/`: namespace and ServiceMonitor manifests
+- Set `namespace.create` and `serviceMonitor.enabled` in the values file. Validate with `APP_BASE_CHART=/path/to/charts/app-base make validate`.
 - `catalog-info.yaml`: Backstage Component, API and TechDocs registration
 - `docs/index.md`, `mkdocs.yml`: documentation source and site configuration
 

@@ -28,10 +28,10 @@ policy "${web[@]}" | yq -e '
   (.ingress[0].from | length) == 1 and
   .ingress[0].ports[0].port == 8888 and
   (.egress | length) == 1 and .egress[0].to[0].podSelector.matchLabels."k8s-app" == "kube-dns"' - >/dev/null
-policy --set networkPolicy.prometheus=true | yq -e '
+policy --set serviceMonitor.enabled=true | yq -e '
   (.ingress[0].from | length) == 1 and
   .ingress[0].from[0].namespaceSelector.matchLabels."kubernetes.io/metadata.name" == "monitoring"' - >/dev/null
-standard="$("${base[@]}" "${web[@]}" --set networkPolicy.prometheus=true,otel.enabled=true)"
+standard="$("${base[@]}" "${web[@]}" --set serviceMonitor.enabled=true,otel.enabled=true)"
 yq 'select(.kind == "NetworkPolicy").spec' - <<<"$standard" | yq -e '
   (.ingress[0].from | length) == 2 and
   .ingress[0].from[1].podSelector.matchLabels."app.kubernetes.io/instance" == "prometheus-kube-prometheus-prometheus" and
@@ -43,6 +43,7 @@ grep -q 'http://otel-collector-opentelemetry-collector.monitoring:4318' <<<"$sta
 
 # Use the real release to catch accidental drift between env, workload selectors and policy.
 ai="$(helm template app-ai "$chart" -n app-ai -f "$chart/../../apps/ai/deploy/values.yaml")"
+grep -q OTEL_EXPORTER_OTLP_TRACES_ENDPOINT <<<"$ai"
 grep -q 'http://trace-archive.ai-gateway-lab:4318/v1/traces' <<<"$ai"
 yq 'select(.kind == "NetworkPolicy")' - <<<"$ai" | yq -e '
   .metadata.namespace == "app-ai" and .metadata.annotations."argocd.argoproj.io/sync-wave" == "-1" and
@@ -63,11 +64,14 @@ kube-system kube-dns UDP 53
 kube-system kube-dns TCP 53
 EXPECTED
 
+reject --set-string serviceMonitor.enabled=false
+reject --set networkPolicy.prometheus=true
+reject --set otel.enabled=true --set 'env[0].name=OTEL_EXPORTER_OTLP_TRACES_ENDPOINT'
 reject --set-string networkPolicy.agentgateway=false
 reject --set networkPolicy.egress.traceArchive=true
 reject --set networkPolicy.unknown=true
 reject --set networkPolicy.ingress=false,networkPolicy.egress=false
-reject --set networkPolicy.ingress=false,networkPolicy.prometheus=true
+reject --set networkPolicy.ingress=false,serviceMonitor.enabled=true
 reject --set networkPolicy.egress=false,networkPolicy.agentgateway=true
 reject --set networkPolicy.dns=false,networkPolicy.agentgateway=true
 reject --set networkPolicy.dns=false,otel.enabled=true

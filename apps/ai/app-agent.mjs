@@ -1,4 +1,4 @@
-import {capture} from "./evaluation.mjs";
+import {capture, endpoint} from "./evaluation.mjs";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
@@ -26,7 +26,7 @@ function searchNotes(query) {
 }
 
 async function exportRun(spans) {
-  const endpoint = process.env.APP_OTLP_HTTP || "http://otel-collector-opentelemetry-collector.monitoring.svc:4318/v1/traces";
+  if (!endpoint) return;
   const scopeSpans = [{scope:{name:"kensan.demo.app-agent"}, spans}];
   const resource = {attributes:[{key:"service.name",value:{stringValue:"demo-app-agent"}}]};
   const response = await fetch(endpoint, {method:"POST", headers:{"Content-Type":"application/json"},
