@@ -20,8 +20,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	option := api.WithAgent(agent)
+	switch os.Getenv("KONRO_AI_BACKEND") {
+	case "responses":
+		if agent != nil {
+			log.Fatal("configure only one AI backend")
+		}
+		option = api.WithWorker(agentclient.NewWorker(agentclient.NewResponses().Run))
+	case "":
+	default:
+		log.Fatal("unknown AI backend")
+	}
 	log.Printf("konro: data=%s static=%s addr=%s", dataDir, staticDir, addr)
-	if err := http.ListenAndServe(addr, api.New(dataDir, staticDir, api.WithAgent(agent))); err != nil {
+	if err := http.ListenAndServe(addr, api.New(dataDir, staticDir, option)); err != nil {
 		log.Fatal(err)
 	}
 }

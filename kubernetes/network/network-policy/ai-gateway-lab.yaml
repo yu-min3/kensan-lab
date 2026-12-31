@@ -172,6 +172,13 @@ spec:
         matchLabels:
           app.kubernetes.io/name: ai-playground
           app.kubernetes.io/instance: app-ai
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: app-konro
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: konro
+          app.kubernetes.io/instance: app-konro
     ports:
     - port: 8080
       protocol: TCP

@@ -35,12 +35,17 @@ func New(dataDir, staticDir string, opts ...Option) http.Handler {
 	for _, opt := range opts {
 		opt(&config)
 	}
-	registerDrafts(mux, importer.New(dataDir, config.agent))
+	drafts := importer.New(dataDir, config.agent)
+	registerDrafts(mux, drafts)
 	registerRecipeWrites(mux, dataDir)
 	registerPhotos(mux, dataDir)
 	registerTaxonomy(mux, dataDir)
 	plans := registerMealplans(mux, dataDir)
 	planning := planner.New(dataDir, config.agent, plans)
+	if config.worker != nil {
+		drafts.StartWorker(config.worker)
+		planning.StartWorker(config.worker)
+	}
 	registerPlanner(mux, planning)
 	registerMealFeedback(mux, planning.Feedback())
 	creatorStore := creatorprefs.New(dataDir)
