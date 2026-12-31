@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -72,6 +73,10 @@ func (c *Responses) Run(ctx context.Context, in Request) (json.RawMessage, error
 	}
 	var result struct {
 		Status string
+		Usage  struct {
+			Input  int `json:"input_tokens"`
+			Output int `json:"output_tokens"`
+		}
 		Output []struct {
 			Type, Role, Status string
 			Content            []struct{ Type, Text string }
@@ -100,5 +105,6 @@ func (c *Responses) Run(ctx context.Context, in Request) (json.RawMessage, error
 	if value == nil {
 		return nil, errInvalidResponse
 	}
+	slog.Info("konro model usage", "model", "lab-small", "input_tokens", result.Usage.Input, "output_tokens", result.Usage.Output)
 	return value, nil
 }

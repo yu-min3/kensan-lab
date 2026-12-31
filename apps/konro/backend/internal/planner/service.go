@@ -45,6 +45,7 @@ type Proposal struct {
 type Service struct {
 	mu        sync.Mutex
 	root, dir string
+	worker    *agentclient.Worker
 	agent     agentclient.Gateway
 	plans     *mealplan.Store
 	feedback  *mealfeedback.Store
@@ -253,6 +254,8 @@ func (s *Service) Create(ctx context.Context, c Conditions, mode string) (*Propo
 			return nil, e
 		}
 		p.Interpretation = "入力した品数・内訳・固定品・除外条件だけで組みました。自由文のイメージは解釈していません。"
+	} else if s.worker != nil {
+		return p, s.queue(p)
 	} else if s.agent == nil {
 		p.Error = "AI接続が未設定です。条件だけの簡易提案か、一覧から手動で選べます。"
 	} else {
@@ -317,6 +320,9 @@ func (s *Service) getLocked(ctx context.Context, id string) (*Proposal, error) {
 	if e != nil {
 		return nil, e
 	}
+	if s.worker != nil || agentclient.Local(p.Job) {
+		return p, nil
+	}
 	before := Digest(p)
 	if p.Pending && s.agent != nil {
 		if e = s.submit(ctx, p); e != nil {
@@ -348,6 +354,41 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		return nil, e
 	}
 	if p.Revision != revision {
+		return p, ErrConflict
+	}
+	if s.worker != nil {
+		if !agentclient.Local(p.Job) {
+			return p, ErrConflict
+		}
+		if action == "cancel" && (p.State == "queued" || p.State == "running") {
+			p.Job.State = "cancelled"
+			p.Revision++
+			if err := s.write(p); err != nil {
+				return nil, err
+			}
+			s.worker.Cancel(p.Job.ID)
+			return p, nil
+		}
+		if action != "retry" || p.State != "failed" {
+			return p, ErrInvalid
+		}
+		if p.Job.Reason == "invalid_output" || p.Job.Reason == "invalid_conditions" {
+			if p.Repairs >= 1 {
+				return p, fmt.Errorf("%w: 修正再試行は1回までです", ErrInvalid)
+			}
+			p.Repairs++
+		}
+		active, err := s.activeLocked(ctx)
+		if err != nil {
+			return p, err
+		}
+		if len(active) > 0 {
+			return p, ErrConflict
+		}
+		p.Revision++
+		return p, s.queue(p)
+	}
+	if agentclient.Local(p.Job) {
 		return p, ErrConflict
 	}
 	if s.agent == nil {
