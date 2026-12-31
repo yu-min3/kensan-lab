@@ -168,6 +168,10 @@ func (s *Service) write(p *Proposal) error {
 	return AtomicJSON(filepath.Join(s.dir, p.ID+".json"), p)
 }
 
+func (p *Proposal) inProgress() bool {
+	return p.Pending || p.State == "running" || p.State == "queued" || p.State == "waiting"
+}
+
 // Active reconciles persisted state with the runtime before reserving a new job.
 func (s *Service) Active(ctx context.Context) ([]*Proposal, error) {
 	s.mu.Lock()
@@ -191,12 +195,12 @@ func (s *Service) activeLocked(ctx context.Context) ([]*Proposal, error) {
 		if err != nil {
 			return nil, err
 		}
-		if p.Pending || p.State == "running" || p.State == "queued" || p.State == "waiting" {
+		if p.inProgress() {
 			p, err = s.getLocked(ctx, p.ID)
 			if err != nil {
 				return nil, err
 			}
-			if p.Pending || p.State == "running" || p.State == "queued" || p.State == "waiting" {
+			if p.inProgress() {
 				result = append(result, p)
 			}
 		}
@@ -232,7 +236,13 @@ func (s *Service) Create(ctx context.Context, c Conditions, mode string) (*Propo
 	if e != nil {
 		return nil, e
 	}
-	id := Digest([]any{c, candidates, mode, pv, sv})[:32]
+	// Keep the old file available for rollback. Identical conditions must not
+	// return a legacy job which this worker cannot poll or cancel.
+	identity := []any{c, candidates, mode, pv, sv}
+	if mode == "ai" && s.worker != nil {
+		identity = append(identity, "responses")
+	}
+	id := Digest(identity)[:32]
 	if previous, e := s.read(id); e == nil {
 		return previous, nil
 	} else if !errors.Is(e, os.ErrNotExist) {
@@ -319,6 +329,14 @@ func (s *Service) getLocked(ctx context.Context, id string) (*Proposal, error) {
 	p, e := s.read(id)
 	if e != nil {
 		return nil, e
+	}
+	// Present an inactive view only. The old runtime may still be running;
+	// do not report a cancellation or mutate its persisted state.
+	if s.worker != nil && !agentclient.Local(p.Job) && p.inProgress() {
+		p.Pending = false
+		p.State = "unavailable"
+		p.Error = "旧接続の提案はここでは確認できません。旧処理の終了を確認してから新しい提案を依頼してください。"
+		return p, nil
 	}
 	if s.worker != nil || agentclient.Local(p.Job) {
 		return p, nil
