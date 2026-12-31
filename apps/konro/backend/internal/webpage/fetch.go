@@ -46,11 +46,18 @@ func NormalizeURL(raw string) (*url.URL, error) {
 		raw = "https://" + raw
 	}
 	u, e := url.Parse(raw)
-	if e != nil || u.User != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+	if e != nil || u.User != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, errors.New("http/httpsのURLを入力してください")
 	}
-	if port := u.Port(); port != "" && port != "80" && port != "443" {
-		return nil, errors.New("標準ポートのURLのみ取り込めます")
+	// Upgrade pasted HTTP links before the first request. Never try port 80.
+	if u.Scheme == "http" {
+		u.Scheme = "https"
+		if u.Port() == "80" {
+			u.Host = strings.TrimSuffix(u.Host, ":80")
+		}
+	}
+	if port := u.Port(); port != "" && port != "443" {
+		return nil, errors.New("HTTPS（443番）のURLのみ取り込めます")
 	}
 	u.Fragment = ""
 	return u, nil
@@ -93,13 +100,7 @@ func fetch(ctx context.Context, raw string, allowXML bool, maxBytes int64) (Page
 		return nil, last
 	}}
 	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		if len(via) >= 4 {
-			return errors.New("リダイレクトが多すぎます")
-		}
-		_, e := NormalizeURL(r.URL.String())
-		return e
-	}}
+	client := &http.Client{Transport: transport, CheckRedirect: checkRedirect}
 	req, e := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
 	if e != nil {
 		return Page{}, e
@@ -123,4 +124,15 @@ func fetch(ctx context.Context, raw string, allowXML bool, maxBytes int64) (Page
 		return Page{}, errors.New("ページが大きすぎます。URLか本文からの取り込みを試してください")
 	}
 	return Page{URL: res.Request.URL.String(), HTML: string(b)}, nil
+}
+
+func checkRedirect(r *http.Request, via []*http.Request) error {
+	if len(via) >= 4 {
+		return errors.New("リダイレクトが多すぎます")
+	}
+	if r.URL.Scheme != "https" {
+		return errors.New("HTTPS以外への転送は許可されていません")
+	}
+	_, err := NormalizeURL(r.URL.String())
+	return err
 }
