@@ -4,10 +4,26 @@ title: "工房Appの独立配備とPlatformの不足契約"
 status: active
 tags: [platform, app, koubou]
 created: 2026-10-10
-updated: 2026-10-10
+updated: 2027-01-01
 ---
 
-## 結論
+## LAN 入口の撤去
+
+`app-koubou` は既存の Namespace だけを管理する。工房のアプリ本体、ソース、CI は外部リポジトリに残す。共有 Gateway、oauth2-proxy、共有 OIDC クライアントは引き続き他のアプリが使う。
+
+| 順序 | 作業 | 確認 |
+|---|---|---|
+| 1 | 入口の停止時間を確保してマージする | ReferenceGrant から対象を外すと中継 Pod より先にログイン経路が閉じる場合がある |
+| 2 | 親 Application の同期後に app-koubou の参照元を確認する | プラットフォーム側の Namespace 定義1件だけを描画する。専用リポジトリの参照は残さない |
+| 3 | 手動同期で Namespace の保護を適用後、対象を確認して prune する | HTTPRoute 2件、Deployment、Service、ServiceAccount、ConfigMap、NetworkPolicy 各1件だけ。差異があれば中断。Namespace は削除しない |
+| 4 | 共有クライアントの実設定を照合する | bootstrap の変更は自動反映されない。旧ホストの callback と Web Origin だけを外し、他のホストと共有クライアントの鍵を維持する |
+| 5 | 旧ホストの DNS と専用リポジトリ認証の残存を確認する | LAN の名前解決、専用 SealedSecret と生成 Secret の削除を確認する。保護された残存リソースは承認後に個別に扱う |
+
+復旧は Git の変更を戻して専用リポジトリの読み取りと認証許可を確認した後、親と子を順に同期する。中継先のサービスと TLS を別途確認する。
+
+## 旧構成の設計記録
+
+以下は導入時の記録。現行の配備操作には上記の手順を使う。
 
 工房はprivate `yu-min3/koubou` repoのapp-base用valuesと追加resourcesで配備する。kensan-labにはapp-projectのApplication登録だけを置き、共通Deployment/Service/HTTPRouteを再実装しない。共有DNS・Gateway・SSOの変更をこのPRに混ぜない。配備は手動syncとし、以下の前提が満たされるまで運転開始しない。
 

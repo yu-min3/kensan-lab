@@ -30,7 +30,6 @@ DNSは専用CoreDNS `k8s_gateway` イメージをdigest固定で使用する。�
 | 192.168.0.242 | auth.platform.yu-min3.com / argocd.platform.yu-min3.com / backstage.platform.yu-min3.com / grafana.platform.yu-min3.com / prometheus.platform.yu-min3.com / hubble.platform.yu-min3.com / longhorn.platform.yu-min3.com / vault.platform.yu-min3.com |
 | 192.168.0.243 | kensan.app.yu-min3.com / konro.app.yu-min3.com |
 | 192.168.0.242 | auth.yu-mins.com（固定の宅内SSO別名） |
-| 192.168.0.243 | koubou.app.yu-min3.com（AppのRoute配備後に自動登録） |
 
 旧 `.240` の名前、otel.platform、auth-dev.platform、kensan-preview.appには現行HTTPRouteがなく、移行対象に含めない。localhostとDockerのローカル名はMacに残す。Macのhostsは端末DNS切替と照合が終わるまで変更しない。
 
