@@ -9,11 +9,11 @@ podSelector:
 
 {{- $p := .Values.networkPolicy -}}
 {{- range $key := keys $p }}
-  {{- if not (has $key (list "enabled" "ingress" "egress" "dns" "agentgateway" "prometheus")) }}
+  {{- if not (has $key (list "enabled" "ingress" "egress" "dns" "agentgateway")) }}
     {{- fail (printf "unknown networkPolicy.%s" $key) }}
   {{- end }}
 {{- end }}
-{{- range $flag := list $p.enabled $p.ingress $p.egress $p.dns $p.agentgateway $p.prometheus }}
+{{- range $flag := list $p.enabled $p.ingress $p.egress $p.dns $p.agentgateway }}
   {{- if not (kindIs "bool" $flag) }}{{ fail "networkPolicy flags must be booleans" }}{{ end }}
 {{- end }}
 {{- if $p.enabled }}
@@ -24,7 +24,7 @@ podSelector:
   {{- fail "httproute.enabled and otel.enabled must be booleans" }}
 {{- end }}
 {{- if not (or $p.ingress $p.egress) }}{{ fail "select at least one networkPolicy direction" }}{{ end }}
-{{- if and $p.prometheus (not $p.ingress) }}{{ fail "prometheus requires managed ingress" }}{{ end }}
+{{- if and .Values.serviceMonitor.enabled (not $p.ingress) }}{{ fail "serviceMonitor requires managed ingress" }}{{ end }}
 {{- if and $p.agentgateway (not $p.egress) }}{{ fail "agentgateway requires managed egress" }}{{ end }}
 {{- if and $p.ingress $route.enabled (or (ne $route.gateway.namespace "istio-system") (ne $route.gateway.name "gateway-prod")) }}
   {{- fail "custom gateway requires app-managed ingress" }}
@@ -53,7 +53,7 @@ spec:
     {{- if $p.egress }}
     - Egress
     {{- end }}
-  {{- if and $p.ingress (or $route.enabled $p.prometheus) }}
+  {{- if and $p.ingress (or $route.enabled .Values.serviceMonitor.enabled) }}
   ingress:
     - from:
         {{- if $route.enabled }}
@@ -64,7 +64,7 @@ spec:
             matchLabels:
               gateway.networking.k8s.io/gateway-name: {{ $route.gateway.name }}
         {{- end }}
-        {{- if $p.prometheus }}
+        {{- if .Values.serviceMonitor.enabled }}
         - {{ include "app-base.peer" $peers.prometheus | nindent 10 | trim }}
         {{- end }}
       ports:

@@ -12,11 +12,10 @@ networkPolicy:
 otel:
   enabled: true
   collector: llmops
-  tracesEndpointEnv: APP_OTLP_HTTP
 
 image:
   repository: ghcr.io/yu-min3/ai-playground
-  digest: sha256:f87d11aae55c343ebcac66d08830b39c65044b622ea1098976de26614d57037f
+  digest: sha256:8917c8cdc68c5016421fc568b53475c666374e6a0a177babf69559a329fe6095
 ghcrPullSecret:
   enabled: true
 securityContext:
@@ -83,10 +82,10 @@ env:
     value: |-
       {
         "app": {
-          "harness.version": "f5268a9a8118af8c96882c606cac4bade63178bd50f0070c1346b0a1c959b427",
+          "harness.version": "8490abf81f56f1de673f1248412970d7b03a1ff651d87a9c7c4eb7c9ea176086",
           "gateway.version": "a3b2dd6c81ea7f65ca2751ea703772ba59e0a613de3010e3e7f897868480c9d8",
           "notes.version": "4aede0ddf835725ae180e378715a92b19bab276c7d6742030b4167f901310117",
-          "release": "1b1c654d74ec640e91882b92ba848122c13bb12dc2d616d2470f0dffdf08d190"
+          "release": "751cb03993dbb495fb10da064f550aa9922cdc65f0776ccd8460fe4829f566f7"
         },
         "general": {
           "harness.version": "0cf50eddfb05daedbfa91d04f5d75d7f727750139ded245fde2143e471980a3f",

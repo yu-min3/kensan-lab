@@ -1,14 +1,7 @@
 # Argo CD Application for ${{ values.name }}, opened as a pull request against
 # the platform repository by the scaffolder.
 #
-# Three sources, the same shape every application on this platform uses:
-#   1. the platform's chart, with the values file from this repository
-#   2. this repository again, as a `ref` so that $values resolves
-#   3. this repository's raw manifests (namespace, ServiceMonitor)
-#
-# The application owns its namespace and its deployment values; the platform
-# owns the chart and this Application CR. That split is the point — see
-# docs/architecture/argocd.md.
+# The platform provides app-base. The application owns its values.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -33,16 +26,10 @@ spec:
     - repoURL: ${{ values.applicationRepoUrl }}
       targetRevision: main
       ref: values
-    - repoURL: ${{ values.applicationRepoUrl }}
-      targetRevision: main
-      path: deploy/resources
-      directory:
-        recurse: false
-        include: '*.yaml'
 
   destination:
     server: https://kubernetes.default.svc
-    # ADR-006: one namespace per application, created by deploy/resources.
+    # ADR-006: one namespace per application, created by app-base.
     namespace: app-${{ values.name }}
 
   syncPolicy:
