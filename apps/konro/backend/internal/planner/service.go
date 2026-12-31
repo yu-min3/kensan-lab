@@ -45,6 +45,7 @@ type Proposal struct {
 type Service struct {
 	mu        sync.Mutex
 	root, dir string
+	worker    *agentclient.Worker
 	agent     agentclient.Gateway
 	plans     *mealplan.Store
 	feedback  *mealfeedback.Store
@@ -167,6 +168,10 @@ func (s *Service) write(p *Proposal) error {
 	return AtomicJSON(filepath.Join(s.dir, p.ID+".json"), p)
 }
 
+func (p *Proposal) inProgress() bool {
+	return p.Pending || p.State == "running" || p.State == "queued" || p.State == "waiting"
+}
+
 // Active reconciles persisted state with the runtime before reserving a new job.
 func (s *Service) Active(ctx context.Context) ([]*Proposal, error) {
 	s.mu.Lock()
@@ -190,12 +195,12 @@ func (s *Service) activeLocked(ctx context.Context) ([]*Proposal, error) {
 		if err != nil {
 			return nil, err
 		}
-		if p.Pending || p.State == "running" || p.State == "queued" || p.State == "waiting" {
+		if p.inProgress() {
 			p, err = s.getLocked(ctx, p.ID)
 			if err != nil {
 				return nil, err
 			}
-			if p.Pending || p.State == "running" || p.State == "queued" || p.State == "waiting" {
+			if p.inProgress() {
 				result = append(result, p)
 			}
 		}
@@ -231,7 +236,13 @@ func (s *Service) Create(ctx context.Context, c Conditions, mode string) (*Propo
 	if e != nil {
 		return nil, e
 	}
-	id := Digest([]any{c, candidates, mode, pv, sv})[:32]
+	// Keep the old file available for rollback. Identical conditions must not
+	// return a legacy job which this worker cannot poll or cancel.
+	identity := []any{c, candidates, mode, pv, sv}
+	if mode == "ai" && s.worker != nil {
+		identity = append(identity, "responses")
+	}
+	id := Digest(identity)[:32]
 	if previous, e := s.read(id); e == nil {
 		return previous, nil
 	} else if !errors.Is(e, os.ErrNotExist) {
@@ -253,6 +264,8 @@ func (s *Service) Create(ctx context.Context, c Conditions, mode string) (*Propo
 			return nil, e
 		}
 		p.Interpretation = "入力した品数・内訳・固定品・除外条件だけで組みました。自由文のイメージは解釈していません。"
+	} else if s.worker != nil {
+		return p, s.queue(p)
 	} else if s.agent == nil {
 		p.Error = "AI接続が未設定です。条件だけの簡易提案か、一覧から手動で選べます。"
 	} else {
@@ -317,6 +330,17 @@ func (s *Service) getLocked(ctx context.Context, id string) (*Proposal, error) {
 	if e != nil {
 		return nil, e
 	}
+	// Present an inactive view only. The old runtime may still be running;
+	// do not report a cancellation or mutate its persisted state.
+	if s.worker != nil && !agentclient.Local(p.Job) && p.inProgress() {
+		p.Pending = false
+		p.State = "unavailable"
+		p.Error = "旧接続の提案はここでは確認できません。旧処理の終了を確認してから新しい提案を依頼してください。"
+		return p, nil
+	}
+	if s.worker != nil || agentclient.Local(p.Job) {
+		return p, nil
+	}
 	before := Digest(p)
 	if p.Pending && s.agent != nil {
 		if e = s.submit(ctx, p); e != nil {
@@ -348,6 +372,41 @@ func (s *Service) Action(ctx context.Context, id string, revision int, action st
 		return nil, e
 	}
 	if p.Revision != revision {
+		return p, ErrConflict
+	}
+	if s.worker != nil {
+		if !agentclient.Local(p.Job) {
+			return p, ErrConflict
+		}
+		if action == "cancel" && (p.State == "queued" || p.State == "running") {
+			p.Job.State = "cancelled"
+			p.Revision++
+			if err := s.write(p); err != nil {
+				return nil, err
+			}
+			s.worker.Cancel(p.Job.ID)
+			return p, nil
+		}
+		if action != "retry" || p.State != "failed" {
+			return p, ErrInvalid
+		}
+		if p.Job.Reason == "invalid_output" || p.Job.Reason == "invalid_conditions" {
+			if p.Repairs >= 1 {
+				return p, fmt.Errorf("%w: 修正再試行は1回までです", ErrInvalid)
+			}
+			p.Repairs++
+		}
+		active, err := s.activeLocked(ctx)
+		if err != nil {
+			return p, err
+		}
+		if len(active) > 0 {
+			return p, ErrConflict
+		}
+		p.Revision++
+		return p, s.queue(p)
+	}
+	if agentclient.Local(p.Job) {
 		return p, ErrConflict
 	}
 	if s.agent == nil {

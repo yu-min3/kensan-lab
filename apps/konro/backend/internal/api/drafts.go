@@ -12,6 +12,7 @@ import (
 
 type Option func(*options)
 type options struct {
+	worker      *agentclient.Worker
 	agent       agentclient.Gateway
 	searchFetch discovery.Fetcher
 }
@@ -20,6 +21,7 @@ func WithSearchFetcher(fetch discovery.Fetcher) Option {
 	return func(o *options) { o.searchFetch = fetch }
 }
 
+func WithWorker(w *agentclient.Worker) Option    { return func(o *options) { o.worker = w } }
 func WithAgent(agent agentclient.Gateway) Option { return func(o *options) { o.agent = agent } }
 func registerDrafts(mux *http.ServeMux, s *importer.Service) {
 

@@ -1,34 +1,41 @@
-# レシピ取り込みとagent-runtimeの境界
+# レシピ取り込みと AI の境界
 
-URL／本文から下書きを作り、材料・手順を確認して保存する。構造化データの抽出と
-手入力は単独で動く。AIは明示的に押したときだけ使う。
+通常の取り込みは先に URL の構造化データや本文を解析する。検証に通る下書きはそのまま返す。
+AI 接続があり、本文が空でなく、抽出結果が不十分なときは自動で AI に依頼する。
+利用者が整形を選んだときも、抽出本文と下書きを送る。画像・取得元の生 HTML は送らない。
 
-## 責務
+## Gateway 経由の推論
 
-| Konro | agent-runtime |
-|---|---|
-| URL取得、JSON-LD、本文、原文保持 | 購読認証、追加課金OFF確認、実行制限 |
-| レシピ型、prompt、JSON schema、整形パターン | 汎用text job、状態、JSON結果 |
-| 数値チェック、確認画面、Markdown保存 | 受付・取得・取消・再試行・冪等性・所有者分離 |
+`KONRO_AI_BACKEND=responses` で有効にする。旧接続と併用できない。
+アプリは投影された短期トークンを毎回読み、agentgateway の `POST /v1/responses` に
+JSON Schema と入力を送る。OpenAI の鍵は Gateway に置き、store=false を指定する。
+推論は従量課金。入力の JSON は最大 192 KiB、出力は最大 4096 トークン、制限時間は 90 秒。
 
-Go module、内部型、ファイルシステム、モデル資格、callbackは共有しない。
-`internal/agentclient`にHTTP v1の外部DTOを閉じ込め、`internal/importer`は小さい
-interfaceで接続する。runtimeの障害時も手編集と既存レシピの調理を続けられる。
-初回providerはruntime側でClaude Codeを選ぶ。Konroの設定にprovider名やmodel名はない。
+| 保存状態 | 次の動作 |
+| --- | --- |
+| queued | 下書き・献立ファイルに記録済み。起動時に再開する |
+| running | 送信前に保存。再起動時は結果不明として停止する |
+| cancelled | 通信を中断。遅れて返った結果は採用しない |
+| failed | 自動再送しない。利用者の再試行で新しい試行 ID を発行する |
+
+下書きと献立を合わせて同時実行は1件。HTTP 待機中はファイルのロックを解放する。
+結果の反映には ID、revision、実行状態の一致が必要。GET は状態を読むだけ。
+接続先の切り替え前に旧ジョブを完了または中止する。旧 ID を別の接続先へ再送しない。
+切り戻し時にも実行中の依頼を先に解消する。
 
 ## 保存と互換性
 
 - `data/.imports/<random-id>.json`: 原文、取得URL、抽出本文、編集内容、revision、job ID、送信key。公開ルートでは配信しない。
 - `data/imported/<random-id>.md`: 確認済みレシピ。不変IDで作成し、一覧と既存調理セッションへ返す。
 - 既存ZIPインポータはルート直下へ書くため、Web／本文のレシピと衝突しない。
-- 曖昧な送信は保存済みkeyで再確認する。同じ下書きの保存は冪等。
+- 旧 runtime での曖昧な送信は保存済みkeyで再確認する。同じ下書きの保存は冪等。
 - 下書きは明示保存とAI送信前に永続化する。編集中の入力をキー操作ごとには保存しない。
 - ブラウザには直近の下書きIDだけを保存する。下書き一覧・削除・同じURLの統合は後続。
 
 Konroは既存構成どおり単一writer／単一ユーザーを想定する。Markdownの直接編集や
 複数Konroプロセスから同時編集した場合までrevisionで同期しない。
 
-## 接続設定
+## 旧 runtime の接続設定
 
 未設定ならAIボタンを出さず、URL抽出・手入力・保存を使える。
 
@@ -41,7 +48,7 @@ Konroは既存構成どおり単一writer／単一ユーザーを想定する。
 | `KONRO_AGENT_CLIENT_ID` | service-only confidential client ID |
 | `KONRO_AGENT_CLIENT_SECRET_FILE` | client secretの0600ファイル、またはPodの専用fsGroupでのみ読める0440 projected file |
 
-本番は開発token変数を設定せず、Keycloakのclient credentialsを使う。
+旧構成の本番は開発token変数を設定せず、Keycloakのclient credentialsを使う。
 audience mapperとruntimeのclient allowlistを対応させる。Konroへ渡すのはサービスの
 資格だけで、Claude／Codexの資格を渡さない。Secret供給と本番配備は別作業。
 runtime側の起動・課金確認の条件は、そのリポジトリの`runtime/README.md`を参照する。
