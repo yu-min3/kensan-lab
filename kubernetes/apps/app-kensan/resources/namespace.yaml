@@ -3,6 +3,8 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: app-kensan
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
   labels:
     ## 旧 unprefixed labels (environment / team / app) は削除済み (Phase 2)。
     ## 根拠: live の全 namespaceSelector 保有リソース (CCNP / CNP / NetworkPolicy /

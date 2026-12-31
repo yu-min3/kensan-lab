@@ -22,11 +22,21 @@ class Playground(unittest.TestCase):
     def test_bundle(self):
         env = {x["name"]: x["value"] for x in VALUES["env"]}
         versions = json.loads(env["LAB_VERSIONS"])
-        for route, names in [("model", ["demo.mjs", "prompt.mjs"]), ("app", ["app-agent.mjs"])]:
+        bundles = {
+            "model": (APP, ["demo.mjs", "prompt.mjs"]),
+            "app": (APP, ["app-agent.mjs"]),
+            "general": (ROOT / "apps/agno", ["requirements.txt", "server.py"]),
+            "sdk": (ROOT / "apps/codex", ["package-lock.json", "package.json", "prompt.mjs", "worker.mjs"]),
+            "codex": (ROOT / "apps/codex", ["package-lock.json", "package.json", "worker.mjs"]),
+        }
+        for route, (folder, names) in bundles.items():
             digest = hashlib.sha256()
             for name in names:
-                digest.update(name.encode() + b"\0" + hashlib.sha256((APP / name).read_bytes()).digest())
+                digest.update(name.encode() + b"\0" + hashlib.sha256((folder / name).read_bytes()).digest())
             self.assertEqual(versions[route]["harness.version"], digest.hexdigest())
+        notes = hashlib.sha256((APP / "samples/notes.json").read_bytes()).hexdigest()
+        for route in ("app", "general", "sdk"):
+            self.assertEqual(versions[route]["notes.version"], notes)
         for item in versions.values():
             release = item.pop("release")
             self.assertEqual(release, hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest())

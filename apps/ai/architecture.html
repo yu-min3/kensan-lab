@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja" data-density="comfortable">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5つの経路を比較する · AI Playground</title>
+<style>
+/* tokens */
+body{margin:auto;max-width:68rem;padding:var(--page-pad);background:hsl(var(--background));color:hsl(var(--foreground));font:var(--text-size)/var(--text-lh) var(--font-sans)}
+a{color:hsl(var(--foreground));text-underline-offset:.25em}
+nav,.pair,.paths{display:flex;gap:var(--gap-inline);justify-content:space-between;flex-wrap:wrap}
+h1,h2{font-family:var(--font-serif);line-height:1.35}
+h1{margin-bottom:var(--gap-inline)}
+header,footer{padding-block:var(--card-pad-y)}
+header p,footer p{margin:0}
+article,section{background:hsl(var(--card));border:1px solid hsl(var(--border));padding:var(--card-pad-y) var(--card-pad-x);border-radius:var(--radius-xl);flex:1 1 18rem}
+section{text-align:center}
+section b{display:block}
+article b{color:hsl(var(--foreground))}
+article p{margin:var(--gap-inline) 0 0}
+.gate{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.arrow{padding:var(--gap-inline);text-align:center;color:hsl(var(--muted-foreground))}
+code{font-family:var(--font-mono)}
+.paths article{flex:1 1 9rem}
+@media(max-width:42rem){body{padding:var(--card-pad-y)}.paths article{flex-basis:100%}}
+</style>
+<nav><a href="/">← Playground</a><a href="https://langfuse.platform.yu-min3.com/project/gatewaylab/scores">Langfuse で採点を確認 ↗</a></nav>
+<header><h1>ひとつの質問、5つの経路</h1><p>同じ質問を送り、モデルの回答、使ったツール、会話の続き方を比べます。</p></header>
+<section><b>ブラウザ → Playground</b>Keycloak でログイン。ブラウザの Cookie は推論先に渡しません。</section>
+<div class="arrow">↓　アプリの短期トークンで接続</div>
+<section class="gate"><b>agentgateway　／　ai-router</b>呼び出し元を確認し、選んだ経路に応じてモデルまたは実行サービスに転送します。</section>
+<div class="arrow">↓　App Agent の処理は Playground 内。モデル呼び出しのたびに Gateway を通ります。</div>
+<div class="paths">
+<article><b>OpenAI</b><p>モデルに直接質問。検索ツールを使わない回答の基準です。</p></article>
+<article><b>App Agent</b><p>アプリ内でノート検索と推論を繰り返します。会話はメモリに保持します。</p></article>
+<article><b>Agno</b><p>独立した実行環境で検索。モデルへの接続も Gateway 経由。会話は SQLite に保存します。</p></article>
+<article><b>Codex SDK</b><p>参考資料を指示に含め、必要に応じて Web 検索。会話の対応は再起動で失われます。</p></article>
+<article><b>Codex CLI</b><p>同じワーカーでリクエストごとに単発実行。前の質問は引き継ぎません。</p></article>
+</div>
+<div class="arrow">↓　各経路の計装から OpenTelemetry Collector へ</div>
+<div class="pair">
+<article><b>調べる　／　Tempo・Grafana</b><p>画面の Trace ID から処理時間とエラーを追います。経路ごとに見える処理の細かさが異なります。</p></article>
+<article><b>比較する　／　Langfuse</b><p>採点対象の会話は回答とスコアを照合します。保存用の経路には別途トレースを送ります。</p></article>
+</div>
+<footer><p>ノートは架空の演習用データです。例として「演習環境を使える時間と出典は？」と質問し、回答と出典を比べてください。</p></footer>
+</html>

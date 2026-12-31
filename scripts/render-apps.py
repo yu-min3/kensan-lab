@@ -17,9 +17,9 @@ def render(root):
             if not app or app.get("kind") != "Application":
                 continue
             sources = app["spec"].get("sources", [])
-            refs = {s["ref"]: s["repoURL"] for s in sources if "ref" in s}
+            refs = {s["ref"]: s for s in sources if "ref" in s}
             for source in sources:
-                if source.get("path") != "charts/app-base" or source["repoURL"] != REPO:
+                if source.get("path") not in ("charts/app-base", "charts/web-app") or source["repoURL"] != REPO:
                     continue
                 render_release(root, app, source, refs, releases)
     if not releases:
@@ -32,7 +32,13 @@ def render_release(root, app, source, refs, releases):
     release = helm.get("releaseName", app["metadata"]["name"])
     namespace = app["spec"]["destination"]["namespace"]
     files = [value.split("/", 1) for value in helm["valueFiles"]]
-    if any(refs[ref.removeprefix("$")] != REPO for ref, _ in files):
+    values = [refs[ref.removeprefix("$")] for ref, _ in files]
+    # repo-server shares a checkout for the chart and same-repository values.
+    # Require identical refs so they cannot diverge after the next main commit.
+    for ref in values:
+        if ref["repoURL"] == REPO and ref["targetRevision"] != source["targetRevision"]:
+            raise ValueError(f"{release}: chart and local values must use the same revision")
+    if any(ref["repoURL"] != REPO for ref in values):
         print(f"{release}: skipping external values")
         return
     if source["targetRevision"] != "main":
@@ -46,8 +52,8 @@ def render_release(root, app, source, refs, releases):
     resources = releases[key] = {}
     output = subprocess.check_output(args, cwd=root)
     for obj in yaml.safe_load_all(output):
-        if not obj:
-            return
+        if obj is None:
+            continue
         meta = obj["metadata"]
         identity = "/".join([obj["kind"], meta.get("namespace", namespace), meta["name"]])
         if identity in resources:
@@ -57,7 +63,7 @@ def render_release(root, app, source, refs, releases):
 
 
 def report(before, after):
-    rows = ["### app-base · Helm only (local values)",
+    rows = ["### Application charts · Helm only (local values)",
             "| Namespace / release | Added | Changed | Removed | Unchanged |",
             "|---|---:|---:|---:|---:|"]
     details = []

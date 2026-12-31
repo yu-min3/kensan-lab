@@ -25,10 +25,7 @@ spec:
         fsGroup: 10001
       containers:
       - name: worker
-        image: node:22-bookworm-slim
-        args:
-        - node
-        - /app/worker.mjs
+        image: ghcr.io/yu-min3/codex-worker@sha256:13a1e8bdfafb337a808452241d3b83983de6387f1d234d0304f91daa50158cee
         securityContext:
           runAsUser: 10001
           allowPrivilegeEscalation: false
@@ -43,12 +40,6 @@ spec:
             cpu: '1'
             memory: 384Mi
         volumeMounts:
-        - name: code
-          mountPath: /app
-          readOnly: true
-        - name: cli
-          mountPath: /opt/cli
-          readOnly: true
         - name: codex-home
           mountPath: /var/lib/codex
         env:
@@ -68,41 +59,8 @@ spec:
       - name: codex-home
         persistentVolumeClaim:
           claimName: codex-home
-      - name: code
-        configMap:
-          name: codex-lab-code-5f7t8hb52t
-      - name: cli
-        emptyDir: {}
-      initContainers:
-      - name: install-pinned-cli
-        image: node:22-bookworm-slim
-        args:
-        - sh
-        - -ec
-        - |
-          cd /opt/cli
-          node -e 'require("node:fs").writeFileSync("ca-certificates.pem", require("node:tls").rootCertificates.join("\n"))'
-          cp /app/package*.json .
-          npm ci --ignore-scripts --no-audit --no-fund --cache=/tmp/npm-cache
-        securityContext:
-          runAsUser: 10001
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-            - ALL
-        resources:
-          requests:
-            cpu: 10m
-            memory: 32Mi
-          limits:
-            cpu: '1'
-            memory: 384Mi
-        volumeMounts:
-        - name: code
-          mountPath: /app
-          readOnly: true
-        - name: cli
-          mountPath: /opt/cli
+      imagePullSecrets:
+      - name: ghcr-pull-secret
 ---
 apiVersion: v1
 kind: Service
