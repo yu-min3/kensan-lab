@@ -12,6 +12,7 @@ on:
       - "apps/*/deploy/**"
       - "apps/ai/**"
       - "scripts/render-apps.py"
+      - "tests/test_render_apps.py"
       - "scripts/register-app.py"
       - "backstage/templates/fastapi-template/skeleton/.backstage/**"
       - "scripts/test_llmops_playground.py"
@@ -39,6 +40,7 @@ on:
       - "apps/*/deploy/**"
       - "apps/ai/**"
       - "scripts/render-apps.py"
+      - "tests/test_render_apps.py"
       - "scripts/register-app.py"
       - "backstage/templates/fastapi-template/skeleton/.backstage/**"
       - "scripts/test_llmops_playground.py"
@@ -103,7 +105,8 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: .render-base
           persist-credentials: false
-      - name: app-base (all in-repo releases)
+      - run: python3 tests/test_render_apps.py
+      - name: Application charts (all in-repo releases)
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             python3 scripts/render-apps.py --base .render-base --summary "$GITHUB_STEP_SUMMARY"
