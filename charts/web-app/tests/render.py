@@ -78,15 +78,15 @@ class Contract(unittest.TestCase):
         self.assertEqual(net(result)["egress"], [])
         self.assertEqual(result["Deployment"][0]["spec"]["strategy"]["rollingUpdate"]["maxSurge"], 0)
 
-    def test_runtime(self):
-        result = render(connects={"agent-runtime": {"envPrefix": "DEMO_AGENT_"}})
-        self.assertEqual(result["ExternalSecret"][0]["spec"]["data"][0]["remoteRef"]["key"],
-                         "app-demo/agent-runtime")
-        self.assertIn("BEGIN CERTIFICATE", result["ConfigMap"][0]["data"]["ca.crt"])
-        self.assertNotIn("PRIVATE KEY", str(result))
+    def test_gateway_without_legacy_credentials(self):
+        result = render(connects={"agentgateway": True})
+        self.assertNotIn("ConfigMap", result)
+        self.assertNotIn("ExternalSecret", result)
+        self.assertEqual([v["name"] for v in pod(result)["volumes"]], ["identity"])
 
     def test_rejected(self):
         for values in [
+            {"connects": {"agent-runtime": {"envPrefix": "DEMO_AGENT_"}}},
             {"jobs": {}}, {"networkPolicy": {}}, {"platform": {}}, {"advanced": {"sidecars": []}},
             {"storage": {"size": "1Gi", "path": "/data", "shared": True}},
             {"connects": {"web": "false"}}, {"connects": {"hosts": ["example.org"]}},
