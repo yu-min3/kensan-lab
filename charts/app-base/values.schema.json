@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "nameOverride": {"type": "string"},
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": {"type": "string"},
+        "tag": {"type": "string"},
+        "digest": {"type": "string"},
+        "pullPolicy": {"type": "string"}
+      }
+    },
+    "replicas": {"type": "integer"},
+    "command": {"type": "array", "items": {"type": "string"}},
+    "args": {"type": "array", "items": {"type": "string"}},
+    "extraVolumeMounts": {"type": "array", "items": {"type": "object"}},
+    "extraVolumes": {"type": "array", "items": {"type": "object"}},
+    "initContainers": {"type": "array", "items": {"type": "object"}},
+    "extraContainers": {"type": "array", "items": {"type": "object"}},
+    "podAnnotations": {"type": "object"},
+    "podLabels": {"type": "object"},
+    "automountServiceAccountToken": {"type": ["boolean", "null"]},
+    "ports": {"type": "object", "additionalProperties": false, "properties": {"http": {"type": "integer"}}},
+    "env": {"type": "array", "items": {"type": "object"}},
+    "resources": {"type": "object"},
+    "nodeSelector": {"type": "object"},
+    "affinity": {"type": "object"},
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"path": {"type": "string"}, "initialDelaySeconds": {"type": "integer"}}
+    },
+    "podSecurityContext": {"type": "object"},
+    "securityContext": {"type": "object"},
+    "serviceAccount": {"type": "object", "additionalProperties": false, "properties": {"create": {"type": "boolean"}}},
+    "ghcrPullSecret": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}}},
+    "pvc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "create": {"type": "boolean"},
+        "name": {"type": "string"},
+        "size": {"type": "string"},
+        "storageClass": {"type": "string"},
+        "accessModes": {"type": "array", "items": {"type": "string"}},
+        "mountPath": {"type": "string"}
+      }
+    },
+    "otel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "collector": {"type": "string"},
+        "endpoint": {"type": "string"},
+        "serviceName": {"type": "string"}
+      }
+    },
+    "httproute": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "hostnames": {"type": "array", "items": {"type": "string"}},
+        "dns": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}}},
+        "gateway": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {"type": "string"},
+            "namespace": {"type": "string"},
+            "sectionName": {"type": "string"}
+          }
+        },
+        "filters": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gatewayOAuth2": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}}}
+      }
+    },
+    "reloader": {"type": "boolean"},
+    "namespace": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": {"type": "boolean"},
+        "environment": {"type": "string"},
+        "team": {"type": "string"},
+        "app": {"type": "string"}
+      }
+    },
+    "serviceMonitor": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}}},
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "ingress": {"type": "boolean"},
+        "egress": {"type": "boolean"},
+        "dns": {"type": "boolean"},
+        "agentgateway": {"type": "boolean"}
+      }
+    }
+  }
+}
