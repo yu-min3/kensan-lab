@@ -42,7 +42,7 @@ class ExplorePathsTest(unittest.TestCase):
                 self.assertTrue(self.selected(name))
 
     def test_production_only_changes_are_excluded(self):
-        for name in ["kubernetes/apps/app-kensan/values.yaml",
+        for name in ["apps/kensan/deploy/values.yaml",
                      "kubernetes/storage/longhorn/values.yaml",
                      "kubernetes/secrets/vault/values.yaml",
                      "charts/unrelated/templates/deployment.yaml",

@@ -1,5 +1,4 @@
 # app-base — 既定値。app は必要な項目だけ override する。
-# 最初の消費者: kensan（kubernetes/apps/app-kensan/values.yaml）
 
 nameOverride: "" # 省略時は Release 名
 

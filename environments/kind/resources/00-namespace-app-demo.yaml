@@ -1,5 +1,5 @@
 ## ADR-006 flat app-{name} namespace with the prefixed 3-axis labels, same as
-## kubernetes/apps/app-kensan/resources/namespace.yaml. The environment label is
+## kubernetes/apps/app-konro/resources/namespace.yaml. The environment label is
 ## what gateway-explore's listener selects on, so dropping it silently turns the
 ## HTTPRoute into NotAllowedByListeners.
 apiVersion: v1
