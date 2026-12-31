@@ -32,4 +32,4 @@ spec:
   source:
     repoURL: https://github.com/yu-min3/kensan-lab
     targetRevision: main
-    path: kubernetes/llmops/gateway
+    path: kubernetes/llmops/agentgateway
