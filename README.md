@@ -162,7 +162,7 @@ kubernetes/                    # Core platform (GitOps-managed)
 ├── policy/                       # Kyverno + cluster policies (PSS baseline/restricted, exceptions)
 ├── storage/                      # Longhorn (replicated block storage)
 ├── resilience/                   # Bringing the cluster back after a failure (node-recovery)
-├── apps/                         # Per-app deploy definitions (e.g. app-konro: values + raw resources)
+├── apps/                         # Per-app deploy definitions (legacy apps such as app-canary)
 ├── namespaces/                   # Shared-namespace bootstrap (app-prod landing zone)
 └── kube-system/                  # Namespace labels, Pod Security Standards
 charts/                           # Platform-provided Helm charts (app-base: generic app deploy chart)
