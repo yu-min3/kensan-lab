@@ -14,6 +14,8 @@ on:
       - "scripts/render-apps.py"
       - "tests/test_render_apps.py"
       - "scripts/register-app.py"
+      - "scripts/deploy-app.sh"
+      - "tests/test_register_app.py"
       - "backstage/templates/fastapi-template/skeleton/.backstage/**"
       - "scripts/test_llmops_playground.py"
       - "environments/**"
@@ -43,6 +45,8 @@ on:
       - "scripts/render-apps.py"
       - "tests/test_render_apps.py"
       - "scripts/register-app.py"
+      - "scripts/deploy-app.sh"
+      - "tests/test_register_app.py"
       - "backstage/templates/fastapi-template/skeleton/.backstage/**"
       - "scripts/test_llmops_playground.py"
       - "environments/**"
@@ -171,6 +175,8 @@ jobs:
       - run: pip install pyyaml
       - run: python3 scripts/validate_argocd_apps.py
       - run: python3 scripts/register-app.py --check
+      - run: python3 -m unittest discover -s tests -p test_register_app.py
+      - run: bash -n scripts/deploy-app.sh
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
