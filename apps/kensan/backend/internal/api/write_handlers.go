@@ -213,14 +213,15 @@ func (s *Server) handleTaskState(w http.ResponseWriter, r *http.Request) {
 // locator（file/line/text）があれば編集（project 変更はファイル間移動）、無ければ作成。
 func (s *Server) handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		File      string `json:"file"` // 編集時の locator（作成時は空）
-		Line      int    `json:"line"` //
-		Text      string `json:"text"` // 現在の生テキスト（楽観ロック）
-		Project   string `json:"project"`
-		Display   string `json:"display"`
-		Band      string `json:"band"` // today | week | month | later（空/未知は later = 中期）
-		Due       string `json:"due"`
-		Milestone string `json:"milestone"`
+		File       string  `json:"file"` // 編集時の locator（作成時は空）
+		Line       int     `json:"line"` //
+		Text       string  `json:"text"` // 現在の生テキスト（楽観ロック）
+		Project    string  `json:"project"`
+		Display    string  `json:"display"`
+		Band       string  `json:"band"` // today | week | month | later（空/未知は later = 中期）
+		Due        string  `json:"due"`
+		Milestone  string  `json:"milestone"`
+		PlannedDay *string `json:"plannedDay"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Display == "" {
 		writeError(w, http.StatusBadRequest, "display is required")
@@ -231,6 +232,17 @@ func (s *Server) handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	if req.File != "" && req.Line > 0 {
 		out, err = tasks.EditTask(s.ws, req.File, req.Line, req.Text, req.Project, req.Display, req.Band, req.Due, req.Milestone)
 	} else {
+		if req.PlannedDay != nil && (!tasks.PlainPlanTitle(req.Display) || strings.ContainsAny(req.Milestone, ")@\r\n")) {
+			writeError(w, http.StatusBadRequest, "invalid plan title or milestone")
+			return
+		}
+		if req.PlannedDay != nil && *req.PlannedDay != "" {
+			if _, err := time.Parse(time.DateOnly, *req.PlannedDay); err != nil {
+				writeError(w, http.StatusBadRequest, "invalid day")
+				return
+			}
+			req.Display += " @day(" + *req.PlannedDay + ")"
+		}
 		out, err = tasks.CreateTask(s.ws, req.Project, req.Display, req.Band, req.Due, req.Milestone)
 	}
 	if err != nil {
@@ -243,11 +255,13 @@ func (s *Server) handleTaskSave(w http.ResponseWriter, r *http.Request) {
 // POST /api/v1/tasks/day — 予定日と、指定があれば期限を一緒に変更する。
 func (s *Server) handleTaskDay(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		File string  `json:"file"`
-		Line int     `json:"line"`
-		Text string  `json:"text"`
-		Day  *string `json:"day"`
-		Due  *string `json:"due"`
+		File      string  `json:"file"`
+		Line      int     `json:"line"`
+		Text      string  `json:"text"`
+		Day       *string `json:"day"`
+		Due       *string `json:"due"`
+		Title     *string `json:"title"`
+		Milestone *string `json:"milestone"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.File == "" || req.Line < 1 || req.Text == "" || req.Day == nil {
 		writeError(w, http.StatusBadRequest, "file, line, text are required")
@@ -263,7 +277,11 @@ func (s *Server) handleTaskDay(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	out, err := tasks.SetDay(s.ws, req.File, req.Line, req.Text, *req.Day, req.Due)
+	if (req.Title != nil && (strings.TrimSpace(*req.Title) == "" || strings.ContainsAny(*req.Title, "\r\n"))) || (req.Milestone != nil && strings.ContainsAny(*req.Milestone, ")@\r\n")) {
+		writeError(w, http.StatusBadRequest, "invalid title or milestone")
+		return
+	}
+	out, err := tasks.UpdatePlan(s.ws, req.File, req.Line, req.Text, *req.Day, req.Due, req.Title, req.Milestone)
 	if err != nil {
 		writeOpError(w, err)
 		return

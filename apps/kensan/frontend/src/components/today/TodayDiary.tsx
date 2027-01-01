@@ -1,5 +1,6 @@
+import { Wishes } from "./Wishes";
 import {byDue, keyOf, scheduled} from "../../lib/planner";
-import {usePlanner, Work, Ridge, Wishes, type Planner} from "./Planner";
+import {usePlanner, Work, Ridge, type Planner} from "./Planner";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";

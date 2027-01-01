@@ -102,6 +102,7 @@ export interface Goals {
 }
 
 export interface TaskSaveInput {
+  plannedDay?: string; // 新規作成時のみ
   file?: string; // 編集時の locator（作成時は省略）
   line?: number;
   text?: string;
@@ -386,8 +387,8 @@ export const api = {
     request<{ metrics: ProjectMetric[] }>(`/projects/${encodeURIComponent(name)}/metrics`),
 
   // 予定日を設定。期限は省略で保持、空文字で解除。
-  setDay: (t: Task, day: string, due?: string) =>
-    request<{ task: Task }>("/tasks/day", { method: "POST", body: JSON.stringify({ file: t.file, line: t.line, text: t.text, day, due }) }),
+  setDay: (t: Task, day: string, due?: string, title?: string, milestone?: string) =>
+    request<{ task: Task }>("/tasks/day", { method: "POST", body: JSON.stringify({ file: t.file, line: t.line, text: t.text, day, due, title, milestone }) }),
 
   setDue: (t: Task, due: string) =>
     request<{ task: Task }>("/tasks/due", { method: "POST", body: JSON.stringify({ file: t.file, line: t.line, text: t.text, due }) }),
