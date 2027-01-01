@@ -10,7 +10,7 @@ metadata:
   name: app-canary
   annotations:
     # Retain the namespace even if this resource is removed from Git.
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     argocd.argoproj.io/sync-wave: "-2"
   labels:
     kensan-lab.platform/environment: production

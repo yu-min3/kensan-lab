@@ -1,13 +1,13 @@
 # Register an application
 
 The platform reviews one Argo CD Application per app. Its sources connect the
-[shared chart](../../../../charts/app-base/README.md) to app-owned values and
+shared chart to app-owned values and
 optional raw resources. Keep workload configuration in the app.
 
 | App location | Values | Registration |
 |---|---|---|
 | External repository | `deploy/values.yaml` | [Backstage scaffold](../../../../backstage/templates/fastapi-template/skeleton/.backstage/kubernetes/argocd/applications/apps/APPDIR/app.yaml) |
-| New in-repo app | `apps/<name>/deploy/values.yaml` | Same scaffold with repository-relative paths and release `app-<name>` |
+| New in-repo app | `apps/<name>/deploy/values.yaml` | [web-app](../../../../charts/web-app/README.md) with release `app-<name>` |
 | Existing legacy releases | See each Application's valueFiles | Migrate separately, preserving release names, shared namespaces and extra sources |
 
 ## In-repo example
@@ -17,7 +17,7 @@ For [web-app](../../../../charts/web-app/README.md), set `team` on the namespace
 For a new registration, create the target directory and run from the repository root:
 
 ```sh
-python3 scripts/register-app.py ai --web > kubernetes/argocd/applications/apps/app-ai/app.yaml
+python3 scripts/register-app.py ai > kubernetes/argocd/applications/apps/app-ai/app.yaml
 python3 scripts/register-app.py --check
 python3 scripts/render-apps.py
 ```
@@ -31,10 +31,10 @@ Edge login and access to protected backends require separate platform approval.
 
 ### 段階移行
 
-登録時に基盤側で chart と既存の識別子を選ぶ。既定は app-base のまま。
+このリポジトリの登録コマンドは web-app を使う。既存ヘッダーの `--web` も引き続き読み取れる。外部向け Backstage 雛形と kind のデモは [app-base](../../../../charts/app-base/README.md) を使う。
 新しい values を用意し、生成結果をレビューしてから app.yaml を更新する。
 
-- 新 chart の例は `python3 scripts/register-app.py demo --web`。
+- 登録例は `python3 scripts/register-app.py demo`。
 - Release 名が app- 接頭辞なしで自動削除を止めている場合は `--short-release --manual-prune` を追加する。
 - 同じ Namespace に別の配備がある場合は `--companion reader` で values-reader.yaml を明示する。Namespace の所有者は本体だけにする。
 
