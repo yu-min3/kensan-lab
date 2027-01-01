@@ -375,8 +375,9 @@ func writeOpError(w http.ResponseWriter, err error) {
 // POST /api/v1/daily/line {date, text} — 今日画面の 1 行日記。daily の ## 日記 へ時刻付きで追記する。
 func (s *Server) handleDailyLine(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Date string `json:"date"`
-		Text string `json:"text"`
+		Date       string     `json:"date"`
+		RecordedAt *time.Time `json:"recordedAt"`
+		Text       string     `json:"text"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -392,7 +393,18 @@ func (s *Server) handleDailyLine(w http.ResponseWriter, r *http.Request) {
 		}
 		date = d
 	}
-	path, err := diary.Add(s.ws, date, now, req.Text)
+	var path string
+	var err error
+	if req.RecordedAt != nil {
+		at := req.RecordedAt.In(today.JST)
+		if at.Year() < 1000 || at.Year() > 9999 || (req.Date != "" && req.Date != at.Format("2006-01-02")) {
+			writeError(w, http.StatusBadRequest, "invalid recordedAt or date mismatch")
+			return
+		}
+		path, err = diary.AddRecorded(s.ws, at, now, req.Text)
+	} else {
+		path, err = diary.Add(s.ws, date, now, req.Text)
+	}
 	if err != nil {
 		if errors.Is(err, diary.ErrEmpty) || errors.Is(err, diary.ErrTooLong) {
 			writeError(w, http.StatusBadRequest, err.Error())

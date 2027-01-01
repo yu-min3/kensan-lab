@@ -84,6 +84,15 @@ func AppendLine(content string, at time.Time, line string) string {
 
 // Add は date の daily に 1 行日記を足す。ファイルが無ければ規約どおりの骨組みから作る。
 func Add(ws *workspace.Workspace, date, at time.Time, text string) (string, error) {
+	return add(ws, date, at, at, text, false)
+}
+
+// AddRecorded は端末からの再送時に同じ日記節の同一分・同文を重ねない。
+func AddRecorded(ws *workspace.Workspace, at, now time.Time, text string) (string, error) {
+	return add(ws, at, at, now, text, true)
+}
+
+func add(ws *workspace.Workspace, date, at, updated time.Time, text string, dedup bool) (string, error) {
 	line, err := Normalize(text)
 	if err != nil {
 		return "", err
@@ -94,7 +103,20 @@ func Add(ws *workspace.Workspace, date, at time.Time, text string) (string, erro
 		if !exists {
 			src = workspace.DailySkeleton(date)
 		}
-		return workspace.TouchUpdated([]byte(AppendLine(src, at, line)), at), nil
+		if dedup {
+			entry := "- " + at.Format("15:04") + " " + line
+			inDiary := false
+			for _, row := range strings.Split(src, "\n") {
+				if !inDiary {
+					inDiary = strings.TrimSpace(row) == heading
+				} else if strings.HasPrefix(row, "#") {
+					break
+				} else if strings.TrimSpace(row) == entry {
+					return nil, nil
+				}
+			}
+		}
+		return workspace.TouchUpdated([]byte(AppendLine(src, at, line)), updated), nil
 	})
 	return rel, err
 }

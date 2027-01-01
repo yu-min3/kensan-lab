@@ -176,6 +176,7 @@ export function DailyJournal({ date, onDate, autoEdit=false }: { autoEdit?: bool
           {append.isError && <p role="alert" className="text-sm text-destructive">{append.error.message}</p>}
         </form>}
         <FileSaveRecovery file={file} />
+        {!editing && <a className="text-sm text-brand underline" href="/daily/write">スマホ用の一行日記を開く</a>}
         <details open={calendar} onToggle={e => setCalendar(e.currentTarget.open)}>
           <summary className="cursor-pointer text-sm text-muted-foreground">カレンダー・過去の日記</summary>
           {calendar && <div className="mt-3 max-w-lg"><DailyCalendar selected={date} onSelect={goDate} /></div>}
