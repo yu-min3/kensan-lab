@@ -12,12 +12,12 @@ optional raw resources. Keep workload configuration in the app.
 
 ## In-repo example
 
-Place any additional YAML in [deploy/resources](../../../../apps/ai/deploy/resources/).
-Use `namespace.create: true` for a new namespace. Only one release should create a shared namespace. Keep existing standalone namespaces with their current owner.
+For a web-app registration, add `apps/<name>/deploy/resources/` only when extra manifests are needed. Remove the directory with its last manifest and regenerate the Application.
+For [web-app](../../../../charts/web-app/README.md), set `team` on the namespace owner. Only one release should create a shared namespace. Keep existing standalone namespaces with their current owner.
 For a new registration, create the target directory and run from the repository root:
 
 ```sh
-python3 scripts/register-app.py ai > kubernetes/argocd/applications/apps/app-ai/app.yaml
+python3 scripts/register-app.py ai --web > kubernetes/argocd/applications/apps/app-ai/app.yaml
 python3 scripts/register-app.py --check
 python3 scripts/render-apps.py
 ```
