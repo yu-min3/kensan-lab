@@ -147,13 +147,13 @@ export function WatchPage() {
     </div>
   );
   return (
-    <div className="ds-section min-w-0">
+    <div className="ds-section min-w-0 mx-auto w-full max-w-screen-2xl">
       <header className="flex items-baseline justify-between gap-3 flex-wrap">
         <h1 className="h-serif text-xl font-semibold">ダッシュボード</h1>
         <span className="font-mono text-xs text-muted-foreground">{todayISO()} · JST</span>
       </header>
-      <section id="diary" aria-label="手帳と記録" className="grid gap-4 lg:grid-cols-2 items-start min-w-0">
-        <h2 className="sr-only">手帳と記録</h2>
+      <section id="diary" aria-label="予定と記録" className="grid gap-5 lg:grid-cols-2 items-start min-w-0">
+        <h2 className="sr-only">予定と記録</h2>
         <TodayDiary dashboard />
       </section>
       <TodayShelf />

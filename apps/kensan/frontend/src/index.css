@@ -1,6 +1,7 @@
 @import "tailwindcss";
 /* Whetstone design tokens — SSoT は packages/design-tokens（当面は相対 import で共有: docs/design/adoption-status.md） */
 @import "../../../../packages/design-tokens/tokens.css";
+@import "../../../../packages/design-tokens/landscape.css";
 
 body {
   background: hsl(var(--background));

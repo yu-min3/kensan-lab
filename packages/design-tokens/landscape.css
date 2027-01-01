@@ -1,0 +1,9 @@
+/* Weekly and milestone charts share the same night palette in both modes. */
+:root {
+  --ridge-night: #1b2c40;
+  --ridge-ahead: #38526b;
+  --ridge-past: #6895ae;
+  --ridge-sun: #ffdb90;
+  --ridge-ink: #f5f8fb;
+  --ridge-label: #c2d3de;
+}
