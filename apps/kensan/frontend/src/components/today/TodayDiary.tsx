@@ -15,7 +15,7 @@ import { QuickDiary } from "./QuickDiary";
 const dayFormat=new Intl.DateTimeFormat("ja-JP",{month:"long",day:"numeric",weekday:"short",timeZone:"Asia/Tokyo"});
 type Tab="yesterday"|"today"|"tomorrow";
 const tabs: {id:Tab;label:string;name:string}[]=[{id:"yesterday",label:"昨日",name:"昨日やりたかったこと"},{id:"today",label:"今日",name:"今日やりたいこと"},{id:"tomorrow",label:"明日",name:"明日やりたいことを書く"}];
-export function TodayDiary({className}:{className?:string}={}) {
+export function TodayDiary({className,dashboard}:{className?:string;dashboard?:boolean}={}) {
  const [today,setToday]=useState(todayISO);const [tab,setTab]=useState<Tab>("today");
  const [editing,setEditing]=useState(false);const [busy,setBusy]=useState(false);const [frozen,setFrozen]=useState(today);
  const id=useId();
@@ -31,7 +31,7 @@ export function TodayDiary({className}:{className?:string}={}) {
  const label=tab==="yesterday"?"昨日やりたかったこと":date===today?"今日やりたいこと":date===shiftDailyDate(today,1)?"明日やりたいこと":`${date} やりたいこと`;
  function select(next:Tab){if(busy||(next===tab&&date===requested))return;setEditing(false);setTab(next);}
  return <>
- <Card className={`relative ${className??""}`}>
+ <Card className={`relative min-w-0 border-t-2 border-t-brand ${className??""}`}>
   <header className="px-4 sm:px-5 pt-4 border-b border-border">
    <div className="pr-11">
     <h3 className="h-serif text-lg font-semibold">{label}</h3>
@@ -49,10 +49,12 @@ export function TodayDiary({className}:{className?:string}={}) {
     <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy} onNote={date===today?addSeed:undefined}/>}
   </div>
  </Card>
+ <div className="ds-stack min-w-0" data-dashboard={dashboard}>
  <Card className="px-4 sm:px-5 pt-3 pb-4">
   {diaryEditing&&diaryDate!==today&&<p className="text-xs text-warning" role="status">日付が変わりました。一行日記は入力を始めた {diaryDate} に保存します。</p>}
   <QuickDiary key={diaryDate} date={diaryDate} onEditing={onDiaryEditing} seed={seed} onSeeded={()=>setSeed("")}/>
  </Card>
+ </div>
  </>;
 }
 function useDailyFile(path:string) {
@@ -90,7 +92,7 @@ function YesterdayIntentions({date,today,onBusy}:{date:string;today:string;onBus
   return <ErrorState error={yesterday.error} onRetry={()=>yesterday.refetch()}/>;
  if(yesterday.isError||(!rows.tasks.length&&!rows.rest))
   return <p className="text-sm text-muted-foreground">昨日の予定はありません。</p>;
- return <div className="ds-stack min-w-0">
+ return <div className="ds-stack min-w-0" data-dashboard={dashboard}>
   {pending.length>0&&<div className="divide-y divide-border">
    <p className="text-sm font-semibold pb-2">未完了（{pending.length}）</p>
    {pending.map(task=><div key={task.index} className="flex items-center justify-between gap-3 py-2 min-h-11">
