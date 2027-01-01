@@ -9,7 +9,7 @@ import { Button } from "../ui/button";
 type Draft={text:string;entry?:string;at?:string};
 type Base={content:string;mtime:string};
 type Prepared=ReturnType<typeof prepareQuickLine>;
-export function QuickDiary({date,onEditing}:{date:string;onEditing:(editing:boolean)=>void}) {
+export function QuickDiary({date,onEditing,seed,onSeeded}:{date:string;onEditing:(editing:boolean)=>void;seed?:string;onSeeded?:()=>void}) {
  const key=`kensan:quick-diary:${date}`;
  const [draft,setDraft]=useState<Draft>(()=>{try{const value=JSON.parse(sessionStorage.getItem(key)??"null");return value&&typeof value.text==="string"&&(!value.entry||typeof value.entry==="string")?value:{text:""};}catch{return {text:""};}});
  useEffect(()=>{if(draft.text||draft.entry)onEditing(true);},[onEditing]);
@@ -17,6 +17,14 @@ export function QuickDiary({date,onEditing}:{date:string;onEditing:(editing:bool
  const attempt=useRef<{base:Base;at:string;prepared?:Prepared}|null>(null);
  const client=useQueryClient();const guard=useRef(false);
  function change(next:Draft){setDraft(next);try{if(next.text||next.entry)sessionStorage.setItem(key,JSON.stringify(next));else sessionStorage.removeItem(key);}catch{/* Optional recovery cache. */}onEditing(!!next.text||!!next.entry);}
+ const input=useRef<HTMLInputElement>(null);
+ // 完了した予定の名前を書き出しに置く。書きかけは消さず、後ろに足す。
+ useEffect(()=>{
+  if(!seed)return;
+  if(!guard.current)change({...draft,text:[draft.text.trim(),seed].filter(Boolean).join(" ").slice(0,500)});
+  input.current?.focus();
+  onSeeded?.();
+ },[seed]);
  async function finish(saved:Prepared){setLast({entry:saved.entry,text:saved.text,at:saved.at});change({text:""});attempt.current=null;await Promise.all([client.invalidateQueries({queryKey:["file",dailyPath(date)]}),client.invalidateQueries({queryKey:["dailyList"]}),client.invalidateQueries({queryKey:["today"]})]);}
  const save=useMutation({
   mutationFn:async()=>{
@@ -44,7 +52,7 @@ export function QuickDiary({date,onEditing}:{date:string;onEditing:(editing:bool
     日記を開く <ArrowUpRight size={15} aria-hidden="true"/>
    </Link>
   </div>
-  <div className="flex items-center rounded-lg border border-border focus-within:border-brand focus-within:ring-2 focus-within:ring-ring/30"><input type="text" id={`quick-diary-${date}`} aria-label="一行日記" value={draft.text} maxLength={500} disabled={busy}
+  <div className="flex items-center rounded-lg border border-border focus-within:border-brand focus-within:ring-2 focus-within:ring-ring/30"><input ref={input} type="text" id={`quick-diary-${date}`} aria-label="一行日記" value={draft.text} maxLength={500} disabled={busy}
    onChange={e=>{save.reset();change({...draft,text:e.target.value});}}
    placeholder="気づいたことをひと言" className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none min-h-11"/>
   <Button type="submit" iconOnly variant="ghost" className="size-11 shrink-0 text-brand" loading={save.isPending}

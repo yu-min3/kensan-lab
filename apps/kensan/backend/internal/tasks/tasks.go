@@ -17,6 +17,8 @@
 //	@due(YYYY-MM-DD) ← 期限。今日以前→今日 / 今週末以前→今週 / 月末以前→今月 に自動昇格
 //	                   （手で置いたバンドより早い締切が勝つ）
 //	@ms(slug)       ← project 内マイルストーンへの紐付け（バッジ表示）
+//	@day(YYYY-MM-DD) ← やる日。@for(id) は親の作業、@memo(文) は次に開いたときへの引き継ぎ。
+//	                   いずれもバンドには影響せず、表示から除いて編集・移動で保持する
 //	@p(N)           ← バンド内の並び順（整数・小さいほど上）。ドラッグで中間値に書換
 //
 // タスクの単位は「行」。ダッシュボードでチェック / @today 切替すると、その行を
@@ -47,6 +49,9 @@ var (
 	// 履歴は別ファイルに持たず、この 2 つのタグとして Markdown の行に残す。
 	doneRe     = regexp.MustCompile(`@done\((\d{4}-\d{2}-\d{2})\)`)
 	seenRe     = regexp.MustCompile(`@seen\((\d{4}-\d{2}-\d{2})\)`)
+	dayRe      = regexp.MustCompile(`@day\((\d{4}-\d{2}-\d{2})\)`)
+	forRe      = regexp.MustCompile(`@for\(([a-zA-Z0-9-]+)\)`)
+	memoRe     = regexp.MustCompile(`@memo\(([^)]*)\)`)
 	multiSpace = regexp.MustCompile(`\s{2,}`)
 )
 
@@ -69,6 +74,9 @@ type Task struct {
 	Priority  int    `json:"priority,omitempty"`  // @p(N)（0 = 未設定）
 	Done      string `json:"done,omitempty"`      // @done(YYYY-MM-DD)
 	Seen      string `json:"seen,omitempty"`      // @seen(YYYY-MM-DD)
+	Day       string `json:"day,omitempty"`       // @day(YYYY-MM-DD)
+	For       string `json:"for,omitempty"`       // @for(id)
+	Memo      string `json:"memo,omitempty"`      // @memo(引き継ぎ)
 }
 
 // Board はかんばんの 1 画面分。project の未完了タスクを時間軸バンドに振り分ける。
@@ -94,14 +102,30 @@ type inlineTags struct {
 	Priority  int
 	Done      string
 	Seen      string
+	Day       string
+	For       string
+	Memo      string
 }
 
 // parseInline は行テキストから @today / @week / @month / @due / @ms / @p を抽出し、タグを除いた表示用テキストを返す。
 func parseInline(text string) inlineTags {
+	// 引き継ぎは自由文なので、先に外して文中の @today などをタグとして読まない。
+	memo := ""
+	if m := memoRe.FindStringSubmatch(text); m != nil {
+		memo = strings.TrimSpace(m[1])
+		text = memoRe.ReplaceAllString(text, "")
+	}
 	t := inlineTags{
 		Today: todayRe.MatchString(text),
 		Week:  weekRe.MatchString(text),
 		Month: monthRe.MatchString(text),
+		Memo:  memo,
+	}
+	if m := dayRe.FindStringSubmatch(text); m != nil {
+		t.Day = m[1]
+	}
+	if m := forRe.FindStringSubmatch(text); m != nil {
+		t.For = m[1]
 	}
 	if m := dueRe.FindStringSubmatch(text); m != nil {
 		t.Due = strings.TrimSpace(m[1])
@@ -127,6 +151,8 @@ func parseInline(text string) inlineTags {
 	d = idRe.ReplaceAllString(d, "")
 	d = doneRe.ReplaceAllString(d, "")
 	d = seenRe.ReplaceAllString(d, "")
+	d = dayRe.ReplaceAllString(d, "")
+	d = forRe.ReplaceAllString(d, "")
 	t.Display = strings.TrimSpace(multiSpace.ReplaceAllString(d, " "))
 	return t
 }
@@ -163,6 +189,9 @@ func ExtractLines(content string, file string) []Task {
 			Priority:  tg.Priority,
 			Done:      tg.Done,
 			Seen:      tg.Seen,
+			Day:       tg.Day,
+			For:       tg.For,
+			Memo:      tg.Memo,
 		})
 	}
 	return out

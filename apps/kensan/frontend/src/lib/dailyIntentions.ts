@@ -32,41 +32,110 @@ export function writeIntentions(content: string, value: string): string {
   return updated;
 }
 
-// Only single-line, top-level bullets are interactive. Keep prose, code and
-// nested lists as Markdown, and do not reorder the original file on toggle.
+const memoPattern = /\s*@memo\(([^)]*)\)/;
+const hiddenTags = /\s*@(?:memo\([^)]*\)|(?:id|for|day|done|seen|p)\([^)]*\))/g;
+export type IntentionStep = { index: number; text: string; done: boolean };
+export type Intention = {
+  index: number; end: number; prefix: string; text: string; done: boolean;
+  label: string; memo: string; steps: IntentionStep[];
+};
+const bullet = /^(\s*[-*+]\s+)(?:\[([ xX])\]\s+)?(.+)$/;
+const checkbox = /^(\s*[-*+]\s+)\[([ xX])\]\s+(.+)$/;
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** Free text lives inside @memo(...), so its own parentheses become full-width. */
+export function withMemo(text: string, memo: string) {
+  const base = text.replace(memoPattern, "").trim();
+  const value = oneLine(memo).replaceAll("(", "（").replaceAll(")", "）");
+  return value ? `${base} @memo(${value})` : base;
+}
+
+/** What should follow a plan to another day: the handover note and the steps still open. */
+export function carryBlock(task: Intention) {
+  return ["- [ ] " + task.text.trim(), ...task.steps.filter(s => !s.done).map(s => "  - [ ] " + s.text)].join("\n");
+}
+
+// Top-level bullets are interactive, together with one level of nested checkboxes (steps).
+// Prose, code, plain nested bullets and deeper lists stay as Markdown, and toggling never
+// reorders the original file.
 export function intentionRows(body: string) {
   const lines = body.split(/\r?\n/);
-  const tasks: { index: number; text: string; done: boolean; prefix:string }[] = [];
+  const tasks: Intention[] = [];
   for (const node of unified().use(remarkParse).parse(body).children) {
     if (node.type !== "list" || node.ordered) continue;
     for (const item of node.children) {
       const pos = item.position;
-      if (!pos || pos.start.line !== pos.end.line) continue;
-      const index = pos.start.line - 1;
-      const match = lines[index].match(/^([-*+]\s+)(?:\[([ xX])\]\s+)?(.+)$/);
-      if (match) tasks.push({index, prefix:match[1], done:match[2]?.toLowerCase()==="x",text:match[3]});
+      if (!pos) continue;
+      const index = pos.start.line - 1, end = pos.end.line - 1;
+      const match = lines[index].match(bullet);
+      if (!match || /^\s/.test(lines[index])) continue;
+      let steps: IntentionStep[] = [];
+      if (end > index) {
+        const [head, nested, ...others] = item.children;
+        if (head?.type !== "paragraph" || head.position!.start.line !== head.position!.end.line ||
+          nested?.type !== "list" || nested.ordered || others.length) continue;
+        const rows = nested.children.map(child => {
+          const row = child.position!.start.line - 1;
+          const step = child.position!.start.line === child.position!.end.line ? lines[row].match(checkbox) : null;
+          return step && { index: row, text: step[3], done: step[2].toLowerCase() === "x" };
+        });
+        if (rows.some(row => !row)) continue;
+        steps = rows as IntentionStep[];
+      }
+      const text = match[3];
+      tasks.push({
+        index, end, prefix: match[1], done: match[2]?.toLowerCase() === "x", text, steps,
+        label: text.replace(hiddenTags, "").trim() || text, memo: text.match(memoPattern)?.[1].trim() ?? "",
+      });
     }
   }
-  const taken=new Set(tasks.map(t=>t.index));
+  const taken = new Set(tasks.flatMap(t => Array.from({ length: t.end - t.index + 1 }, (_, i) => t.index + i)));
+  const find = (index: number) => {
+    const task = tasks.find(t => t.index === index);
+    if (!task) throw new Error("対象の予定がありません");
+    return task;
+  };
+  const replace = (task: Intention, block: string[]) =>
+    [...lines.slice(0, task.index), ...block, ...lines.slice(task.end + 1)].join("\n").trim();
   return {
     tasks,
-    rest:lines.map((l,i)=>taken.has(i)?"":l).join("\n").trim(),
-    remove(index:number){
-      if(!taken.has(index))throw new Error("対象の予定がありません");
-      const remaining=lines.filter((_,i)=>i!==index).join("\n").trim();
+    rest: lines.map((l, i) => taken.has(i) ? "" : l).join("\n").trim(),
+    remove(index: number) {
+      const task = find(index);
+      const block = lines.slice(task.index, task.end + 1).join("\n");
+      const remaining = replace(task, []);
       return {
         remaining,
-        restore(current:string){
+        restore(current: string) {
           // Preserve later edits. Only use the original position when the list still matches.
-          if(current.replace(/\r\n/g,"\n")===remaining)return body;
-          return [lines[index],current].filter(Boolean).join("\n\n");
+          if (current.replace(/\r\n/g, "\n") === remaining) return body;
+          return [block, current].filter(Boolean).join("\n\n");
         },
       };
     },
-    toggle(index:number){
-      const task=tasks.find(t=>t.index===index);
-      if(!task)throw new Error("対象の予定がありません");
-      return lines.map((line,i)=>i===index?task.prefix+(task.done?"[ ] ":"[x] ")+task.text:line).join("\n");
+    toggle(index: number) {
+      const row = tasks.flatMap(t => [t, ...t.steps]).find(t => t.index === index);
+      if (!row) throw new Error("対象の予定がありません");
+      const prefix = lines[index].match(bullet)![1];
+      return lines.map((line, i) => i === index ? prefix + (row.done ? "[ ] " : "[x] ") + row.text : line).join("\n");
+    },
+    /** Rewrites one plan's note and steps. Other lines keep their bytes. */
+    edit(index: number, memo: string, steps: { text: string; done: boolean }[]) {
+      const task = find(index);
+      const indent = " ".repeat(task.prefix.length);
+      return replace(task, [
+        `${task.prefix}[${task.done ? "x" : " "}] ${withMemo(task.text, memo)}`,
+        ...steps.map(s => ({ ...s, text: oneLine(s.text) })).filter(s => s.text)
+          .map(s => `${indent}- [${s.done ? "x" : " "}] ${s.text}`),
+      ]);
+    },
+    /** Turns the open steps of a plan into plans of their own, right below it. */
+    split(index: number) {
+      const task = find(index);
+      const block = lines.slice(task.index, task.end + 1);
+      const open = task.steps.filter(s => !s.done);
+      const openLines = new Set(open.map(s => s.index - task.index));
+      return replace(task, [...block.filter((_, i) => !openLines.has(i)), ...open.map(s => `${task.prefix}[ ] ${s.text}`)]);
     },
   };
 }

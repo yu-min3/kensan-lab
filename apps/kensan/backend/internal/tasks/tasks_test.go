@@ -195,3 +195,24 @@ func mustWrite(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestDayForMemoTags(t *testing.T) {
+	raw := "記事を書く @day(2027-01-02) @for(a1) @memo(@today でなく 図から始める) @id(b2)"
+	got := ExtractLines("- [ ] "+raw+"\n", "todo.md")[0]
+	if got.Display != "記事を書く" || got.Day != "2027-01-02" || got.For != "a1" || got.Memo != "@today でなく 図から始める" {
+		t.Fatalf("unexpected task: %+v", got)
+	}
+	// 引き継ぎの中の文字列はタグではない。@day もバンドを変えない。
+	if got.Today {
+		t.Error("memo text must not set the band")
+	}
+	for name, body := range map[string]string{
+		"edit":     preserveMeta(buildBody("改題", "week", "", "", ""), raw),
+		"set text": "改題 " + tagSuffix(raw),
+	} {
+		kept := parseInline(body)
+		if kept.Display != "改題" || kept.Day != got.Day || kept.For != got.For || kept.Memo != got.Memo || taskID(body) != "b2" || kept.Today {
+			t.Errorf("%s lost tags: %q -> %+v", name, body, kept)
+		}
+	}
+}

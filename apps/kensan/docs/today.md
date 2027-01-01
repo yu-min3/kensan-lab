@@ -11,6 +11,24 @@ The always-visible dashboard reads only the explicit `## 今日やりたいこ�
 
 The full diary opens explicitly at `/daily`, where it can be read, created, edited and appended to, with date navigation and a calendar. Its content stays free-form. One-line inputs on the dashboard and diary page append `- HH:mm text` in JST to the explicit `## 日記` section, creating that section or the file when missing. They never append into the intentions section. The dashboard keeps intentions visible alongside the input, clears the input after saving, and does not display saved diary text. The last submitted line returns to the input only after an explicit edit action. Tomorrow’s intentions are edited by selecting the tomorrow tab; diary input always targets today, or the date on which an unsaved input began. Enter and the save button both submit; the full editor remains available. Appends to existing diaries share the editor save queue and conflict recovery rather than using the legacy section-based diary API.
 
+## Next step and handover
+
+A plan in `## 今日やりたいこと` may carry a handover note and one level of steps:
+
+```markdown
+- [ ] 記事を書く @memo(図から始める)
+  - [x] 構成を決める
+  - [ ] 図を描く
+```
+
+- The folded row shows only the first open step as 「次」 and the note as 「引き継ぎ」. Both are optional. Opening the row edits them; an edit rewrites that plan's lines and no others.
+- `@memo(...)` is free text. Line breaks become spaces and half-width parentheses become full-width, so the note cannot close its own tag. `@id`, `@for`, `@day`, `@done`, `@seen` and `@p` on a plan are kept in the file and hidden from the label.
+- A plan whose nested content is anything other than single-line checkboxes stays read-only Markdown, as before.
+- Checking a plan completes it immediately. A notice then offers 「日記に残す」, which places `予定名：` in the one-line diary input without saving it, and, when steps remain, 「別の予定にする」, which turns them into plans below. Neither is required.
+- Carrying a plan over from yesterday brings the note and the open steps.
+
+Project tasks use the same vocabulary: `@day(YYYY-MM-DD)` (the day to work on it), `@for(id)` (the parent's `@id`) and `@memo(...)`. The backend parses them, hides them from display text and keeps them through edits and moves. They do not affect bands, and the home does not list project tasks by `@day` yet.
+
 ## Removed management UI
 
 The separate Today, task board and full project management interfaces are retired. Their components and drag-and-drop dependencies are deleted rather than hidden behind expandable sections. There are no task triage, routine check, completed-work input, project creation or project metadata editors on the dashboard.

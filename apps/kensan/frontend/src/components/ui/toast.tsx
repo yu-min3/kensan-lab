@@ -6,11 +6,18 @@ import { Button } from "./button";
 // 位置は bottom-right（モバイルは bottom-center）、stack は最大 3 件、タイトル必須。
 // 取り消し可能な操作（削除など）は action に「元に戻す」を渡す（04. Inline + Undo）。
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastInput {
   title: string;
   desc?: string;
   /** 「元に戻す」等。押すとトーストは即閉じる */
-  action?: { label: string; onClick: () => void };
+  action?: ToastAction;
+  /** 選択肢が 2 つ以上あるとき。文の下に並べる */
+  actions?: ToastAction[];
   /** 既定 6s。undo 付き削除は 8s（patterns.md: Undo は 6–8 秒表示） */
   durationMs?: number;
 }
@@ -59,6 +66,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold">{t.title}</p>
               {t.desc && <p className="text-xs text-muted-foreground mt-0.5">{t.desc}</p>}
+              {!!t.actions?.length && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {t.actions.map((a) => (
+                    <Button key={a.label} variant="outline" size="sm" onClick={() => { a.onClick(); dismiss(t.id); }}>
+                      {a.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
             {t.action && (
               <Button

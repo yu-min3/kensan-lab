@@ -238,7 +238,7 @@ func taskFromBody(mark, body, file string, line int, project string) Task {
 		ID:   taskID(body),
 		Text: body, Display: tg.Display, State: stateOf(mark), File: file, Line: line, Project: project,
 		Today: tg.Today, Week: tg.Week, Month: tg.Month, Due: tg.Due, Milestone: tg.Milestone, Priority: tg.Priority,
-		Done: tg.Done, Seen: tg.Seen,
+		Done: tg.Done, Seen: tg.Seen, Day: tg.Day, For: tg.For, Memo: tg.Memo,
 	}
 }
 
@@ -406,6 +406,8 @@ func SetText(ws *workspace.Workspace, file string, line int, expectText, newDisp
 
 // tagSuffix は行テキストに含まれる行内タグを固定順（band→due→ms→p）で 1 文字列にまとめる。
 func tagSuffix(raw string) string {
+	memo := memoRe.FindString(raw)
+	raw = memoRe.ReplaceAllString(raw, "")
 	var parts []string
 	if id := idRe.FindString(raw); id != "" {
 		parts = append(parts, id)
@@ -433,6 +435,15 @@ func tagSuffix(raw string) string {
 	}
 	if s := seenRe.FindString(raw); s != "" {
 		parts = append(parts, s)
+	}
+	if s := dayRe.FindString(raw); s != "" {
+		parts = append(parts, s)
+	}
+	if s := forRe.FindString(raw); s != "" {
+		parts = append(parts, s)
+	}
+	if memo != "" {
+		parts = append(parts, memo)
 	}
 	return strings.Join(parts, " ")
 }
@@ -568,7 +579,7 @@ func Triage(ws *workspace.Workspace, file string, line int, text, action string)
 // preserveMeta は編集で本文やバンドを置き換えても、アプリが付けたタグ
 // （@id・完了日 @done・仕分け日 @seen）を引き継ぐ。履歴を消すのは取消などの状態変更だけ。
 func preserveMeta(body, old string) string {
-	for _, re := range []*regexp.Regexp{idRe, doneRe, seenRe} {
+	for _, re := range []*regexp.Regexp{idRe, dayRe, forRe, memoRe, doneRe, seenRe} {
 		if tag := re.FindString(old); tag != "" {
 			body += " " + tag
 		}

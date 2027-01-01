@@ -345,3 +345,40 @@ for (const mode of ["light", "dark"] as const) {
     }
   });
 }
+
+test("次の手順と引き継ぎを見ながら進め、完了後は任意で日記に残せる", async ({ page }) => {
+  let content = "---\ntype: daily\n---\n# 今日\n\n## 今日やりたいこと\n\n- [ ] 記事を書く @memo(図から始める)\n  - [x] 構成を決める\n  - [ ] 図を描く\n  - [ ] 推敲する\n- [ ] 散歩する\n\n## 日記\n\n個人的な感想\n";
+  let revision = 0;
+  await page.route("**/api/v1/files/daily/**", async route => {
+    if (route.request().method() === "PUT") { content = route.request().postDataJSON().content; revision++; }
+    await route.fulfill({ json: { doc: { path: "daily/test.md", mtime: "r" + revision }, content } });
+  });
+  await page.goto("/");
+  const plans = page.getByLabel("今日やりたいことの本文");
+  await expect(plans).toContainText("図を描く");
+  await expect(plans).toContainText("図から始める");
+  await expect(plans).not.toContainText("@memo");
+  await expect(plans).not.toContainText("推敲する");
+
+  await plans.getByRole("button", { name: "記事を書くの手順と引き継ぎ" }).click();
+  await plans.getByRole("checkbox", { name: "図を描く" }).click();
+  await expect(plans.getByRole("checkbox", { name: "図を描く" })).toBeChecked();
+  await plans.getByRole("textbox", { name: "引き継ぎ", exact: true }).fill("推敲は (声に出して) 読む");
+  await plans.getByRole("button", { name: "引き継ぎを保存" }).click();
+  await expect.poll(() => content).toContain("- [ ] 記事を書く @memo(推敲は （声に出して） 読む)\n  - [x] 構成を決める\n  - [x] 図を描く\n  - [ ] 推敲する\n- [ ] 散歩する");
+
+  await plans.getByRole("checkbox", { name: "記事を書く", exact: true }).click();
+  await expect(page.getByText("手順が1つ残っています")).toBeVisible();
+  await page.getByRole("button", { name: "別の予定にする" }).click();
+  await expect.poll(() => content).toContain("  - [x] 図を描く\n- [ ] 推敲する\n- [ ] 散歩する");
+
+  await plans.getByRole("checkbox", { name: "散歩する", exact: true }).click();
+  const toast = page.getByRole("status").filter({ hasText: "完了しました" });
+  await toast.getByRole("button", { name: "日記に残す" }).click();
+  const diary = page.getByRole("textbox", { name: "一行日記" });
+  await expect(diary).toBeFocused();
+  await expect(diary).toHaveValue("散歩する：");
+  await diary.pressSequentially("川沿いが気持ちよかった");
+  await diary.press("Enter");
+  await expect.poll(() => content).toMatch(/個人的な感想\s+- \d{2}:\d{2} 散歩する：川沿いが気持ちよかった/);
+});

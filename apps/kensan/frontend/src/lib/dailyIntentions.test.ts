@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { intentionRows, readIntentions, writeIntentions } from "./dailyIntentions";
+import { carryBlock, intentionRows, readIntentions, writeIntentions } from "./dailyIntentions";
 
 it("preserves frontmatter and private sections while changing intentions", () => {
   const before = "---\ntype: daily\n---\n# 2026-10-29\n\n秘密の前文\n\n## 今日やりたいこと\n\n- 買い物\n\n## 日記\n\n秘密の本文\n";
@@ -43,4 +43,39 @@ it("同名の完了行だけを削除し、復元時には後から書いた内�
  expect(removed.remaining).toBe("- 散歩\n- 読書");
  expect(removed.restore(removed.remaining)).toBe(source);
  expect(removed.restore("- 散歩\n- [x] 読書")).toBe("* [X] 散歩\n\n- 散歩\n- [x] 読書");
+});
+
+const plan = "- [ ] 記事を書く @memo(図から始める) @id(a1)\n  - [x] 構成を決める\n  - [ ] 図を描く\n  - [ ] 推敲する\n- [ ] 散歩";
+
+it("手順と引き継ぎを一つの予定として読み、管理用のタグは表示しない", () => {
+  const { tasks, rest } = intentionRows(plan);
+  expect(tasks.map(t => [t.label, t.memo, t.steps.map(s => s.text)])).toEqual([
+    ["記事を書く", "図から始める", ["構成を決める", "図を描く", "推敲する"]], ["散歩", "", []],
+  ]);
+  expect(rest).toBe("");
+});
+it("手順のチェックはその行だけを変える", () => {
+  expect(intentionRows(plan).toggle(2)).toBe(plan.replace("[ ] 図を描く", "[x] 図を描く"));
+});
+it("引き継ぎの丸かっこや改行で記法を壊さず、他のタグと行を残す", () => {
+  const rows = intentionRows(plan);
+  const edited = rows.edit(0, "次は (B案)\nから", [...rows.tasks[0].steps, { text: "公開する", done: false }]);
+  expect(edited).toBe("- [ ] 記事を書く @id(a1) @memo(次は （B案） から)\n  - [x] 構成を決める\n  - [ ] 図を描く\n  - [ ] 推敲する\n  - [ ] 公開する\n- [ ] 散歩");
+  expect(intentionRows(edited).tasks[0].memo).toBe("次は （B案） から");
+  expect(intentionRows(edited).edit(0, "", [])).toBe("- [ ] 記事を書く @id(a1)\n- [ ] 散歩");
+});
+it("残った手順だけを別の予定に分け、削除と復元は手順ごと扱う", () => {
+  const done = intentionRows(plan).toggle(0);
+  expect(intentionRows(done).split(0)).toBe("- [x] 記事を書く @memo(図から始める) @id(a1)\n  - [x] 構成を決める\n- [ ] 図を描く\n- [ ] 推敲する\n- [ ] 散歩");
+  const removed = intentionRows(plan).remove(0);
+  expect(removed.remaining).toBe("- [ ] 散歩");
+  expect(removed.restore(removed.remaining)).toBe(plan);
+});
+it("翌日へは引き継ぎと残った手順だけを運ぶ", () => {
+  expect(carryBlock(intentionRows(plan).tasks[0])).toBe("- [ ] 記事を書く @memo(図から始める) @id(a1)\n  - [ ] 図を描く\n  - [ ] 推敲する");
+});
+it("説明や入れ子のある手順は予定として書き換えない", () => {
+  const nested = "- 親\n  - [ ] 子\n    - 孫\n- 親2\n\n  説明\n- 親3\n  - ただの箇条書き";
+  expect(intentionRows(nested).tasks).toEqual([]);
+  expect(intentionRows(nested).rest).toBe(nested);
 });
