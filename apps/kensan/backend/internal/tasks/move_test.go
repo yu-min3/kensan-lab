@@ -337,3 +337,21 @@ func TestNormalizedDestSkeletonConsistency(t *testing.T) {
 		t.Errorf("explicit date overridden: %s", f)
 	}
 }
+
+func TestScheduleIndependentOfDeadline(t *testing.T) {
+	ws, root := setupBoard(t)
+	file := "projects/demo/README.md"
+	body := "原稿 @id(ab) @week @due(2030-01-10) @for(ef) @memo(資料 @today)"
+	mustWrite(t, filepath.Join(root, file), "## タスク\n  - [ ] "+body+"\n")
+	scheduled, err := SetDay(ws, file, 2, body, "2030-01-02")
+	if err != nil || scheduled.Day != "2030-01-02" || scheduled.Due != "2030-01-10" || scheduled.Today {
+		t.Fatal(scheduled, err)
+	}
+	if _, err = SetDay(ws, file, 2, body, ""); !errors.Is(err, ErrLineMismatch) {
+		t.Fatal(err)
+	}
+	cleared, err := SetDay(ws, file, 2, scheduled.Text, "")
+	if err != nil || cleared.Text != body {
+		t.Fatal(cleared, err)
+	}
+}

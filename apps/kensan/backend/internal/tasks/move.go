@@ -466,6 +466,32 @@ func tagSuffix(raw string) string {
 	return strings.Join(parts, " ")
 }
 
+// SetDay は行の @day(YYYY-MM-DD) タグを設定する（空文字で除去）。
+func SetDay(ws *workspace.Workspace, file string, line int, expectText, day string) (Task, error) {
+	var out Task
+	err := ws.Mutate(file, func(content []byte, exists bool) ([]byte, error) {
+		if !exists {
+			return nil, fmt.Errorf("file not found: %s", file)
+		}
+		lines := strings.Split(string(content), "\n")
+		if line < 1 || line > len(lines) {
+			return nil, fmt.Errorf("%w: line %d out of range", ErrLineMismatch, line)
+		}
+		m := checkboxRe.FindStringSubmatch(lines[line-1])
+		if m == nil || strings.TrimSpace(m[2]) != expectText || m[1] != " " {
+			return nil, fmt.Errorf("%w: %s:%d", ErrLineMismatch, file, line)
+		}
+		body, memo := splitMemo(expectText)
+		body = strings.TrimSpace(dayRe.ReplaceAllString(body, ""))
+		if day != "" {
+			body += " @day(" + day + ")"
+		}
+		out = rewriteLine(lines, line, m[1], joinMemo(body, memo), file)
+		return []byte(workspaceTouch(strings.Join(lines, "\n"))), nil
+	})
+	return out, err
+}
+
 // SetDue は行の @due(YYYY-MM-DD) タグを設定する（空文字で除去）。
 func SetDue(ws *workspace.Workspace, file string, line int, expectText, due string) (Task, error) {
 	var out Task
