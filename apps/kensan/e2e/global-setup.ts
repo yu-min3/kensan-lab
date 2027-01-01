@@ -1,5 +1,5 @@
 import { execSync, spawn, type ChildProcess } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -24,6 +24,11 @@ export default async function globalSetup() {
   const dataDir = mkdtempSync(join(tmpdir(), "kensan-e2e-"));
   cpSync(join(__dirname, "fixtures"), dataDir, { recursive: true });
 
+  // 年報はサーバーの日本時間で当年の証拠だけを集計する。章と証拠の年を揃える。
+  const year = new Intl.DateTimeFormat("en", { timeZone: "Asia/Tokyo", year: "numeric" }).format(new Date());
+  const portfolio = join(dataDir, "portfolio.md");
+  writeFileSync(portfolio, readFileSync(portfolio, "utf8").replaceAll("{{annualYear}}", year));
+
   // 3. Go backend を起動
   //    前回の backend が port に残っていると、古い fixture のまま healthz が通ってしまう
   const base = `http://127.0.0.1:${PORT}`;
@@ -40,6 +45,8 @@ export default async function globalSetup() {
     cwd: backendDir,
     env: {
       ...process.env,
+      // テスト用 workspace の操作を開発端末の Collector へ送らない。
+      OTEL_EXPORTER_OTLP_ENDPOINT: "",
       KENSAN_DATA_DIR: dataDir,
       KENSAN_ADDR: `:${PORT}`,
       KENSAN_STATIC_DIR: join(frontendDir, "dist"),

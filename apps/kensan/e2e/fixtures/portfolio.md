@@ -11,7 +11,7 @@ updated: 2026-10-10
 
 ## 投資を決める × インフラ
 
-- 2026-05-04 E2E の公開済み証拠 — 制約の中で選んだ → 外から読める @public @project(today-demo)
+- {{annualYear}}-05-04 E2E の公開済み証拠 — 制約の中で選んだ → 外から読める @public @project(today-demo)
 
 ## 技術を選ぶ × AI
 
@@ -28,4 +28,4 @@ updated: 2026-10-10
 
 ## 年報の章
 
-- 2026-Q2 作って、決める
+- {{annualYear}}-Q2 作って、決める
