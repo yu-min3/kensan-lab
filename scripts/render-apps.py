@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render local app-base releases. Compare two checkouts without publishing values."""
+"""Render local application releases. Compare two checkouts without publishing values."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -23,7 +23,7 @@ def render(root):
                     continue
                 render_release(root, app, source, refs, releases)
     if not releases:
-        raise ValueError("No in-repo app-base releases found")
+        raise ValueError("No in-repo application releases found")
     return releases
 
 
