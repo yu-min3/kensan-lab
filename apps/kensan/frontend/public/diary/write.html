@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#075985">
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" crossorigin="use-credentials" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
   <title>一行日記</title>
   <style>
@@ -33,128 +33,149 @@
   <form id="diary-composer">
     <textarea id="line" autofocus required maxlength="500" placeholder="いま、何を残しておきたい？"></textarea>
     <div class="row"><span id="date"></span><span id="count"></span></div>
+    <label id="day" hidden>保存する日
+      <select id="choice" required disabled>
+        <option value="">選択してください</option>
+        <option value="original">書き始めた日</option>
+        <option value="today">今日の現在時刻</option>
+      </select>
+    </label>
     <button disabled>日記に残す</button>
   </form>
+  <p id="status" role="status"></p>
+  <a id="login" href="/daily" target="_blank" rel="noopener" hidden>ログインして戻る ↗</a>
   <p id="draft"></p>
-  <p role="status" id="status"></p>
-  <div id="retry" hidden>
-    <button type="button">同期を再試行</button>
-    <a href="/daily" target="_blank" rel="noopener">ログインを確認 ↗</a>
-  </div>
   <details>
     <summary>ホーム画面に追加するには</summary>
-    Android は Chrome のメニュー、iPhone は Safari の共有メニューから「ホーム画面に追加」を選びます。
-    初回はオンラインで開いてください。下書きと未同期の記録は端末に残ります。
-    改行は空白になり、書き始めた時刻が付きます。
+    Chrome のメニューから「ホーム画面に追加」を選び、初回はオンラインで開いてください。
+    下書きはこの端末に1件残ります。保存できなかった場合は、通信復帰時や再表示時に再送します。
+    改行は空白になります。
   </details>
-  <script src="queue.js"></script>
   <script type="module">
-    const form = document.querySelector("form");
-    const line = document.querySelector("#line");
-    const button = form.querySelector("button");
-    const status = document.querySelector("#status");
-    const draft = document.querySelector("#draft");
-    const retry = document.querySelector("#retry");
+    const $ = id => document.getElementById(id);
+    const line = $("line");
+    const button = document.querySelector("button");
+    const choice = $("choice");
     const key = "kensan:mobile-diary";
     const jst = new Intl.DateTimeFormat("sv-SE", {
       timeZone:"Asia/Tokyo", year:"numeric", month:"2-digit", day:"2-digit",
       hour:"2-digit", minute:"2-digit", hourCycle:"h23"
     });
-    let recordedAt;
-    let busy = false;
+    const stamp = at => jst.format(at ? new Date(at) : new Date());
+    const date = at => stamp(at).slice(0,10);
+    let recordedAt, pending = false, busy = false, generation = 0;
     try {
       const saved = JSON.parse(localStorage.getItem(key));
       if (saved?.text && Number.isFinite(Date.parse(saved.recordedAt))) {
         line.value = saved.text;
         recordedAt = saved.recordedAt;
-        draft.textContent = "下書きを復元しました";
+        pending = saved.pending === true;
+        $("draft").textContent = pending ? "未送信の記録を復元しました" : "下書きを復元しました";
       }
-    } catch { draft.textContent = "端末の下書きを読み込めません。"; }
+    } catch { $("draft").textContent = "端末の下書きを読み込めません。"; }
+
+    function persist() {
+      try {
+        if (recordedAt) localStorage.setItem(key, JSON.stringify({recordedAt, text:line.value, pending}));
+        else localStorage.removeItem(key);
+        $("draft").textContent = pending ? "未送信 · 再表示時に再送します" : recordedAt ? "下書き" : "";
+      } catch { $("draft").textContent = "端末の下書きを更新できません。"; }
+    }
 
     function render() {
-      const stamp = jst.format(recordedAt ? new Date(recordedAt) : new Date());
-      document.querySelector("#date").textContent = stamp + "（日本時間）";
-      document.querySelector("#full").href = "/daily?edit=1&date=" + stamp.slice(0,10);
-      document.querySelector("#count").textContent = line.value.length + " / 500";
-      button.disabled = busy || !line.value.trim();
+      const rollover = !pending && recordedAt && date(recordedAt) !== date();
+      $("day").hidden = !rollover;
+      choice.disabled = !rollover || busy;
+      $("date").textContent = stamp(recordedAt) + "（日本時間）";
+      $("full").href = "/daily?edit=1&date=" + date(recordedAt);
+      $("count").textContent = line.value.length + " / 500";
       line.readOnly = busy;
+      button.disabled = busy || !line.value.trim();
+      button.textContent = busy ? "保存中…" : pending ? "再送する" : "日記に残す";
     }
 
     line.oninput = () => {
+      pending = false;
       if (!line.value.trim()) recordedAt = undefined;
       else recordedAt ??= new Date().toISOString();
+      choice.value = "";
+      persist();
       render();
-      try {
-        if (recordedAt) localStorage.setItem(key, JSON.stringify({recordedAt, text:line.value}));
-        else localStorage.removeItem(key);
-        draft.textContent = recordedAt ? "下書き · まだ日記には保存していません" : "";
-      } catch { draft.textContent = "端末の下書きを更新できません。"; }
     };
 
-    let syncing = false;
-    let requested = false;
-    async function sync() {
-      requested = true;
-      if (syncing) return;
-      syncing = true;
-      try {
-        do {
-          requested = false;
-          const count = await diaryQueue.pending();
-          retry.hidden = true;
-          if (!count) {
-            if (status.textContent) status.textContent = "同期済み";
-            continue;
-          }
-          status.textContent = "端末に保存済み · " + count + "件を同期中…";
-          if (navigator.onLine) {
-            try { await diaryQueue.flush(); } catch { /* 未送信分は次回も残す */ }
-          }
-          const left = await diaryQueue.pending();
-          if (!left) {
-            status.textContent = "同期済み";
-            continue;
-          }
-          status.textContent = "端末に保存済み · 未同期 " + left + "件。接続とログインを確認してください。";
-          retry.hidden = false;
-          navigator.serviceWorker?.ready.then(reg => reg.sync?.register("diary")).catch(() => {});
-        } while (requested);
-      } catch { status.textContent = "端末の保存領域を確認できません。"; }
-      finally { syncing = false; }
+    function status(message, login = false) {
+      $("status").textContent = message;
+      $("login").hidden = !login;
     }
 
-    form.onsubmit = async event => {
+    // 入力を止めずに認証を確認する。古い確認結果で保存結果を上書きしない。
+    async function request(save) {
+      if (busy) return;
+      const version = ++generation;
+      if (!navigator.onLine) {
+        status("オフラインです。接続が戻ると再確認します。");
+        return;
+      }
+      if (save) {
+        busy = true;
+        render();
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(save ? "/api/v1/daily/line" : "/api/v1/daily?limit=1", {
+          redirect:"manual", cache:"no-store", signal:controller.signal,
+          ...(save && {method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({recordedAt, date:date(recordedAt), text:line.value})})
+        });
+        if (version !== generation) return;
+        if (res.type === "opaqueredirect" || [401,403].includes(res.status) ||
+            (res.ok && res.headers.get("content-type")?.includes("text/html"))) {
+          status("ログインが必要です。入力は続けられます。", true);
+        } else if (!res.ok) {
+          status(res.status >= 500 ? "サーバーエラーです。時間をおいて再試行してください。" : "リクエストを確認できません。");
+        } else if (save) {
+          const result = await res.json();
+          if (result.path !== "daily/" + date(recordedAt).replaceAll("-", "/") + ".md") throw new Error();
+          status(stamp(recordedAt) + " の日記に保存しました");
+          line.value = "";
+          line.oninput();
+        } else {
+          status("");
+        }
+      } catch {
+        if (version === generation) status("通信できません。接続を確認してください。");
+      } finally {
+        clearTimeout(timer);
+        if (save) { busy = false; render(); }
+      }
+    }
+
+    $("diary-composer").onsubmit = event => {
       event.preventDefault();
       if (button.disabled) return;
-      busy = true;
       render();
-      try {
-        await diaryQueue.add({id:crypto.randomUUID(), recordedAt, text:line.value});
-        line.value = "";
-        line.oninput();
-        void sync();
-      } catch { draft.textContent = "保存できませんでした。入力は残っています。"; }
-      finally { busy = false; render(); }
+      if (!choice.disabled && !choice.value) return choice.reportValidity();
+      if (!choice.disabled && choice.value === "today") recordedAt = new Date().toISOString();
+      pending = true;
+      persist();
+      render();
+      void request(true);
     };
-    retry.querySelector("button").onclick = sync;
-    window.addEventListener("online", sync);
-    window.addEventListener("pageshow", sync);
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) { render(); void sync(); }
-    });
+    function resume() {
+      if (document.hidden) return;
+      render();
+      void request(pending);
+    }
+    window.addEventListener("online", resume);
+    window.addEventListener("offline", resume);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
     setInterval(render, 30000);
     render();
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("sw.js").catch(() => {
-        status.textContent = "オフライン起動の準備ができませんでした。";
-      });
-      navigator.serviceWorker.onmessage = async event => {
-        if (event.data === "diary-sync" && !(await diaryQueue.pending())) {
-          status.textContent = "同期済み";
-          retry.hidden = true;
-        }
-      };
-    }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {
+      $("draft").textContent = "オフライン起動の準備ができませんでした。";
+    });
   </script>
 </body>
 </html>

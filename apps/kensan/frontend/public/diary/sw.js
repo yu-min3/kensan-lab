@@ -1,33 +1,22 @@
-importScripts("queue.js");
-
+// 入力画面だけを保存する。認証画面や API の応答、日記本文は対象外。
 const shell = new URL("write.html", self.location.href).href;
-const script = new URL("queue.js", self.location.href).href;
-const cacheName = "kensan-diary-shell-v2";
+const cacheName = "kensan-diary-shell-v3";
 
-// 認証画面や API の応答はキャッシュしない。
-async function refresh(url) {
-  const response = await fetch(url, { redirect:"error", cache:"no-cache" });
-  const marker = url === shell ? 'id="diary-composer"' : "const diaryQueue";
-  if (!response.ok || !(await response.clone().text()).includes(marker)) {
+async function loadShell() {
+  const response = await fetch(shell, { redirect: "error", cache: "no-cache" });
+  if (!response.ok || !(await response.clone().text()).includes('id="diary-composer"')) {
     throw new Error("Diary shell unavailable");
   }
   const cache = await caches.open(cacheName);
-  await cache.put(url, response.clone());
+  await cache.put(shell, response.clone());
   return response;
 }
 
-self.addEventListener("install", event => event.waitUntil(Promise.all([refresh(shell), refresh(script)])));
+self.addEventListener("install", event => event.waitUntil(loadShell()));
 self.addEventListener("fetch", event => {
-  const url = event.request.url;
-  if (event.request.method !== "GET" || (url !== shell && url !== script)) return;
-  const update = refresh(url).catch(() => Response.error());
-  event.waitUntil(update);
-  event.respondWith(caches.match(url, {cacheName}).then(cached => cached || update));
-});
-
-self.addEventListener("sync", event => {
-  if (event.tag !== "diary") return;
-  event.waitUntil(diaryQueue.flush().finally(async () => {
-    for (const client of await self.clients.matchAll()) client.postMessage("diary-sync");
-  }));
+  if (event.request.method !== "GET" || event.request.url !== shell) return;
+  // 宅外で接続がタイムアウトする間も、前回取得した画面で書き始められる。
+  const refresh = loadShell().catch(() => Response.error());
+  event.waitUntil(refresh);
+  event.respondWith(caches.match(shell, {cacheName}).then(cached => cached || refresh));
 });

@@ -287,23 +287,24 @@ func TestDailyLineAPI(t *testing.T) {
 	}
 }
 
-func TestCaptureRetry(t *testing.T) {
+func TestDailyRecordedLine(t *testing.T) {
 	ts, root := newTestServer(t)
-	data := map[string]string{"recordedAt": "2026-10-08T16:05:00Z", "text": "同じ文章", "id": "11111111-1111-4111-8111-111111111111"}
+	data := map[string]string{"recordedAt": "2026-10-08T16:05:00Z", "text": "同じ文章"}
 	send := func(want int) {
+		t.Helper()
 		var out map[string]string
-		if code := doJSON(t, "POST", ts.URL+"/api/v1/daily/capture", data, &out); code != want || (want == 200 && (out["id"] != data["id"] || out["path"] != "daily/2026/10/09.md")) {
+		if code := doJSON(t, "POST", ts.URL+"/api/v1/daily/line", data, &out); code != want || (want == 200 && out["path"] != "daily/2026/10/09.md") {
 			t.Fatalf("%d %+v", code, out)
 		}
 	}
 	send(200)
 	send(200)
-	data["id"] = "11111111-1111-4111-8111-111111111112"
+	data["recordedAt"] = "2026-10-09T01:06:00+09:00"
 	send(200)
-	data["id"] = "invalid"
+	data["date"] = "2026-10-08"
 	send(400)
 	b, err := os.ReadFile(filepath.Join(root, "daily/2026/10/09.md"))
-	if err != nil || strings.Count(string(b), "- 01:05 同じ文章\n") != 2 {
+	if err != nil || strings.Count(string(b), "- 01:05 同じ文章\n") != 1 || strings.Count(string(b), "- 01:06 同じ文章\n") != 1 {
 		t.Fatalf("%s %v", b, err)
 	}
 }

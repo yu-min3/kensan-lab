@@ -84,21 +84,15 @@ func AppendLine(content string, at time.Time, line string) string {
 
 // Add は date の daily に 1 行日記を足す。ファイルが無ければ規約どおりの骨組みから作る。
 func Add(ws *workspace.Workspace, date, at time.Time, text string) (string, error) {
-	return add(ws, date, at, at, text, "")
+	return add(ws, date, at, at, text, false)
 }
 
-var captureID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-var ErrInvalidID = errors.New("invalid capture id")
-
-// Capture は端末の記録時刻で追記し、updated は同期日とする。
-func Capture(ws *workspace.Workspace, recorded, now time.Time, id, text string) (string, error) {
-	if !captureID.MatchString(id) {
-		return "", ErrInvalidID
-	}
-	return add(ws, recorded, recorded, now, text, id)
+// AddRecorded は端末からの再送時に同じ日記節の同一分・同文を重ねない。
+func AddRecorded(ws *workspace.Workspace, at, now time.Time, text string) (string, error) {
+	return add(ws, at, at, now, text, true)
 }
 
-func add(ws *workspace.Workspace, date, at, updated time.Time, text, id string) (string, error) {
+func add(ws *workspace.Workspace, date, at, updated time.Time, text string, dedup bool) (string, error) {
 	line, err := Normalize(text)
 	if err != nil {
 		return "", err
@@ -109,17 +103,17 @@ func add(ws *workspace.Workspace, date, at, updated time.Time, text, id string) 
 		if !exists {
 			src = workspace.DailySkeleton(date)
 		}
-		if id != "" {
-			// 同じロック内で再送判定と追記を行う。本文エディタの対象外の YAML コメントに残す。
-			marker := "# kensan-capture: " + id + "\n"
-			if strings.Contains(src, "\n"+marker) {
-				return nil, nil
-			}
-			if strings.HasPrefix(src, "---\n") || strings.HasPrefix(src, "---\r\n") {
-				pos := strings.IndexByte(src, '\n') + 1
-				src = src[:pos] + marker + src[pos:]
-			} else {
-				src = "---\n" + marker + "---\n\n" + src
+		if dedup {
+			entry := "- " + at.Format("15:04") + " " + line
+			inDiary := false
+			for _, row := range strings.Split(src, "\n") {
+				if !inDiary {
+					inDiary = strings.TrimSpace(row) == heading
+				} else if strings.HasPrefix(row, "#") {
+					break
+				} else if strings.TrimSpace(row) == entry {
+					return nil, nil
+				}
 			}
 		}
 		return workspace.TouchUpdated([]byte(AppendLine(src, at, line)), updated), nil
