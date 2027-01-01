@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { Button } from "../ui/button";
 import type { Intention } from "../../lib/dailyIntentions";
@@ -7,6 +7,9 @@ type Step = { text: string; done: boolean };
 type Props = {
   task: Intention;
   disabled: boolean;
+  /** Unsaved input is kept here until it is saved, like the other dashboard inputs. */
+  draftKey: string;
+  onDraft: (delta: 1 | -1) => void;
   onToggle: () => void;
   onRemove: () => void;
   onToggleStep: (index: number) => void;
@@ -14,12 +17,32 @@ type Props = {
   onEdit: (memo: string, steps: Step[]) => Promise<unknown>;
 };
 
+function readDraft(key: string): { memo: string | null; step: string } {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    return { memo: typeof value?.memo === "string" ? value.memo : null, step: typeof value?.step === "string" ? value.step : "" };
+  } catch { return { memo: null, step: "" }; }
+}
+
 /** One plan: what to do next and the note to pick it up again. Details stay folded. */
-export function IntentionRow({ task, disabled, onToggle, onRemove, onToggleStep, onEdit }: Props) {
+export function IntentionRow({ task, disabled, draftKey, onDraft, onToggle, onRemove, onToggleStep, onEdit }: Props) {
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const [memo, setMemo] = useState<string | null>(null);
-  const [step, setStep] = useState("");
+  const [restored] = useState(() => readDraft(draftKey));
+  const [memo, setMemo] = useState<string | null>(restored.memo);
+  const [step, setStep] = useState(restored.step);
+  const [open, setOpen] = useState(restored.memo !== null || !!restored.step);
+  const drafting = (memo !== null && memo !== task.memo) || !!step;
+  useEffect(() => {
+    try {
+      if (drafting) sessionStorage.setItem(draftKey, JSON.stringify({ memo, step }));
+      else sessionStorage.removeItem(draftKey);
+    } catch { /* Optional cache. */ }
+  }, [drafting, draftKey, memo, step]);
+  useEffect(() => {
+    if (!drafting) return;
+    onDraft(1);
+    return () => onDraft(-1);
+  }, [drafting, onDraft]);
   const next = task.steps.find(s => !s.done);
   const save = (note: string, steps: Step[], after: () => void) => {
     onEdit(note, steps).then(after, () => { /* The parent shows the error; keep the input. */ });

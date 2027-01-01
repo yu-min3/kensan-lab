@@ -179,6 +179,11 @@ func SetBand(ws *workspace.Workspace, file string, line int, expectText, band st
 // setBandTag は行テキストの既存バンドタグ（@today/@week/@month）を全て外し、band に対応するタグを 1 つだけ付ける。
 // band が "later" なら何も付けない（中期以降）。タグは行末に置く。
 func setBandTag(text, band string) string {
+	text, memo := splitMemo(text)
+	return joinMemo(setBandTagBody(text, band), memo)
+}
+
+func setBandTagBody(text, band string) string {
 	t := todayRe.ReplaceAllString(text, "")
 	t = weekRe.ReplaceAllString(t, "")
 	t = monthRe.ReplaceAllString(t, "")
@@ -322,7 +327,7 @@ func EditTask(ws *workspace.Workspace, file string, line int, expectText, projec
 			if m == nil || !matchesExpected(m[2], expectText) {
 				return nil, fmt.Errorf("%w: %s:%d", ErrLineMismatch, file, line)
 			}
-			body := preserveMeta(buildBody(display, band, due, ms, pRe.FindString(strings.TrimSpace(m[2]))), m[2])
+			body := preserveMeta(buildBody(display, band, due, ms, pRe.FindString(memoRe.ReplaceAllString(m[2], ""))), m[2])
 			out = rewriteLine(lines, line, m[1], body, file)
 			out.Project = project
 			return []byte(workspaceTouch(strings.Join(lines, "\n"))), nil
@@ -345,7 +350,7 @@ func EditTask(ws *workspace.Workspace, file string, line int, expectText, projec
 			return nil, fmt.Errorf("%w: %s:%d", ErrLineMismatch, file, line)
 		}
 		mark = m[1]
-		body = preserveMeta(buildBody(display, band, due, ms, pRe.FindString(strings.TrimSpace(m[2]))), m[2])
+		body = preserveMeta(buildBody(display, band, due, ms, pRe.FindString(memoRe.ReplaceAllString(m[2], ""))), m[2])
 		out := append(lines[:line-1:line-1], lines[line:]...)
 		return []byte(workspaceTouch(strings.Join(out, "\n"))), nil
 	})
@@ -404,10 +409,23 @@ func SetText(ws *workspace.Workspace, file string, line int, expectText, newDisp
 	return out, err
 }
 
+// splitMemo は引き継ぎ（自由文）を本文から外す。文中の @today などをタグとして書き換えないため、
+// タグを変更する処理は必ず外した本文に対して行い、joinMemo で戻す。
+func splitMemo(text string) (rest, memo string) {
+	memo = memoRe.FindString(text)
+	if memo == "" {
+		return text, ""
+	}
+	return strings.TrimSpace(multiSpace.ReplaceAllString(memoRe.ReplaceAllString(text, " "), " ")), memo
+}
+
+func joinMemo(text, memo string) string {
+	return strings.TrimSpace(text + " " + memo)
+}
+
 // tagSuffix は行テキストに含まれる行内タグを固定順（band→due→ms→p）で 1 文字列にまとめる。
 func tagSuffix(raw string) string {
-	memo := memoRe.FindString(raw)
-	raw = memoRe.ReplaceAllString(raw, "")
+	raw, memo := splitMemo(raw)
 	var parts []string
 	if id := idRe.FindString(raw); id != "" {
 		parts = append(parts, id)
@@ -471,6 +489,11 @@ func SetDue(ws *workspace.Workspace, file string, line int, expectText, due stri
 
 // setDueTag は行テキストの @due(...) を差し替える（空文字で除去）。タグは行末に置く。
 func setDueTag(text, due string) string {
+	text, memo := splitMemo(text)
+	return joinMemo(setDueTagBody(text, due), memo)
+}
+
+func setDueTagBody(text, due string) string {
 	t := dueRe.ReplaceAllString(text, "")
 	t = strings.TrimSpace(multiSpace.ReplaceAllString(t, " "))
 	if due != "" {
@@ -509,6 +532,11 @@ func rewriteLine(lines []string, line int, mark, newText, file string) Task {
 
 // toggleToday は行テキストの末尾の @today を付け外しする。
 func toggleToday(text string, on bool) string {
+	text, memo := splitMemo(text)
+	return joinMemo(toggleTodayBody(text, on), memo)
+}
+
+func toggleTodayBody(text string, on bool) string {
 	has := todayRe.MatchString(text)
 	if on {
 		if has {
@@ -579,12 +607,13 @@ func Triage(ws *workspace.Workspace, file string, line int, text, action string)
 // preserveMeta は編集で本文やバンドを置き換えても、アプリが付けたタグ
 // （@id・完了日 @done・仕分け日 @seen）を引き継ぐ。履歴を消すのは取消などの状態変更だけ。
 func preserveMeta(body, old string) string {
-	for _, re := range []*regexp.Regexp{idRe, dayRe, forRe, memoRe, doneRe, seenRe} {
+	old, memo := splitMemo(old)
+	for _, re := range []*regexp.Regexp{idRe, dayRe, forRe, doneRe, seenRe} {
 		if tag := re.FindString(old); tag != "" {
 			body += " " + tag
 		}
 	}
-	return body
+	return joinMemo(body, memo)
 }
 
 // Old clients may reuse the locator from before the first state operation.
@@ -603,6 +632,11 @@ func matchesExpected(actual, expected string) bool {
 
 // setTag は行の re に一致するタグを tag へ置き換える（空なら除去）。
 func setTag(body string, re *regexp.Regexp, tag string) string {
+	body, memo := splitMemo(body)
+	return joinMemo(setTagBody(body, re, tag), memo)
+}
+
+func setTagBody(body string, re *regexp.Regexp, tag string) string {
 	body = strings.TrimSpace(multiSpace.ReplaceAllString(re.ReplaceAllString(body, ""), " "))
 	if tag == "" {
 		return body

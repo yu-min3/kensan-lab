@@ -3,6 +3,7 @@ package tasks
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -205,6 +206,20 @@ func TestDayForMemoTags(t *testing.T) {
 	// 引き継ぎの中の文字列はタグではない。@day もバンドを変えない。
 	if got.Today {
 		t.Error("memo text must not set the band")
+	}
+	const memo = "@memo(@today でなく 図から始める)"
+	for name, body := range map[string]string{
+		"band":  setBandTag(raw, "week"),
+		"today": toggleToday(raw, true),
+		"due":   setDueTag(raw, "2027-01-03"),
+		"done":  setTag(raw, doneRe, "@done(2027-01-02)"),
+	} {
+		if !strings.Contains(body, memo) {
+			t.Errorf("%s changed the memo: %q", name, body)
+		}
+	}
+	if on := parseInline(toggleToday(raw, true)); !on.Today {
+		t.Error("a memo mentioning @today must not look like the band tag")
 	}
 	for name, body := range map[string]string{
 		"edit":     preserveMeta(buildBody("改題", "week", "", "", ""), raw),

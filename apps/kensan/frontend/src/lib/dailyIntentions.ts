@@ -37,7 +37,8 @@ const hiddenTags = /\s*@(?:memo\([^)]*\)|(?:id|for|day|done|seen|p)\([^)]*\))/g;
 export type IntentionStep = { index: number; text: string; done: boolean };
 export type Intention = {
   index: number; end: number; prefix: string; text: string; done: boolean;
-  label: string; memo: string; steps: IntentionStep[];
+  /** The plan's own lines, used to recognise it after the file is read again. */
+  raw: string; id: string; label: string; memo: string; steps: IntentionStep[];
 };
 const bullet = /^(\s*[-*+]\s+)(?:\[([ xX])\]\s+)?(.+)$/;
 const checkbox = /^(\s*[-*+]\s+)\[([ xX])\]\s+(.+)$/;
@@ -49,6 +50,9 @@ export function withMemo(text: string, memo: string) {
   const value = oneLine(memo).replaceAll("(", "（").replaceAll(")", "）");
   return value ? `${base} @memo(${value})` : base;
 }
+
+/** Same plan on another day. Names decide only when either side has no @id. */
+export const samePlan = (a: Intention, b: Intention) => a.id && b.id ? a.id === b.id : a.label === b.label;
 
 /** What should follow a plan to another day: the handover note and the steps still open. */
 export function carryBlock(task: Intention) {
@@ -85,6 +89,7 @@ export function intentionRows(body: string) {
       const text = match[3];
       tasks.push({
         index, end, prefix: match[1], done: match[2]?.toLowerCase() === "x", text, steps,
+        raw: lines.slice(index, end + 1).join("\n"), id: text.replace(memoPattern, "").match(/@id\(([^)]*)\)/)?.[1] ?? "",
         label: text.replace(hiddenTags, "").trim() || text, memo: text.match(memoPattern)?.[1].trim() ?? "",
       });
     }
