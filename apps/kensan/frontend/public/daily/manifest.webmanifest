@@ -1,8 +1,8 @@
 {
   "name": "kensan 一行日記",
   "short_name": "一行日記",
-  "start_url": "/diary/write.html",
-  "scope": "/diary/",
+  "start_url": "/daily/write",
+  "scope": "/daily/write",
   "display": "standalone",
   "theme_color": "#075985",
   "background_color": "#f4f7fa",

@@ -285,6 +285,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   });
+  if (init?.redirect === "manual" && (res.type === "opaqueredirect" ||
+      (res.ok && res.headers.get("content-type")?.includes("text/html")))) {
+    throw new ApiError(401, "ログインが必要です");
+  }
   if (!res.ok) {
     let msg = res.statusText;
     try {
@@ -315,8 +319,8 @@ export const api = {
   // やったこと。project の ## タスク（空なら todo.md ## Now）へ完了済みで足す。
   recordDone: (project: string, display: string) =>
     request<{ task: Task }>("/tasks/done", { method: "POST", body: JSON.stringify({ project, display }) }),
-  dailyLine: (date: string, text: string) =>
-    request<{ path: string }>("/daily/line", { method: "POST", body: JSON.stringify({ date, text }) }),
+  dailyLine: (date: string, text: string, recordedAt?: string, init?: RequestInit) =>
+    request<{ path: string }>("/daily/line", { ...init, method: "POST", body: JSON.stringify({ date, text, recordedAt }) }),
   routineState: (r: Routine, date: string, done: boolean) => request<{ done: boolean }>("/routines/state", {
     method: "PUT", body: JSON.stringify({ file: r.file, id: r.id, date, done }),
   }),
@@ -428,8 +432,8 @@ export const api = {
   daily: (date?: string) =>
     request<{ doc: Doc; content: string }>(`/daily${date ? `?date=${date}` : ""}`),
 
-  dailyList: (limit: number) =>
-    request<{ files: Doc[]; total: number }>(`/daily?limit=${limit}`),
+  dailyList: (limit: number, init?: RequestInit) =>
+    request<{ files: Doc[]; total: number }>(`/daily?limit=${limit}`, init),
 
   file: (path: string) =>
     request<{ doc: Doc; content: string }>(`/files/${encodeURI(path)}`),
