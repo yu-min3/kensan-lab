@@ -425,3 +425,26 @@ func (s *Server) handleTaskDone(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"task": out})
 }
+
+// 旧サーバーが ID を無視して追記しないよう、通常の一行日記とは URL を分ける。
+func (s *Server) handleCapture(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID         string    `json:"id"`
+		RecordedAt time.Time `json:"recordedAt"`
+		Text       string    `json:"text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.RecordedAt.Year() < 1000 {
+		writeError(w, http.StatusBadRequest, "invalid capture")
+		return
+	}
+	path, err := diary.Capture(s.ws, req.RecordedAt.In(today.JST), time.Now().In(today.JST), req.ID, req.Text)
+	if err != nil {
+		if errors.Is(err, diary.ErrInvalidID) || errors.Is(err, diary.ErrEmpty) || errors.Is(err, diary.ErrTooLong) {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeOpError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"path": path, "id": req.ID})
+}

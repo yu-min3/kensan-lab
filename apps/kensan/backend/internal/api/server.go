@@ -31,6 +31,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/history/{path...}", s.handleHistory)
 	mux.HandleFunc("GET /api/v1/daily", s.handleDaily)
 	mux.HandleFunc("POST /api/v1/daily/line", s.handleDailyLine)
+	mux.HandleFunc("POST /api/v1/daily/capture", s.handleCapture)
 	mux.HandleFunc("GET /api/v1/feeds", s.handleFeeds)
 	mux.HandleFunc("GET /api/v1/feeds/latest", s.handleLatestFeed)
 	mux.HandleFunc("GET /api/v1/feeds/acknowledgements", s.handleFeedAcknowledgements)
