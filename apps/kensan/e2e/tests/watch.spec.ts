@@ -170,7 +170,7 @@ test("予定を追加・完了・取り消ししても日記と他の節を保�
  await expect(input).toBeFocused();
  const task=page.getByRole("checkbox",{name:"散歩"});
  await task.click();await expect(task).toBeChecked();
- await expect(page.getByText("1 / 3 完了")).toBeVisible();
+ await expect(page.getByText("1 / 5 完了")).toBeVisible();
  await page.reload();await expect(task).toBeChecked();
  await task.click();await expect(task).not.toBeChecked();
  await expect(page.getByText("非公開の本文")).toHaveCount(0);

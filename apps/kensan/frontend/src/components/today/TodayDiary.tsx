@@ -1,4 +1,5 @@
-import {usePlanner, Planned, Ridge, Wishes} from "./Planner";
+import {byDue, keyOf, scheduled} from "../../lib/planner";
+import {usePlanner, Work, Ridge, Wishes, type Planner} from "./Planner";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
@@ -28,36 +29,41 @@ export function TodayDiary({className,dashboard}:{className?:string;dashboard?:b
  useEffect(()=>{const update=()=>setToday(todayISO());const timer=window.setInterval(update,30_000);window.addEventListener("focus",update);return()=>{window.clearInterval(timer);window.removeEventListener("focus",update);};},[]);
  const planner=usePlanner(today,!!dashboard,addSeed);
  const [picked,setPicked]=useState("");
+ const [calendarCount,setCalendarCount]=useState(0);
+ const onCalendar=useCallback((delta:1|-1)=>setCalendarCount(n=>n+delta),[]);
+ const navigatingDisabled=busy||calendarCount>0;
  const requested=picked||(tab==="yesterday"?shiftDailyDate(today,-1):tab==="tomorrow"?shiftDailyDate(today,1):today);
  const date=editing?frozen:requested;
  const onEditing=useCallback((value:boolean)=>{if(value)setFrozen(date);setEditing(value);},[date]);
  const label=tab==="yesterday"?"昨日やりたかったこと":date===today?"今日やりたいこと":date===shiftDailyDate(today,1)?"明日やりたいこと":`${date} やりたいこと`;
- function select(next:Tab){if(busy||(!picked&&next===tab&&date===requested))return;setPicked("");setEditing(false);setTab(next);}
+ function select(next:Tab){if(navigatingDisabled||(!picked&&next===tab&&date===requested))return;setPicked("");setEditing(false);setTab(next);}
  function choose(d:string){
-  if(busy||editing)return;
+  if(navigatingDisabled||editing)return;
   const next=d===today?"today":d===shiftDailyDate(today,1)?"tomorrow":d===shiftDailyDate(today,-1)?"yesterday":null;
   setPicked(next?"":d);setTab(next||"today");
  }
+ const assigned=planner.tasks.filter(t=>scheduled(t,today)===date).sort(byDue);
  return <>
- <Card className={`relative min-w-0 border-t-2 border-t-brand ${className??""}`}>
-  <header className="px-4 sm:px-5 pt-4 border-b border-border">
-   <div className="pr-11">
-    {dashboard&&<a href="#journal" className="float-right text-brand text-xs lg:hidden py-2">日記とリスト ↓</a>}
-    <h3 className="h-serif text-lg font-semibold">{label}</h3>
-    <time dateTime={date} className="text-xs text-muted-foreground">{dayFormat.format(new Date(date+"T00:00:00+09:00"))}</time>
-   </div>
-   {dashboard&&<Ridge p={planner} date={date} choose={choose} busy={busy||editing}/>}
-   <div role="tablist" aria-label="記入する内容" className="flex gap-1 mt-2">
-    {tabs.map((item,i)=><button key={item.id} id={`${id}-${item.id}`} role="tab" type="button" aria-label={item.name} aria-selected={!picked&&tab===item.id} aria-controls={`${id}-panel`} tabIndex={tab===item.id?0:-1} disabled={busy}
+ <Card className={`relative min-w-0 flex flex-col ${className??""}`}>
+  <header className="border-b border-border">
+   <div className="week-sky rounded-t-lg">
+    <div className="px-4 pt-3 flex gap-2 items-center flex-wrap">
+     <h3 className="h-serif text-lg sm:text-xl font-semibold">{label}</h3>
+     {!picked&&<time dateTime={date} className="hidden sm:block text-sm text-[var(--ridge-label)]">{dayFormat.format(new Date(date+"T00:00:00+09:00"))}</time>}
+   <div role="tablist" aria-label="記入する内容" className="flex items-center gap-1 ml-auto">
+    {tabs.map((item,i)=><button key={item.id} id={`${id}-${item.id}`} role="tab" type="button" aria-label={item.name} aria-selected={!picked&&tab===item.id} aria-controls={`${id}-panel`} tabIndex={tab===item.id?0:-1} disabled={navigatingDisabled}
      onClick={()=>select(item.id)} onKeyDown={e=>{let next:number;if(e.key==="ArrowRight")next=(i+1)%tabs.length;else if(e.key==="ArrowLeft")next=(i+tabs.length-1)%tabs.length;else if(e.key==="Home")next=0;else if(e.key==="End")next=tabs.length-1;else return;e.preventDefault();select(tabs[next].id);(e.currentTarget.parentElement!.querySelectorAll('button[role="tab"]')[next] as HTMLButtonElement).focus();}}
-     className={`min-h-11 px-3 text-sm whitespace-nowrap border-b-2 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${!picked&&tab===item.id?"border-brand text-brand font-semibold":"border-transparent text-muted-foreground"}`}>{item.label}</button>)}
+     className={`min-h-9 px-2 text-xs rounded-md whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${!picked&&tab===item.id?"bg-[var(--ridge-ahead)] text-[var(--ridge-sun)] font-semibold":"text-[var(--ridge-label)]"}`}>{item.label}</button>)}
+   </div>
+    </div>
+    {dashboard&&<Ridge p={planner} date={date} choose={choose} busy={navigatingDisabled||editing}/>}
    </div>
   </header>
-  <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="flex flex-col gap-3 px-4 sm:px-5 py-4">
+  <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="relative flex flex-col gap-2 px-4 sm:px-5 pt-2 pb-5 flex-1">
    {editing&&date!==requested&&<p className="text-xs text-warning" role="status">日付が変わりました。入力中の {date} に保存します。</p>}
-   {dashboard&&<Planned p={planner} date={date}/>}
+   {dashboard&&tab==="yesterday"&&assigned.map(t=><Work key={keyOf(t)} t={t} p={planner} onDraft={onCalendar}/>)}
    {tab==="yesterday"?<YesterdayIntentions key={date} date={date} today={today} onBusy={setBusy}/>:
-    <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy} onNote={date===today?addSeed:undefined}/>}
+    <TodayIntentions onCalendar={onCalendar} planner={planner} key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy} onNote={date===today?addSeed:undefined}/>}
   </div>
  </Card>
  <div id="journal" className="ds-stack min-w-0 scroll-mt-16">
@@ -126,7 +132,7 @@ function YesterdayIntentions({date,today,onBusy}:{date:string;today:string;onBus
  </div>;
 }
 
-function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label:string;onEditing:(v:boolean)=>void;onBusy:(v:boolean)=>void;onNote?:(text:string)=>void}) {
+function TodayIntentions({onCalendar,planner,date,label,onEditing,onBusy,onNote}:{onCalendar:(delta:1|-1)=>void;planner:Planner;date:string;label:string;onEditing:(v:boolean)=>void;onBusy:(v:boolean)=>void;onNote?:(text:string)=>void}) {
  const path=dailyPath(date);const client=useQueryClient();
  const file=useDailyFile(path);
  const missing=file.error instanceof ApiError&&file.error.status===404;const storageKey=`kensan:intentions:${date}`;
@@ -145,6 +151,7 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
  // 手順や引き継ぎの書きかけがある行の数。残っている間は日付を固定する。
  const [drafts,setDrafts]=useState(0);
  const onDraft=useCallback((delta:1|-1)=>setDrafts(n=>n+delta),[]);
+ const trackCalendar=useCallback((delta:1|-1)=>{onDraft(delta);onCalendar(delta);},[onDraft,onCalendar]);
  const writing=editing||!!adding||drafts>0;
  useEffect(()=>{onEditing(writing);},[writing,onEditing]);
  function changeNew(value:string){
@@ -164,7 +171,10 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
   return same.length===1?{key:"name:"+task.label,stable:true}:{key:`name:${task.label}:${same.map(t=>t.index)}:${task.index}`,stable:false};
  };
  const toast=useToast();
- const done=rows.tasks.filter(t=>t.done).length;
+ const assigned=planner.tasks.filter(t=>scheduled(t,planner.today)===date).sort(byDue);
+ const [expanded,setExpanded]=useState(false);
+ const total=assigned.length+rows.tasks.length;
+ const showAll=expanded||drafts>0||total<=5;
  const update=useMutation({
   mutationFn:async({text}:{text:string;added:boolean})=>{
    const content=writeIntentions(file.data?.content??dailySkeleton(date),text);
@@ -175,7 +185,7 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
   onMutate:()=>onBusy(true),
   onSuccess:async(_, {added})=>{
    await Promise.all([client.invalidateQueries({queryKey:["file",path]}),client.invalidateQueries({queryKey:["dailyList"]})]);
-   if(added)changeNew("");
+   if(added){changeNew("");if(total>=5)setExpanded(true);}
   },
   onError:()=>{void file.refetch();},
   onSettled:()=>onBusy(false),
@@ -231,36 +241,41 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
  const loading=file.isPending&&!update.isPending;
  return editing?<form className="ds-stack" onSubmit={e=>{e.preventDefault();if(!save.isPending){onBusy(true);save.mutate();}}}>
   <label htmlFor={`intentions-${date}`} className="text-sm">{label}（ダッシュボードに表示）</label>
+  {assigned.length>0&&<p className="text-xs text-muted-foreground">ここでは日記に書いた予定を編集できます。プロジェクトの予定は一覧のカレンダーから変更できます。</p>}
   <textarea id={`intentions-${date}`} value={draft} rows={4} autoFocus disabled={save.isPending} placeholder="例：午前は記事を書く。午後は散歩に出る。" className="w-full rounded-md border border-border bg-card p-3 text-base focus-visible:ring-2 focus-visible:ring-ring"
    onChange={e=>{const text=e.target.value;setDraft(text);try{sessionStorage.setItem(storageKey,JSON.stringify({text,mtime:base?.mtime??""}));setRecoverable(true);}catch{/* Optional cache. */}}}/>
   <div className="flex flex-wrap gap-2"><Button type="submit" variant="primary" className="min-h-11" loading={save.isPending}>保存する</Button><Button type="button" variant="ghost" className="min-h-11" disabled={save.isPending} onClick={()=>{try{sessionStorage.removeItem(storageKey);}catch{/* Optional cache. */}setRecoverable(false);setEditing(false);onEditing(false);}}>キャンセル</Button></div>
   {save.isError&&<div className="ds-stack"><p role="alert" className="text-sm text-destructive">保存できませんでした。入力は残っています。最新の内容を取り込んでから、保存をやり直せます。</p><Button type="button" variant="outline" className="min-h-11" onClick={async()=>{const latest=await file.refetch();if(latest.isError||!latest.data)return;const mtime=latest.data.doc.mtime;setBase({content:latest.data.content,mtime});try{sessionStorage.setItem(storageKey,JSON.stringify({text:draft,mtime}));}catch{/* Optional cache. */}save.reset();}}>入力を残して最新の内容を取り込む</Button></div>}
  </form>:loading?<Skeleton className="h-20 w-full"/>:file.isError&&!missing?<ErrorState error={file.error} onRetry={()=>file.refetch()}/>:<>
-  <Button type="button" iconOnly variant="ghost" className="absolute top-3 right-3 size-11 text-muted-foreground"
-   aria-label={intentions?`${label}を編集`:`${label}を書く`} title="予定をまとめて編集"
-   disabled={update.isPending||!!adding||drafts>0} onClick={edit}><Pencil size={17} aria-hidden="true"/></Button>
-  <div aria-label={label+"の本文"} className="flex flex-col gap-2 min-w-0">
-   {rows.tasks.length>0&&<div className="flex items-center gap-3">
-    <span className="tnum text-xs text-muted-foreground">手帳　<span>{done} / {rows.tasks.length} 完了</span></span>
-    <div role="progressbar" aria-label="予定の進捗" aria-valuemin={0} aria-valuemax={rows.tasks.length} aria-valuenow={done} className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
-     <div className="bg-brand h-full" style={{width:100*done/rows.tasks.length+"%"}}/>
-    </div></div>}
-   {rows.rest&&<MarkdownView content={rows.rest}/>}
-   {rows.tasks.length>0&&<div className="divide-y divide-border max-h-80 overflow-y-auto">
-    {rows.tasks.slice().sort((a,b)=>Number(a.done)-Number(b.done)).map(t=>({t,...identity(t)})).map(({t,key,stable})=>
-      <IntentionRow key={key} task={t} draftKey={stable?rowKey(key):undefined} onDraft={onDraft} disabled={update.isPending||recoverable} onToggle={()=>toggle(t)} onRemove={()=>remove(t.index,t.label,rowKey(key))}
-       onToggleStep={index=>update.mutate({text:rows.toggle(index),added:false})}
-       onEdit={(memo,steps)=>update.mutateAsync({text:rows.edit(t.index,memo,steps),added:false})}/>)}
-   </div>}
-   {!intentions&&<p className="text-sm text-muted-foreground">{label}は、まだ書いていません。</p>}
+  <div className="flex items-center gap-3">
+   <span className="text-sm font-semibold">やること</span>
+   <a href="#journal" className="ml-auto text-brand text-xs lg:hidden">日記へ ↓</a>
+   <Button type="button" variant="ghost" size="sm" className="lg:ml-auto text-muted-foreground"
+   aria-label={intentions?`${label}を編集`:`${label}を書く`} title="日記に書いた予定をまとめて編集"
+   disabled={update.isPending||!!adding||drafts>0} onClick={edit}><Pencil size={14} aria-hidden="true"/>編集</Button>
   </div>
+  {rows.rest&&<div aria-label={!rows.tasks.length?label+"の本文":undefined}><MarkdownView content={rows.rest}/></div>}
+  {(rows.tasks.length>0||assigned.length>0)&&
+    <div aria-label={rows.tasks.length?label+"の本文":"予定一覧"} className={"plans divide-y divide-border "+(showAll?"":"compact-plans")}>
+    {[
+     ...rows.tasks.map(t=>{
+       const {key,stable}=identity(t);
+       return {done:t.done,priority:1,node:<IntentionRow key={"daily:"+key} task={t} draftKey={stable?rowKey(key):undefined} onDraft={onDraft} disabled={update.isPending||recoverable} onToggle={()=>toggle(t)} onRemove={()=>remove(t.index,t.label,rowKey(key))}
+         onToggleStep={index=>update.mutate({text:rows.toggle(index),added:false})}
+         onEdit={(memo,steps)=>update.mutateAsync({text:rows.edit(t.index,memo,steps),added:false})}/>};
+     }),
+     ...assigned.map(t=>({done:t.state==="done",priority:t.day?0:2,node:<Work key={keyOf(t)} t={t} p={planner} onDraft={trackCalendar}/>}))
+    ].sort((a,b)=>Number(a.done)-Number(b.done)||a.priority-b.priority).map(item=>item.node)}
+    </div>}
+  {total>5&&<Button variant="ghost" size="sm" className="self-center text-brand mt-auto" aria-expanded={showAll} disabled={drafts>0} onClick={()=>setExpanded(!expanded)}>{showAll?"折りたたむ":`すべての予定を見る（${total}件）`}</Button>}
+  {!intentions&&!assigned.length&&!planner.loading&&<p className="text-sm text-muted-foreground">この日の予定はまだありません。</p>}
    {!recoverable&&<form className="flex items-center rounded-lg border border-border focus-within:border-brand focus-within:ring-2 focus-within:ring-ring/30" onSubmit={e=>{
     e.preventDefault();
     if(!adding.trim()||update.isPending)return;
     newTaskInput.current?.focus();
     update.mutate({text:[intentions,"- [ ] "+adding.trim()].filter(Boolean).join("\n"),added:true});
    }}>
-    <input ref={newTaskInput} aria-label="新しい予定" placeholder="やりたいことを追加" className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none min-h-11" readOnly={update.isPending} value={adding}
+    <input ref={newTaskInput} aria-label="新しい予定" placeholder="この日に予定を追加" className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none min-h-11" readOnly={update.isPending} value={adding}
       onChange={e=>{changeNew(e.target.value);}}/>
     <Button type="submit" iconOnly variant="ghost" className="size-11 shrink-0 text-brand" aria-label="＋ 追加" title="予定を追加" disabled={update.isPending||!adding.trim()}>
      <Plus size={19} aria-hidden="true"/>

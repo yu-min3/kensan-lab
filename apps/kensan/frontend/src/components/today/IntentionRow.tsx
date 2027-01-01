@@ -52,7 +52,7 @@ export function IntentionRow({ task, disabled, draftKey, onDraft, onToggle, onRe
   const save = (note: string, steps: Step[], after: () => void) => {
     onEdit(note, steps).then(after, () => { /* The parent shows the error; keep the input. */ });
   };
-  return <div className="py-1">
+  return <div className="plan-actions py-1">
     <div className="flex items-center gap-1">
       <label className="flex flex-1 min-w-0 gap-3 min-h-11 py-2 items-center cursor-pointer">
         <input type="checkbox" checked={task.done} disabled={disabled} className="size-5 shrink-0 accent-brand" onChange={onToggle} />
@@ -62,7 +62,7 @@ export function IntentionRow({ task, disabled, draftKey, onDraft, onToggle, onRe
         aria-label={`${task.label}の手順と引き継ぎ`} title="手順と引き継ぎ" onClick={() => setOpen(!open)}>
         <ChevronDown size={16} aria-hidden="true" className={open ? "rotate-180" : ""} />
       </Button>
-      <Button type="button" iconOnly variant="ghost" className="shrink-0 min-h-11 text-muted-foreground hover:text-destructive"
+      <Button type="button" iconOnly variant="ghost" className="remove-plan shrink-0 min-h-11 text-muted-foreground hover:text-destructive"
         aria-label={task.label + "を削除"} disabled={disabled} onClick={onRemove}>
         <Trash2 size={16} aria-hidden="true" />
       </Button>

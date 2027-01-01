@@ -148,7 +148,7 @@ test("旧管理URLから機能が復活せず、プロジェクト概要へ移�
   for (const url of ["/today", "/tasks"]) {
     await page.goto(url);
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole("heading", {name:"手帳と記録"})).toBeVisible();
+    await expect(page.getByRole("heading", {name:"予定と記録"})).toBeVisible();
     await expect(page.getByRole("button", { name: "新規", exact: true })).toHaveCount(0);
   }
   await page.goto("/projects?name=today-demo&date=2026-01-16");
@@ -183,7 +183,7 @@ test("カードがないプロジェクトには空のリンクを出さず、�
   await expect(page.getByRole("link", { name: "not-on-dashboard", exact: true })).toHaveCount(0);
   await page.goto("/projects?name=not-on-dashboard");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "手帳と記録" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "予定と記録" })).toBeVisible();
 });
 
 
@@ -326,7 +326,7 @@ test("ホームの欄はJSTの日付またぎで今日へ移る", async ({ page 
 
 
 for (const mode of ["light", "dark"] as const) {
-  test(`${mode}: 手帳と関心フィードをPCとスマホで表示する`, async ({ page }) => {
+  test(`${mode}: 予定と関心フィードをPCとスマホで表示する`, async ({ page }) => {
     await page.route("**/api/v1/files/daily/**", route => route.fulfill({ json: {
       doc: { path: "daily/test.md", mtime: "initial" }, content: "## 今日やりたいこと\n\n- 公園へ行く\n- 作り置きをする\n\n## 日記\n個人的な考えごと",
     } }));

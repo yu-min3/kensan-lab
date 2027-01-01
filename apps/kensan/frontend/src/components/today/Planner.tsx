@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { WeekLandscape } from "./WeekLandscape";
+import { useState, useEffect, useId } from "react";
 import {
   useMutation,
   useQueries,
@@ -111,18 +112,25 @@ export function usePlanner(
     busy: mutation.isPending,
   };
 }
-type Planner = ReturnType<typeof usePlanner>;
+export type Planner = ReturnType<typeof usePlanner>;
 
-function Work({
+export function Work({
   p,
   t,
   stock = false,
+  onDraft,
 }: {
   p: Planner;
   t: Task;
   stock?: boolean;
+  onDraft?: (delta: 1 | -1) => void;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!onDraft || !open || t.state !== "todo") return;
+    onDraft(1);
+    return () => onDraft(-1);
+  }, [open, onDraft, t.state]);
   const name = label(t),
     day = scheduled(t, p.today),
     mark = p.milestone(t);
@@ -139,7 +147,7 @@ function Work({
         );
       }}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3 min-h-9">
         {!stock && (
           <input
             type="checkbox"
@@ -157,11 +165,13 @@ function Work({
           className="text-left flex-1 min-w-24 [overflow-wrap:anywhere] hover:text-brand"
           onClick={() => setOpen(!open)}
         >
-          <span className="block text-xs text-muted-foreground">
-            {t.project || "今日"}
-            {mark && " › " + label(mark)}
-            {day && stock && " · " + short(day) + " 予定"}
-          </span>
+          {(t.project || stock) && (
+            <span className="block text-xs text-muted-foreground">
+              {t.project || "今日"}
+              {mark && " › " + label(mark)}
+              {day && stock && " · " + short(day) + " 予定"}
+            </span>
+          )}
           <span
             className={
               t.state === "done"
@@ -272,22 +282,6 @@ function Work({
   );
 }
 
-export function Planned({ p, date }: { p: Planner; date: string }) {
-  const items = p.tasks
-    .filter((t) => scheduled(t, p.today) === date)
-    .sort(byDue);
-  return items.length ? (
-    <section
-      className="divide-y divide-border max-h-60 overflow-y-auto"
-      aria-label="プロジェクトの予定"
-    >
-      {items.map((t) => (
-        <Work key={keyOf(t)} p={p} t={t} />
-      ))}
-    </section>
-  ) : null;
-}
-
 export function Ridge({
   p,
   date,
@@ -325,64 +319,55 @@ export function Ridge({
         tasks.filter((t) => t.state === "done").length,
     };
   });
-  const max = Math.max(1, ...counts.map((c) => c.n));
-  const heights = counts.map((c) => 48 - (c.n / max) * 40);
-  const points = heights.map((y, i) => 50 + i * 100 + "," + y).join(" ");
+  const selected = days.indexOf(date);
+  const count = counts[selected];
   return (
-    <div
-      className="pt-2 pb-1"
-      title="山の高さは予定数、点は完了数。作業を日付にドラッグして移動できます。"
-    >
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label="前の週"
-          disabled={busy}
-          onClick={() => choose(shiftDailyDate(date, -7))}
+    <div>
+      <div className="flex flex-wrap items-center justify-between px-4 pt-1 gap-x-2">
+        <span
+          className="completion text-sm font-semibold tnum"
+          title="山の高さは予定数。金色の点が完了率に合わせて斜面を登ります。"
         >
-          <ChevronLeft size={16} />
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          週の予定　{short(days[0])} – {short(days[6])} {expanded ? "⌃" : "⌄"}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label="次の週"
-          disabled={busy}
-          onClick={() => choose(shiftDailyDate(date, 7))}
-        >
-          <ChevronRight size={16} />
-        </Button>
+          {count.done} / {count.n} 完了
+        </span>
+        <div className="flex items-center text-xs">
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="前の週"
+            disabled={busy}
+            onClick={() => choose(shiftDailyDate(date, -7))}
+          >
+            <ChevronLeft size={16} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            週の予定
+            <span className="hidden sm:inline">
+              {" "}
+              {short(days[0])} – {short(days[6])}
+            </span>{" "}
+            {expanded ? "⌃" : "⌄"}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="次の週"
+            disabled={busy}
+            onClick={() => choose(shiftDailyDate(date, 7))}
+          >
+            <ChevronRight size={16} />
+          </Button>
+        </div>
       </div>
       <div className="relative grid grid-cols-7">
-        <svg
-          aria-hidden="true"
-          className="absolute w-full h-12 text-brand pointer-events-none"
-          viewBox="0 0 700 50"
-          preserveAspectRatio="none"
-        >
-          <polygon
-            points={"0,49 " + points + " 700,49"}
-            fill="currentColor"
-            opacity=".14"
-          />
-          <polyline
-            points={"0,49 " + points + " 700,49"}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+        <WeekLandscape counts={counts} selected={selected} date={date} />
         {days.map((d, i) => (
           <button
             type="button"
@@ -406,28 +391,20 @@ export function Ridge({
             }}
             aria-pressed={d === date}
             onClick={() => choose(d)}
-            className={
-              "relative rounded-md text-xs pt-12 pb-1 hover:bg-muted/50 " +
-              (d === date ? "bg-brand/10 text-brand font-semibold" : "")
-            }
+            title={d + "　" + counts[i].done + " / " + counts[i].n + " 完了"}
+            className="relative week-day text-xs border-b-2 border-transparent text-[var(--ridge-label)]"
           >
-            {counts[i].n > 0 && (
-              <span
-                className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 size-2 rounded-full bg-brand ring-2 ring-card"
-                style={{ top: 46 - (38 * counts[i].done) / max }}
-              />
-            )}
-            <span className="block mt-1">
+            <span className="block sm:text-sm">
               {"月火水木金土日"[i]} {+d.slice(8)}
             </span>
-            <span className="tnum text-muted-foreground">
-              {counts[i].done}/{counts[i].n}
+            <span className="block mt-1 min-h-4">
+              {counts[i].n ? counts[i].n + "件" : ""}
             </span>
           </button>
         ))}
       </div>
       {expanded && (
-        <div className="max-h-72 overflow-auto divide-y divide-border">
+        <div className="max-h-72 overflow-auto divide-y divide-border px-4 bg-card text-foreground">
           {days.map((d, i) => (
             <button
               key={d}
@@ -481,6 +458,8 @@ function MilestoneMap({
   project: string;
   choose: (d: string) => void;
 }) {
+  const mapID = useId().replaceAll(":", "");
+  const peak = "M-30 0 C-12 0 -11 -48 0 -48 S12 0 30 0 Z";
   const [year, setYear] = useState(+p.today.slice(0, 4));
   const [month, setMonth] = useState(0);
   const start = Date.UTC(year, month ? month - 1 : 0, 1),
@@ -580,24 +559,25 @@ function MilestoneMap({
             })}
             {peaks.map(({ x, y, ratio }, i) => (
               <g key={i} transform={"translate(" + x + " " + y + ")"}>
+                <clipPath id={mapID + "peak" + i}>
+                  <rect
+                    x="-30"
+                    y={-48 * ratio}
+                    width="60"
+                    height={48 * ratio}
+                  />
+                </clipPath>
                 <path
-                  d="M-30 0L0 -48L30 0Z"
+                  d={peak}
                   fill="currentColor"
                   fillOpacity=".12"
                   stroke="currentColor"
                 />
                 <path
-                  d={
-                    "M-30 0 L" +
-                    (-30 + 30 * ratio) +
-                    " " +
-                    -48 * ratio +
-                    " H" +
-                    (30 - 30 * ratio) +
-                    " L30 0Z"
-                  }
+                  d={peak}
                   fill="currentColor"
                   opacity=".8"
+                  clipPath={"url(#" + mapID + "peak" + i + ")"}
                 />
                 <text
                   textAnchor="middle"
@@ -691,8 +671,8 @@ export function Wishes({
   ));
   const row = (t: Task) => <Work key={keyOf(t)} t={t} p={p} stock />;
   return (
-    <Card className="min-w-0">
-      <CardBody className="ds-stack">
+    <Card className="min-w-0 flex-1 flex flex-col">
+      <CardBody className="ds-stack flex-1">
         <header className="flex justify-between gap-2 flex-wrap items-center">
           <h3 className="h-serif text-lg font-semibold">やりたいこと</h3>
           <div className="flex gap-1">
@@ -716,7 +696,7 @@ export function Wishes({
         </header>
         <div className="flex flex-wrap gap-2">
           <select
-            className={input + " max-w-full flex-1"}
+            className={input + " max-w-full flex-1 max-sm:basis-full"}
             aria-label="プロジェクトで絞り込む"
             value={filter}
             onChange={(e) => {
@@ -785,12 +765,14 @@ export function Wishes({
             ) : (
               <>
                 <div className="divide-y divide-border max-h-96 overflow-auto">
-                  {items.slice(0, all ? undefined : 4).map(row)}
+                  {items.slice(0, all ? undefined : 5).map(row)}
                 </div>
-                {items.length > 4 && (
+                {items.length > 5 && (
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-expanded={all}
+                    className="text-brand mt-auto self-center"
                     onClick={() => setAll(!all)}
                   >
                     {all
