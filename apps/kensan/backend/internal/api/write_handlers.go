@@ -240,13 +240,14 @@ func (s *Server) handleTaskSave(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"task": out})
 }
 
-// POST /api/v1/tasks/day — 作業予定日だけを変更する。
+// POST /api/v1/tasks/day — 予定日と、指定があれば期限を一緒に変更する。
 func (s *Server) handleTaskDay(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		File string  `json:"file"`
 		Line int     `json:"line"`
 		Text string  `json:"text"`
 		Day  *string `json:"day"`
+		Due  *string `json:"due"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.File == "" || req.Line < 1 || req.Text == "" || req.Day == nil {
 		writeError(w, http.StatusBadRequest, "file, line, text are required")
@@ -256,7 +257,13 @@ func (s *Server) handleTaskDay(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid day")
 		return
 	}
-	out, err := tasks.SetDay(s.ws, req.File, req.Line, req.Text, *req.Day)
+	if req.Due != nil && *req.Due != "" {
+		if _, err := time.Parse(time.DateOnly, *req.Due); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid due")
+			return
+		}
+	}
+	out, err := tasks.SetDay(s.ws, req.File, req.Line, req.Text, *req.Day, req.Due)
 	if err != nil {
 		writeOpError(w, err)
 		return

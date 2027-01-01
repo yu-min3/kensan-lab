@@ -386,8 +386,8 @@ export const api = {
     request<{ metrics: ProjectMetric[] }>(`/projects/${encodeURIComponent(name)}/metrics`),
 
   // 行の @due(YYYY-MM-DD) を設定（空文字で除去）
-  setDay: (t: Task, day: string) =>
-    request<{ task: Task }>("/tasks/day", { method: "POST", body: JSON.stringify({ file: t.file, line: t.line, text: t.text, day }) }),
+  setDay: (t: Task, day: string, due?: string) =>
+    request<{ task: Task }>("/tasks/day", { method: "POST", body: JSON.stringify({ file: t.file, line: t.line, text: t.text, day, due }) }),
 
   setDue: (t: Task, due: string) =>
     request<{ task: Task }>("/tasks/due", { method: "POST", body: JSON.stringify({ file: t.file, line: t.line, text: t.text, due }) }),

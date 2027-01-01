@@ -343,14 +343,14 @@ func TestScheduleIndependentOfDeadline(t *testing.T) {
 	file := "projects/demo/README.md"
 	body := "原稿 @id(ab) @week @due(2030-01-10) @for(ef) @memo(資料 @today)"
 	mustWrite(t, filepath.Join(root, file), "## タスク\n  - [ ] "+body+"\n")
-	scheduled, err := SetDay(ws, file, 2, body, "2030-01-02")
+	scheduled, err := SetDay(ws, file, 2, body, "2030-01-02", nil)
 	if err != nil || scheduled.Day != "2030-01-02" || scheduled.Due != "2030-01-10" || scheduled.Today {
 		t.Fatal(scheduled, err)
 	}
-	if _, err = SetDay(ws, file, 2, body, ""); !errors.Is(err, ErrLineMismatch) {
+	if _, err = SetDay(ws, file, 2, body, "", nil); !errors.Is(err, ErrLineMismatch) {
 		t.Fatal(err)
 	}
-	cleared, err := SetDay(ws, file, 2, scheduled.Text, "")
+	cleared, err := SetDay(ws, file, 2, scheduled.Text, "", nil)
 	if err != nil || cleared.Text != body {
 		t.Fatal(cleared, err)
 	}

@@ -467,7 +467,7 @@ func tagSuffix(raw string) string {
 }
 
 // SetDay は行の @day(YYYY-MM-DD) タグを設定する（空文字で除去）。
-func SetDay(ws *workspace.Workspace, file string, line int, expectText, day string) (Task, error) {
+func SetDay(ws *workspace.Workspace, file string, line int, expectText, day string, due *string) (Task, error) {
 	var out Task
 	err := ws.Mutate(file, func(content []byte, exists bool) ([]byte, error) {
 		if !exists {
@@ -482,7 +482,10 @@ func SetDay(ws *workspace.Workspace, file string, line int, expectText, day stri
 			return nil, fmt.Errorf("%w: %s:%d", ErrLineMismatch, file, line)
 		}
 		body, memo := splitMemo(expectText)
-		body = strings.TrimSpace(dayRe.ReplaceAllString(body, ""))
+		if due != nil {
+			body = setDueTagBody(body, *due)
+		}
+		body = setTagBody(body, dayRe, "")
 		if day != "" {
 			body += " @day(" + day + ")"
 		}
