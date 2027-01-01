@@ -627,7 +627,11 @@ func matchesExpected(actual, expected string) bool {
 	for _, re := range []*regexp.Regexp{doneRe, seenRe} {
 		actual, expected = re.ReplaceAllString(actual, ""), re.ReplaceAllString(expected, "")
 	}
-	return strings.TrimSpace(multiSpace.ReplaceAllString(actual, " ")) == strings.TrimSpace(multiSpace.ReplaceAllString(expected, " "))
+	// タグの書き換えで引き継ぎは行末へ移る。位置の違いは無視し、本文と引き継ぎを別々に比べる。
+	actual, actualMemo := splitMemo(actual)
+	expected, expectedMemo := splitMemo(expected)
+	return actualMemo == expectedMemo &&
+		strings.TrimSpace(multiSpace.ReplaceAllString(actual, " ")) == strings.TrimSpace(multiSpace.ReplaceAllString(expected, " "))
 }
 
 // setTag は行の re に一致するタグを tag へ置き換える（空なら除去）。

@@ -25,6 +25,7 @@ A plan in `## 今日やりたいこと` may carry a handover note and one level 
 - `@memo(...)` is free text. Line breaks become spaces and half-width parentheses become full-width, so the note cannot close its own tag. `@id`, `@for`, `@day`, `@done`, `@seen` and `@p` on a plan are kept in the file and hidden from the label.
 - A plan whose nested content is anything other than single-line checkboxes stays read-only Markdown, as before.
 - Checking a plan completes it immediately. A notice then offers 「日記に残す」, which places `予定名：` in the one-line diary input without saving it, and, when steps remain, 「別の予定にする」, which turns them into plans below. Neither is required.
+- Unsaved steps and notes survive tab changes and keep the date they were started on. If the saved note changed meanwhile, the row shows the latest one and asks which to keep. Plans that share a name and have no `@id` cannot be told apart once lines move, so their unsaved input is dropped rather than attached to another plan.
 - Carrying a plan over from yesterday brings the note and the open steps.
 
 Project tasks use the same vocabulary: `@day(YYYY-MM-DD)` (the day to work on it), `@for(id)` (the parent's `@id`) and `@memo(...)`. The backend parses them, hides them from display text and keeps them through edits and moves. They do not affect bands, and the home does not list project tasks by `@day` yet.

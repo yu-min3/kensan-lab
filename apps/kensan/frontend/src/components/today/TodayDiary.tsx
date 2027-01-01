@@ -136,10 +136,12 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
   try{if(value)sessionStorage.setItem(addKey,value);else sessionStorage.removeItem(addKey);}catch{/* Optional cache. */}
  }
  const rows=intentionRows(intentions);
- // 開いた欄や書きかけを別の予定へ移さない。区別できない同名の予定は、行が動いたら欄を閉じ直す。
- const keyOf=(task:Intention)=>{
-  const same=rows.tasks.filter(t=>t.label===task.label).length;
-  return task.id?"id:"+task.id:same===1?"name:"+task.label:`name:${task.label}:${same}:${task.index}`;
+ // 開いた欄や書きかけを別の予定へ移さない。区別できない同名の予定は、行が動いたら
+ // 欄を閉じ直し、書きかけも復元しない。
+ const identity=(task:Intention)=>{
+  if(task.id&&rows.tasks.filter(t=>t.id===task.id).length===1)return {key:"id:"+task.id,stable:true};
+  const same=rows.tasks.filter(t=>t.label===task.label);
+  return same.length===1?{key:"name:"+task.label,stable:true}:{key:`name:${task.label}:${same.map(t=>t.index)}:${task.index}`,stable:false};
  };
  const toast=useToast();
  const done=rows.tasks.filter(t=>t.done).length;
@@ -222,8 +224,8 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
     </div></div>}
    {rows.rest&&<MarkdownView content={rows.rest}/>}
    {rows.tasks.length>0&&<div className="divide-y divide-border">
-    {rows.tasks.slice().sort((a,b)=>Number(a.done)-Number(b.done)).map(t=>
-      <IntentionRow key={keyOf(t)} task={t} draftKey={storageKey+":row:"+keyOf(t)} onDraft={onDraft} disabled={update.isPending||recoverable} onToggle={()=>toggle(t)} onRemove={()=>remove(t.index,t.label)}
+    {rows.tasks.slice().sort((a,b)=>Number(a.done)-Number(b.done)).map(t=>({t,...identity(t)})).map(({t,key,stable})=>
+      <IntentionRow key={key} task={t} draftKey={stable?storageKey+":row:"+key:undefined} onDraft={onDraft} disabled={update.isPending||recoverable} onToggle={()=>toggle(t)} onRemove={()=>remove(t.index,t.label)}
        onToggleStep={index=>update.mutate({text:rows.toggle(index),added:false})}
        onEdit={(memo,steps)=>update.mutateAsync({text:rows.edit(t.index,memo,steps),added:false})}/>)}
    </div>}

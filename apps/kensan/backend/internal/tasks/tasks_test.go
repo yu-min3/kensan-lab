@@ -221,6 +221,12 @@ func TestDayForMemoTags(t *testing.T) {
 	if on := parseInline(toggleToday(raw, true)); !on.Today {
 		t.Error("a memo mentioning @today must not look like the band tag")
 	}
+	if moved := setTag(raw, doneRe, "@done(2027-01-02)"); moved == raw || !matchesExpected(moved, raw) {
+		t.Errorf("a retry with the original line must still match: %q", moved)
+	}
+	if matchesExpected(raw, strings.Replace(raw, "図から", "表から", 1)) {
+		t.Error("a changed memo must conflict")
+	}
 	for name, body := range map[string]string{
 		"edit":     preserveMeta(buildBody("改題", "week", "", "", ""), raw),
 		"set text": "改題 " + tagSuffix(raw),

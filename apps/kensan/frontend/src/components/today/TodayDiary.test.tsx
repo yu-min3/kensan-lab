@@ -185,3 +185,46 @@ it("IDが違う同名の予定は持ち越せ、同じ予定は登録済みに�
   await screen.findByRole("button", { name: "読書を今日に持ち越す" });
   expect(screen.getAllByText("今日に登録済み")).toHaveLength(1);
 });
+it("区別できない同名の予定は、行がずれても書きかけを引き継がない", async () => {
+  plansFile("- [ ] 散歩\n- [ ] 読書\n- [ ] 読書");
+  mountWithToasts();
+  fireEvent.click((await screen.findAllByRole("button", { name: "読書の手順と引き継ぎ" }))[1]);
+  fireEvent.change(screen.getByRole("textbox", { name: "引き継ぎ" }), { target: { value: "二冊目の続き" } });
+  fireEvent.click(screen.getByRole("button", { name: "散歩の手順と引き継ぎ" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "散歩に手順を追加" }), { target: { value: "靴を出す" } });
+  fireEvent.click(screen.getAllByRole("button", { name: "手順を足す" })[0]);
+  await screen.findByRole("checkbox", { name: "靴を出す" });
+  expect(screen.queryByDisplayValue("二冊目の続き")).toBeNull();
+});
+it("入力中に保存済みの引き継ぎが変わったら、置き換える前に選ばせる", async () => {
+  const state = plansFile("- [ ] 散歩 @memo(元の文)");
+  mountWithToasts();
+  fireEvent.click(await screen.findByRole("button", { name: "散歩の手順と引き継ぎ" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "引き継ぎ" }), { target: { value: "手元の文" } });
+  state.content = state.content.replace("元の文", "別端末の文"); state.revision++;
+  fireEvent.click(screen.getByRole("tab", { name: "明日やりたいことを書く" }));
+  fireEvent.click(screen.getByRole("tab", { name: "今日やりたいこと" }));
+  expect((await screen.findByText(/入力中に引き継ぎが変わりました/)).textContent).toContain("別端末の文");
+  expect(screen.queryByRole("button", { name: "引き継ぎを保存" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "最新を使う" }));
+  await screen.findByDisplayValue("別端末の文");
+  expect(state.content).toContain("別端末の文");
+});
+it("一行日記の保存中に選んだ予定名は、保存後に入力へ置く", async () => {
+  plansFile("- [ ] 散歩");
+  mountWithToasts();
+  await screen.findByRole("checkbox", { name: "散歩" });
+  fireEvent.click(screen.getByRole("checkbox", { name: "散歩" }));
+  const note = await screen.findByText("日記に残す", { selector: "button" });
+  let release = () => {};
+  const save = vi.mocked(api.putFile).getMockImplementation()!;
+  vi.mocked(api.putFile).mockImplementationOnce(async (...args) => { await new Promise<void>(r => { release = r; }); return save(...args); });
+  const input = screen.getByRole("textbox", { name: "一行日記" }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "先の一行" } });
+  fireEvent.submit(input.form!);
+  await waitFor(() => expect(input.disabled).toBe(true));
+  fireEvent.click(note);
+  await waitFor(() => expect(api.putFile).toHaveBeenCalledTimes(2));
+  release();
+  await waitFor(() => expect(input.value).toBe("散歩："));
+});

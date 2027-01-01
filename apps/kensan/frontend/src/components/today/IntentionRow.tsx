@@ -7,8 +7,8 @@ type Step = { text: string; done: boolean };
 type Props = {
   task: Intention;
   disabled: boolean;
-  /** Unsaved input is kept here until it is saved, like the other dashboard inputs. */
-  draftKey: string;
+  /** Unsaved input is kept here until it is saved. Omitted when plans cannot be told apart. */
+  draftKey?: string;
   onDraft: (delta: 1 | -1) => void;
   onToggle: () => void;
   onRemove: () => void;
@@ -17,11 +17,12 @@ type Props = {
   onEdit: (memo: string, steps: Step[]) => Promise<unknown>;
 };
 
-function readDraft(key: string): { memo: string | null; step: string } {
+type Draft = { memo: string | null; base: string; step: string };
+function readDraft(key?: string): Draft {
   try {
-    const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
-    return { memo: typeof value?.memo === "string" ? value.memo : null, step: typeof value?.step === "string" ? value.step : "" };
-  } catch { return { memo: null, step: "" }; }
+    const value = key ? JSON.parse(sessionStorage.getItem(key) ?? "null") : null;
+    return { base: typeof value?.base === "string" ? value.base : "", memo: typeof value?.memo === "string" ? value.memo : null, step: typeof value?.step === "string" ? value.step : "" };
+  } catch { return { memo: null, base: "", step: "" }; }
 }
 
 /** One plan: what to do next and the note to pick it up again. Details stay folded. */
@@ -29,15 +30,19 @@ export function IntentionRow({ task, disabled, draftKey, onDraft, onToggle, onRe
   const id = useId();
   const [restored] = useState(() => readDraft(draftKey));
   const [memo, setMemo] = useState<string | null>(restored.memo);
+  // The note the draft started from. A different saved note means someone else changed it.
+  const [base, setBase] = useState(restored.base);
   const [step, setStep] = useState(restored.step);
   const [open, setOpen] = useState(restored.memo !== null || !!restored.step);
   const drafting = (memo !== null && memo !== task.memo) || !!step;
+  const conflict = memo !== null && memo !== task.memo && base !== task.memo;
   useEffect(() => {
+    if (!draftKey) return;
     try {
-      if (drafting) sessionStorage.setItem(draftKey, JSON.stringify({ memo, step }));
+      if (drafting) sessionStorage.setItem(draftKey, JSON.stringify({ memo, base, step }));
       else sessionStorage.removeItem(draftKey);
     } catch { /* Optional cache. */ }
-  }, [drafting, draftKey, memo, step]);
+  }, [drafting, draftKey, memo, base, step]);
   useEffect(() => {
     if (!drafting) return;
     onDraft(1);
@@ -95,9 +100,13 @@ export function IntentionRow({ task, disabled, draftKey, onDraft, onToggle, onRe
         if (memo !== null && !disabled) save(memo, task.steps, () => setMemo(null));
       }}>
         <label className="text-xs font-semibold text-muted-foreground" htmlFor={id + "-memo"}>引き継ぎ</label>
-        <textarea id={id + "-memo"} rows={2} value={memo ?? task.memo} placeholder="次に開いたときの自分へ" readOnly={disabled} onChange={e => setMemo(e.target.value)}
+        <textarea id={id + "-memo"} rows={2} value={memo ?? task.memo} placeholder="次に開いたときの自分へ" readOnly={disabled} onChange={e => { if (memo === null) setBase(task.memo); setMemo(e.target.value); }}
           className="w-full rounded-md border border-border bg-card p-3 text-base sm:text-sm focus-visible:ring-2 focus-visible:ring-ring" />
-        {memo !== null && memo !== task.memo && <Button type="submit" variant="outline" className="self-start min-h-11" disabled={disabled}>引き継ぎを保存</Button>}
+        {conflict && <p role="alert" className="text-xs text-warning [overflow-wrap:anywhere]">入力中に引き継ぎが変わりました。最新：{task.memo || "（空）"}</p>}
+        {memo !== null && memo !== task.memo && <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="outline" className="min-h-11" disabled={disabled}>{conflict ? "この入力で置き換える" : "引き継ぎを保存"}</Button>
+          <Button type="button" variant="ghost" className="min-h-11" disabled={disabled} onClick={() => setMemo(null)}>{conflict ? "最新を使う" : "取り消す"}</Button>
+        </div>}
       </form>
     </div>}
   </div>;
