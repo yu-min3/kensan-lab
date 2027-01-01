@@ -86,7 +86,7 @@ export function IntentionRow({ task, disabled, draftKey, onDraft, onToggle, onRe
         </div>)}
         <form className="flex items-center rounded-md border border-border focus-within:border-brand" onSubmit={e => {
           e.preventDefault();
-          if (step.trim() && !disabled) save(task.memo, [...task.steps, { text: step, done: false }], () => setStep(""));
+          if (step.trim() && !disabled) save(task.memo, [...task.steps, { text: step.trim(), done: false }], () => setStep(""));
         }}>
           <input aria-label={`${task.label}に手順を追加`} placeholder="手順を追加" value={step} readOnly={disabled} onChange={e => setStep(e.target.value)}
             className="min-w-0 flex-1 bg-transparent px-3 text-base sm:text-sm outline-none min-h-11" />

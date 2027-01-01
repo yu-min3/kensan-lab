@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/yu-min3/kensan-lab/apps/kensan/backend/internal/workspace"
 )
 
 const sampleReadme = `---
@@ -224,6 +226,10 @@ func TestDayForMemoTags(t *testing.T) {
 	if moved := setTag(raw, doneRe, "@done(2027-01-02)"); moved == raw || !matchesExpected(moved, raw) {
 		t.Errorf("a retry with the original line must still match: %q", moved)
 	}
+	two := "作業 @memo(確認事項) @memo(再開位置)"
+	if body := setBandTag(two, "week"); !strings.HasSuffix(body, "@memo(確認事項) @memo(再開位置)") || parseInline(body).Memo != "確認事項 / 再開位置" {
+		t.Errorf("lost one of two memos: %q", body)
+	}
 	if matchesExpected(raw, strings.Replace(raw, "図から", "表から", 1)) {
 		t.Error("a changed memo must conflict")
 	}
@@ -235,5 +241,19 @@ func TestDayForMemoTags(t *testing.T) {
 		if kept.Display != "改題" || kept.Day != got.Day || kept.For != got.For || kept.Memo != got.Memo || taskID(body) != "b2" || kept.Today {
 			t.Errorf("%s lost tags: %q -> %+v", name, body, kept)
 		}
+	}
+}
+
+func TestTriageIgnoresMemoText(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "todo.md"), "## Now\n\n- [ ] 記事を書く @memo(@today ではない)\n")
+	ws := workspace.New(root)
+	const text = "記事を書く @memo(@today ではない)"
+	if _, err := Triage(ws, "todo.md", 3, text, "later"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Triage(ws, "todo.md", 3, text, "today")
+	if err == nil && !got.Today {
+		t.Errorf("reported success without moving to today: %+v", got)
 	}
 }

@@ -138,6 +138,7 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
  const rows=intentionRows(intentions);
  // 開いた欄や書きかけを別の予定へ移さない。区別できない同名の予定は、行が動いたら
  // 欄を閉じ直し、書きかけも復元しない。
+ const rowKey=(key:string)=>storageKey+":row:"+key;
  const identity=(task:Intention)=>{
   if(task.id&&rows.tasks.filter(t=>t.id===task.id).length===1)return {key:"id:"+task.id,stable:true};
   const same=rows.tasks.filter(t=>t.label===task.label);
@@ -160,7 +161,7 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
   onError:()=>{void file.refetch();},
   onSettled:()=>onBusy(false),
  });
- function remove(index:number,text:string){
+ function remove(index:number,text:string,draftKey?:string){
   const {remaining,restore}=rows.remove(index);
   async function undo(){
    try{
@@ -172,10 +173,13 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
     toast({title:"予定を戻せませんでした",desc:date+" の予定を確認してください。",action:{label:"再試行",onClick:undo}});
    }
   }
-  update.mutate({text:remaining,added:false},{onSuccess:()=>toast({
+  update.mutate({text:remaining,added:false},{onSuccess:()=>{
+  // 後から作る同名の予定に、消した予定の書きかけを出さない。
+  try{if(draftKey)sessionStorage.removeItem(draftKey);}catch{/* Optional cache. */}
+  toast({
    title:"予定を削除しました",desc:text.length>32?text.slice(0,32)+"…":text,durationMs:8000,
    action:{label:"元に戻す",onClick:undo},
-  })});
+  });}});
  }
  async function split(raw:string){
   try{
@@ -225,7 +229,7 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
    {rows.rest&&<MarkdownView content={rows.rest}/>}
    {rows.tasks.length>0&&<div className="divide-y divide-border">
     {rows.tasks.slice().sort((a,b)=>Number(a.done)-Number(b.done)).map(t=>({t,...identity(t)})).map(({t,key,stable})=>
-      <IntentionRow key={key} task={t} draftKey={stable?storageKey+":row:"+key:undefined} onDraft={onDraft} disabled={update.isPending||recoverable} onToggle={()=>toggle(t)} onRemove={()=>remove(t.index,t.label)}
+      <IntentionRow key={key} task={t} draftKey={stable?rowKey(key):undefined} onDraft={onDraft} disabled={update.isPending||recoverable} onToggle={()=>toggle(t)} onRemove={()=>remove(t.index,t.label,rowKey(key))}
        onToggleStep={index=>update.mutate({text:rows.toggle(index),added:false})}
        onEdit={(memo,steps)=>update.mutateAsync({text:rows.edit(t.index,memo,steps),added:false})}/>)}
    </div>}

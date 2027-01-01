@@ -412,7 +412,7 @@ func SetText(ws *workspace.Workspace, file string, line int, expectText, newDisp
 // splitMemo は引き継ぎ（自由文）を本文から外す。文中の @today などをタグとして書き換えないため、
 // タグを変更する処理は必ず外した本文に対して行い、joinMemo で戻す。
 func splitMemo(text string) (rest, memo string) {
-	memo = memoRe.FindString(text)
+	memo = strings.Join(memoRe.FindAllString(text, -1), " ")
 	if memo == "" {
 		return text, ""
 	}
@@ -681,7 +681,7 @@ func observeTask(ws *workspace.Workspace, file string, line int, expectText, sta
 			// 今日すでに仕分け済みの行。付けたタグを除いて元の本文と一致する同じ操作の再送だけ受け付ける。
 			replay, want := setTag(m[2], seenRe, ""), setTag(expectText, seenRe, "")
 			if action == "today" {
-				if !todayRe.MatchString(replay) {
+				if !parseInline(replay).Today {
 					return nil, fmt.Errorf("%w: %s:%d", ErrLineMismatch, file, line)
 				}
 				replay, want = setBandTag(replay, "today"), setBandTag(want, "today")

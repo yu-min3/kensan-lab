@@ -64,6 +64,12 @@ it("引き継ぎの丸かっこや改行で記法を壊さず、他のタグと�
   expect(intentionRows(edited).tasks[0].memo).toBe("次は （B案） から");
   expect(intentionRows(edited).edit(0, "", [])).toBe("- [ ] 記事を書く @id(a1)\n- [ ] 散歩");
 });
+it("既存の手順の空白と、複数ある引き継ぎを失わない", () => {
+  const source = "- [ ] 作業 @memo(確認事項) @memo(再開位置)\n  - [ ] `a  b` を直す";
+  const rows = intentionRows(source);
+  expect(rows.tasks[0].memo).toBe("確認事項 / 再開位置");
+  expect(rows.edit(0, rows.tasks[0].memo, rows.tasks[0].steps)).toBe("- [ ] 作業 @memo(確認事項 / 再開位置)\n  - [ ] `a  b` を直す");
+});
 it("残った手順だけを別の予定に分け、削除と復元は手順ごと扱う", () => {
   const done = intentionRows(plan).toggle(0);
   expect(intentionRows(done).split(0)).toBe("- [x] 記事を書く @memo(図から始める) @id(a1)\n  - [x] 構成を決める\n- [ ] 図を描く\n- [ ] 推敲する\n- [ ] 散歩");

@@ -110,16 +110,16 @@ type inlineTags struct {
 // parseInline は行テキストから @today / @week / @month / @due / @ms / @p を抽出し、タグを除いた表示用テキストを返す。
 func parseInline(text string) inlineTags {
 	// 引き継ぎは自由文なので、先に外して文中の @today などをタグとして読まない。
-	memo := ""
-	if m := memoRe.FindStringSubmatch(text); m != nil {
-		memo = strings.TrimSpace(m[1])
-		text = memoRe.ReplaceAllString(text, "")
+	var notes []string
+	for _, m := range memoRe.FindAllStringSubmatch(text, -1) {
+		notes = append(notes, strings.TrimSpace(m[1]))
 	}
+	text = memoRe.ReplaceAllString(text, "")
 	t := inlineTags{
 		Today: todayRe.MatchString(text),
 		Week:  weekRe.MatchString(text),
 		Month: monthRe.MatchString(text),
-		Memo:  memo,
+		Memo:  strings.Join(notes, " / "),
 	}
 	if m := dayRe.FindStringSubmatch(text); m != nil {
 		t.Day = m[1]

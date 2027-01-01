@@ -32,7 +32,7 @@ export function writeIntentions(content: string, value: string): string {
   return updated;
 }
 
-const memoPattern = /\s*@memo\(([^)]*)\)/;
+const memoPattern = /\s*@memo\(([^)]*)\)/g;
 const hiddenTags = /\s*@(?:memo\([^)]*\)|(?:id|for|day|done|seen|p)\([^)]*\))/g;
 export type IntentionStep = { index: number; text: string; done: boolean };
 export type Intention = {
@@ -90,7 +90,7 @@ export function intentionRows(body: string) {
       tasks.push({
         index, end, prefix: match[1], done: match[2]?.toLowerCase() === "x", text, steps,
         raw: lines.slice(index, end + 1).join("\n"), id: text.replace(memoPattern, "").match(/@id\(([^)]*)\)/)?.[1] ?? "",
-        label: text.replace(hiddenTags, "").trim() || text, memo: text.match(memoPattern)?.[1].trim() ?? "",
+        label: text.replace(hiddenTags, "").trim() || text, memo: [...text.matchAll(memoPattern)].map(m => m[1].trim()).join(" / "),
       });
     }
   }
@@ -130,8 +130,8 @@ export function intentionRows(body: string) {
       const indent = " ".repeat(task.prefix.length);
       return replace(task, [
         `${task.prefix}[${task.done ? "x" : " "}] ${withMemo(task.text, memo)}`,
-        ...steps.map(s => ({ ...s, text: oneLine(s.text) })).filter(s => s.text)
-          .map(s => `${indent}- [${s.done ? "x" : " "}] ${s.text}`),
+        ...steps.filter(s => s.text.trim())
+          .map(s => `${indent}- [${s.done ? "x" : " "}] ${s.text.replace(/[\r\n]+/g, " ")}`),
       ]);
     },
     /** Turns the open steps of a plan into plans of their own, right below it. */

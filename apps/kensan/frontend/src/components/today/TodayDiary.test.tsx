@@ -228,3 +228,17 @@ it("一行日記の保存中に選んだ予定名は、保存後に入力へ置�
   release();
   await waitFor(() => expect(input.value).toBe("散歩："));
 });
+it("削除した予定の書きかけを、後から足した同名の予定に出さない", async () => {
+  const state = plansFile("- [ ] 読書");
+  mountWithToasts();
+  const name = { name: "読書の手順と引き継ぎ" };
+  fireEvent.click(await screen.findByRole("button", name));
+  fireEvent.change(screen.getByRole("textbox", { name: "引き継ぎ" }), { target: { value: "前の続き" } });
+  fireEvent.click(screen.getByRole("button", { name: "読書を削除" }));
+  await waitFor(() => expect(screen.queryByRole("button", name)).toBeNull());
+  fireEvent.change(screen.getByRole("textbox", { name: "新しい予定" }), { target: { value: "読書" } });
+  fireEvent.click(screen.getByRole("button", { name: "＋ 追加" }));
+  await screen.findByRole("button", name);
+  expect(screen.queryByDisplayValue("前の続き")).toBeNull();
+  expect(state.content).not.toContain("前の続き");
+});
