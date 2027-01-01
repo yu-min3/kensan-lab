@@ -109,7 +109,7 @@ test("スマホで今日・明日の予定と一行日記を保存・編集し�
  const diaryCard=page.getByRole("form",{name:"一行日記を残す"});
  await expect(diaryCard.getByRole("link",{name:"日記を開く"})).toHaveAttribute("href","/daily?edit=1");
  await expect(page.getByRole("tabpanel").getByRole("textbox",{name:"一行日記"})).toHaveCount(0);
- const tabs=await page.getByRole("tablist",{name:"記入する内容"}).boundingBox();const metric=await page.getByRole("link",{name:/今月公開した記事/}).boundingBox();expect(tabs!.y).toBeGreaterThan(metric!.y);
+ const tabs=await page.getByRole("tablist",{name:"記入する内容"}).boundingBox();const metric=await page.getByRole("link",{name:/今月公開した記事/}).boundingBox();expect(tabs!.y).toBeLessThan(metric!.y);
  await page.getByRole("tab",{name:"明日やりたいことを書く"}).click();await page.getByRole("button",{name:"明日やりたいことを書く",exact:true}).click();
  await page.getByLabel("明日やりたいこと（ダッシュボードに表示）").fill("新年は読書する");await page.getByRole("button",{name:"保存する",exact:true}).click();await expect(page.getByRole("button",{name:"明日やりたいことを編集"})).toBeVisible();
  const nextPath=`daily/${tomorrow.replaceAll("-","/")}.md`;expect((await (await page.request.get(`/api/v1/files/${nextPath}`)).json()).content).toContain("新年は読書する");

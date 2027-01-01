@@ -299,11 +299,11 @@ test("表示欄のない日やコード例だけの日は本文を出さず、�
   await page.route("**/api/v1/files/daily/**", async route => {
     if (route.request().method() === "PUT") writes++;
     await route.fulfill({ json: { doc: { path: "daily/test.md", mtime: "initial" },
-      content: "# 今日\n\n秘密の日記\n\n```md\n## 今日やりたいこと\nサンプル\n```\n" } });
+      content: "# 今日\n\n秘密の日記\n\n```md\n## 今日やりたいこと\n日記内コード例\n```\n" } });
   });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "今日やりたいことを書く" })).toBeVisible();
-  await expect(page.getByText(/秘密の日記|サンプル/)).toHaveCount(0);
+  await expect(page.getByText(/秘密の日記|日記内コード例/)).toHaveCount(0);
   await page.getByRole("button", { name: "今日やりたいことを書く" }).click();
   await page.getByLabel("今日やりたいこと（ダッシュボードに表示）").fill("取消する入力");
   await page.getByRole("button", { name: "キャンセル" }).click();

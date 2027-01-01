@@ -385,7 +385,7 @@ export const api = {
   projectMetrics: (name: string) =>
     request<{ metrics: ProjectMetric[] }>(`/projects/${encodeURIComponent(name)}/metrics`),
 
-  // 行の @due(YYYY-MM-DD) を設定（空文字で除去）
+  // 予定日を設定。期限は省略で保持、空文字で解除。
   setDay: (t: Task, day: string, due?: string) =>
     request<{ task: Task }>("/tasks/day", { method: "POST", body: JSON.stringify({ file: t.file, line: t.line, text: t.text, day, due }) }),
 
