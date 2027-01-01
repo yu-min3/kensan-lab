@@ -42,7 +42,7 @@ export type Intention = {
 };
 const bullet = /^(\s*[-*+]\s+)(?:\[([ xX])\]\s+)?(.+)$/;
 const checkbox = /^(\s*[-*+]\s+)\[([ xX])\]\s+(.+)$/;
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+const oneLine = (text: string) => text.replace(/[\r\n]+/g, " ").trim();
 
 /** Free text lives inside @memo(...), so its own parentheses become full-width. */
 export function withMemo(text: string, memo: string) {
@@ -131,7 +131,7 @@ export function intentionRows(body: string) {
       return replace(task, [
         `${task.prefix}[${task.done ? "x" : " "}] ${withMemo(task.text, memo)}`,
         ...steps.filter(s => s.text.trim())
-          .map(s => `${indent}- [${s.done ? "x" : " "}] ${s.text.replace(/[\r\n]+/g, " ")}`),
+          .map(s => `${indent}- [${s.done ? "x" : " "}] ${oneLine(s.text)}`),
       ]);
     },
     /** Turns the open steps of a plan into plans of their own, right below it. */

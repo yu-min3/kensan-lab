@@ -21,6 +21,7 @@ export function TodayDiary({className}:{className?:string}={}) {
  const id=useId();
  const [diaryEditing,setDiaryEditing]=useState(false);const [diaryFrozen,setDiaryFrozen]=useState(today);
  const [seed,setSeed]=useState("");
+ const addSeed=useCallback((text:string)=>setSeed(s=>[s,text].filter(Boolean).join(" ")),[]);
  const diaryDate=diaryEditing?diaryFrozen:today;
  const onDiaryEditing=useCallback((value:boolean)=>{if(value)setDiaryFrozen(diaryDate);setDiaryEditing(value);},[diaryDate]);
  useEffect(()=>{const update=()=>setToday(todayISO());const timer=window.setInterval(update,30_000);window.addEventListener("focus",update);return()=>{window.clearInterval(timer);window.removeEventListener("focus",update);};},[]);
@@ -45,7 +46,7 @@ export function TodayDiary({className}:{className?:string}={}) {
   <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="flex flex-col gap-3 px-4 sm:px-5 py-4">
    {editing&&date!==requested&&<p className="text-xs text-warning" role="status">日付が変わりました。入力中の {date} に保存します。</p>}
    {tab==="yesterday"?<YesterdayIntentions key={date} date={date} today={today} onBusy={setBusy}/>:
-    <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy} onNote={date===today?setSeed:undefined}/>}
+    <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy} onNote={date===today?addSeed:undefined}/>}
   </div>
  </Card>
  <Card className="px-4 sm:px-5 pt-3 pb-4">
@@ -139,6 +140,9 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
  // 開いた欄や書きかけを別の予定へ移さない。区別できない同名の予定は、行が動いたら
  // 欄を閉じ直し、書きかけも復元しない。
  const rowKey=(key:string)=>storageKey+":row:"+key;
+ // 同名の予定が増えたら、名前だけを頼りにした書きかけは誰のものか分からないので捨てる。
+ const repeated=[...new Set(rows.tasks.map(t=>t.label).filter((label,i,all)=>all.indexOf(label)!==i))].join("\n");
+ useEffect(()=>{try{for(const label of repeated.split("\n").filter(Boolean))sessionStorage.removeItem(rowKey("name:"+label));}catch{/* Optional cache. */}},[repeated,storageKey]);
  const identity=(task:Intention)=>{
   if(task.id&&rows.tasks.filter(t=>t.id===task.id).length===1)return {key:"id:"+task.id,stable:true};
   const same=rows.tasks.filter(t=>t.label===task.label);

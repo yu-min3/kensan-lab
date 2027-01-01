@@ -211,11 +211,14 @@ it("入力中に保存済みの引き継ぎが変わったら、置き換える�
   expect(state.content).toContain("別端末の文");
 });
 it("一行日記の保存中に選んだ予定名は、保存後に入力へ置く", async () => {
-  plansFile("- [ ] 散歩");
+  plansFile("- [ ] 散歩\n- [ ] 買い物");
   mountWithToasts();
-  await screen.findByRole("checkbox", { name: "散歩" });
-  fireEvent.click(screen.getByRole("checkbox", { name: "散歩" }));
-  const note = await screen.findByText("日記に残す", { selector: "button" });
+  fireEvent.click(await screen.findByRole("checkbox", { name: "散歩" }));
+  await screen.findByText("日記に残す", { selector: "button" });
+  await waitFor(() => expect((screen.getByRole("checkbox", { name: "買い物" }) as HTMLInputElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("checkbox", { name: "買い物" }));
+  await waitFor(() => expect(screen.getAllByText("日記に残す", { selector: "button" })).toHaveLength(2));
+  const notes = screen.getAllByText("日記に残す", { selector: "button" });
   let release = () => {};
   const save = vi.mocked(api.putFile).getMockImplementation()!;
   vi.mocked(api.putFile).mockImplementationOnce(async (...args) => { await new Promise<void>(r => { release = r; }); return save(...args); });
@@ -223,10 +226,10 @@ it("一行日記の保存中に選んだ予定名は、保存後に入力へ置�
   fireEvent.change(input, { target: { value: "先の一行" } });
   fireEvent.submit(input.form!);
   await waitFor(() => expect(input.disabled).toBe(true));
-  fireEvent.click(note);
-  await waitFor(() => expect(api.putFile).toHaveBeenCalledTimes(2));
+  for (const button of notes) fireEvent.click(button);
+  await waitFor(() => expect(api.putFile).toHaveBeenCalledTimes(3));
   release();
-  await waitFor(() => expect(input.value).toBe("散歩："));
+  await waitFor(() => expect(input.value).toBe("散歩： 買い物："));
 });
 it("削除した予定の書きかけを、後から足した同名の予定に出さない", async () => {
   const state = plansFile("- [ ] 読書");
@@ -241,4 +244,17 @@ it("削除した予定の書きかけを、後から足した同名の予定に�
   await screen.findByRole("button", name);
   expect(screen.queryByDisplayValue("前の続き")).toBeNull();
   expect(state.content).not.toContain("前の続き");
+});
+it("同名の予定を足してから元を削除しても、書きかけを残った方へ出さない", async () => {
+  plansFile("- [ ] 読書");
+  mountWithToasts();
+  const name = { name: "読書の手順と引き継ぎ" };
+  fireEvent.click(await screen.findByRole("button", name));
+  fireEvent.change(screen.getByRole("textbox", { name: "引き継ぎ" }), { target: { value: "一冊目の続き" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "新しい予定" }), { target: { value: "読書" } });
+  fireEvent.click(screen.getByRole("button", { name: "＋ 追加" }));
+  await waitFor(() => expect(screen.getAllByRole("button", name)).toHaveLength(2));
+  fireEvent.click(screen.getAllByRole("button", { name: "読書を削除" })[0]);
+  await waitFor(() => expect(screen.getAllByRole("button", name)).toHaveLength(1));
+  expect(screen.queryByDisplayValue("一冊目の続き")).toBeNull();
 });
