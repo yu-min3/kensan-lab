@@ -355,3 +355,22 @@ func TestScheduleIndependentOfDeadline(t *testing.T) {
 		t.Fatal(cleared, err)
 	}
 }
+
+func TestPlanEditsPreserveMetadata(t *testing.T) {
+	ws, root := setupBoard(t)
+	file := "projects/demo/README.md"
+	body := "原稿 @id(ab) @week @ms(draft) @p(2) @memo(資料 @today)"
+	mustWrite(t, filepath.Join(root, file), "## タスク\n- [ ] "+body+"\n")
+	title, ms, due := "校正", "review", "2030-01-06"
+	bad := "校正 @id(xx) @ms(a)"
+	if _, err := UpdatePlan(ws, file, 2, body, "", nil, &bad, nil); err == nil {
+		t.Fatal("accepted metadata in title")
+	}
+	task, err := UpdatePlan(ws, file, 2, body, "2030-01-02", &due, &title, &ms)
+	if err != nil || task.Display != title || task.Due != due || task.Day != "2030-01-02" || task.Milestone != ms || task.ID != "ab" || !task.Week || task.Memo != "資料 @today" || task.Priority != 2 {
+		t.Fatal(task, err)
+	}
+	if _, err = UpdatePlan(ws, file, 2, body, "", nil, nil, nil); !errors.Is(err, ErrLineMismatch) {
+		t.Fatal(err)
+	}
+}

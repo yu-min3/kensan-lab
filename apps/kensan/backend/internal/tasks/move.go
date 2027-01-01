@@ -468,6 +468,16 @@ func tagSuffix(raw string) string {
 
 // SetDay は行の @day(YYYY-MM-DD) タグを設定する（空文字で除去）。
 func SetDay(ws *workspace.Workspace, file string, line int, expectText, day string, due *string) (Task, error) {
+	return UpdatePlan(ws, file, line, expectText, day, due, nil, nil)
+}
+
+// PlainPlanTitle keeps pasted inline tags from shadowing the stored task metadata.
+func PlainPlanTitle(title string) bool {
+	return strings.TrimSpace(title) != "" && !strings.ContainsAny(title, "\r\n") && tagSuffix(title) == ""
+}
+
+// UpdatePlan applies the optional edits and schedule under one line check.
+func UpdatePlan(ws *workspace.Workspace, file string, line int, expectText, day string, due, title, ms *string) (Task, error) {
 	var out Task
 	err := ws.Mutate(file, func(content []byte, exists bool) ([]byte, error) {
 		if !exists {
@@ -482,6 +492,22 @@ func SetDay(ws *workspace.Workspace, file string, line int, expectText, day stri
 			return nil, fmt.Errorf("%w: %s:%d", ErrLineMismatch, file, line)
 		}
 		body, memo := splitMemo(expectText)
+		if title != nil {
+			if !PlainPlanTitle(*title) {
+				return nil, fmt.Errorf("invalid plan title")
+			}
+			body = strings.TrimSpace(strings.TrimSpace(*title) + " " + tagSuffix(body))
+		}
+		if ms != nil {
+			if forRe.MatchString(body) {
+				return nil, fmt.Errorf("parent determines milestone")
+			}
+			tag := ""
+			if *ms != "" {
+				tag = "@ms(" + *ms + ")"
+			}
+			body = setTagBody(body, msRe, tag)
+		}
 		if due != nil {
 			body = setDueTagBody(body, *due)
 		}

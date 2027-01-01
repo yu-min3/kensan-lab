@@ -11,7 +11,11 @@ The dashboard combines three levels of useful information: the map shows the rel
 
 [Mobile layout in dark mode](images/dashboard-week-mobile.png)
 
-The home page combines daily plans with scheduled project tasks. Select a day on the weekly chart to open its plans, or expand the week to see all seven days. Peak height shows the task count. The gold marker follows the selected slope and reaches the summit when every item is complete. Daily and project tasks share one count and one list. The first five rows are visible until the list is expanded. The deadline and the planned day are independent. The map places milestones by deadline and fills each peak according to completion.
+The home page combines daily plans with scheduled project tasks. Select a day on the weekly chart to open its plans, or expand the week to see all seven days. Peak height shows the task count. The gold marker follows the selected slope and reaches the summit when every item is complete. Daily and project tasks share one count and one list. The first five rows are visible until the list is expanded. The deadline and the planned day are independent. The wish list shows five tasks by deadline. Open a task to edit its title, planned day, deadline and milestone in one save. Tasks linked through a parent retain that relationship. Select a goal to see its milestones and remaining work.
+
+![Milestone deadlines by goal](images/dashboard-wishes.png)
+
+The map groups milestones by goal across a calendar quarter. Each diamond marks a deadline. The dots below count completed tasks. Nearby dates use separate rows. Select a milestone to see its tasks or open its deadline in the weekly planner. The monthly view sorts the same milestones by day. Expand the undated section to see milestones without a deadline.
 
 For each daily file the dashboard reads only the explicit `## 今日やりたいこと` section for display. Missing sections display an empty state; the rest of the diary is never used as a fallback. Section edits preserve frontmatter and the surrounding diary, using the file mtime to detect conflicts. Only the public input and its original mtime are cached per date for recovery. Headings are parsed as Markdown so code examples do not become display sections. The home follows the current JST date. This is a display boundary, not an access-control boundary.
 
