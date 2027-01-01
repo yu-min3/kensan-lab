@@ -152,13 +152,17 @@ export function WatchPage() {
         <h1 className="h-serif text-xl font-semibold">ダッシュボード</h1>
         <span className="font-mono text-xs text-muted-foreground">{todayISO()} · JST</span>
       </header>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start">
+      <section id="diary" aria-label="手帳と記録" className="grid gap-4 lg:grid-cols-2 items-start min-w-0">
+        <h2 className="sr-only">手帳と記録</h2>
+        <TodayDiary dashboard />
+      </section>
+      <TodayShelf />
         <section
           aria-label="成果と開発の指標"
-          className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
+          className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3"
         >
-          <a href="https://github.com/yu-min3/kensan-lab/stargazers" className="col-span-full min-w-0">
-            <Card>
+          <a href="https://github.com/yu-min3/kensan-lab/stargazers" className="sm:col-span-2 lg:col-span-1 min-w-0">
+            <Card className="h-full">
               <CardBody className="ds-stack">
                 <div className="flex gap-2 items-center">
                   <Star className="text-brand" size={19} />
@@ -246,12 +250,6 @@ export function WatchPage() {
             </Card>
           </Link>
         </section>
-        <section id="diary" aria-label="手帳と記録" className="ds-stack min-w-0">
-          <h2 className="sr-only">手帳と記録</h2>
-          <TodayDiary />
-          <TodayShelf />
-        </section>
-      </div>
       <section
         aria-label="要確認"
         className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3 ${

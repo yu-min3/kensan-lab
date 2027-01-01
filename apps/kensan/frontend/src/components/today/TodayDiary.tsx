@@ -1,3 +1,4 @@
+import {usePlanner, Planned, Ridge, Wishes} from "./Planner";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
@@ -15,7 +16,7 @@ import { QuickDiary } from "./QuickDiary";
 const dayFormat=new Intl.DateTimeFormat("ja-JP",{month:"long",day:"numeric",weekday:"short",timeZone:"Asia/Tokyo"});
 type Tab="yesterday"|"today"|"tomorrow";
 const tabs: {id:Tab;label:string;name:string}[]=[{id:"yesterday",label:"昨日",name:"昨日やりたかったこと"},{id:"today",label:"今日",name:"今日やりたいこと"},{id:"tomorrow",label:"明日",name:"明日やりたいことを書く"}];
-export function TodayDiary({className}:{className?:string}={}) {
+export function TodayDiary({className,dashboard}:{className?:string;dashboard?:boolean}={}) {
  const [today,setToday]=useState(todayISO);const [tab,setTab]=useState<Tab>("today");
  const [editing,setEditing]=useState(false);const [busy,setBusy]=useState(false);const [frozen,setFrozen]=useState(today);
  const id=useId();
@@ -25,34 +26,48 @@ export function TodayDiary({className}:{className?:string}={}) {
  const diaryDate=diaryEditing?diaryFrozen:today;
  const onDiaryEditing=useCallback((value:boolean)=>{if(value)setDiaryFrozen(diaryDate);setDiaryEditing(value);},[diaryDate]);
  useEffect(()=>{const update=()=>setToday(todayISO());const timer=window.setInterval(update,30_000);window.addEventListener("focus",update);return()=>{window.clearInterval(timer);window.removeEventListener("focus",update);};},[]);
- const requested=tab==="yesterday"?shiftDailyDate(today,-1):tab==="tomorrow"?shiftDailyDate(today,1):today;
+ const planner=usePlanner(today,!!dashboard,addSeed);
+ const [picked,setPicked]=useState("");
+ const requested=picked||(tab==="yesterday"?shiftDailyDate(today,-1):tab==="tomorrow"?shiftDailyDate(today,1):today);
  const date=editing?frozen:requested;
  const onEditing=useCallback((value:boolean)=>{if(value)setFrozen(date);setEditing(value);},[date]);
  const label=tab==="yesterday"?"昨日やりたかったこと":date===today?"今日やりたいこと":date===shiftDailyDate(today,1)?"明日やりたいこと":`${date} やりたいこと`;
- function select(next:Tab){if(busy||(next===tab&&date===requested))return;setEditing(false);setTab(next);}
+ function select(next:Tab){if(busy||(!picked&&next===tab&&date===requested))return;setPicked("");setEditing(false);setTab(next);}
+ function choose(d:string){
+  if(busy||editing)return;
+  const next=d===today?"today":d===shiftDailyDate(today,1)?"tomorrow":d===shiftDailyDate(today,-1)?"yesterday":null;
+  setPicked(next?"":d);setTab(next||"today");
+ }
  return <>
- <Card className={`relative ${className??""}`}>
+ <Card className={`relative min-w-0 border-t-2 border-t-brand ${className??""}`}>
   <header className="px-4 sm:px-5 pt-4 border-b border-border">
    <div className="pr-11">
+    {dashboard&&<a href="#journal" className="float-right text-brand text-xs lg:hidden py-2">日記とリスト ↓</a>}
     <h3 className="h-serif text-lg font-semibold">{label}</h3>
     <time dateTime={date} className="text-xs text-muted-foreground">{dayFormat.format(new Date(date+"T00:00:00+09:00"))}</time>
    </div>
+   {dashboard&&<Ridge p={planner} date={date} choose={choose} busy={busy||editing}/>}
    <div role="tablist" aria-label="記入する内容" className="flex gap-1 mt-2">
-    {tabs.map((item,i)=><button key={item.id} id={`${id}-${item.id}`} role="tab" type="button" aria-label={item.name} aria-selected={tab===item.id} aria-controls={`${id}-panel`} tabIndex={tab===item.id?0:-1} disabled={busy}
+    {tabs.map((item,i)=><button key={item.id} id={`${id}-${item.id}`} role="tab" type="button" aria-label={item.name} aria-selected={!picked&&tab===item.id} aria-controls={`${id}-panel`} tabIndex={tab===item.id?0:-1} disabled={busy}
      onClick={()=>select(item.id)} onKeyDown={e=>{let next:number;if(e.key==="ArrowRight")next=(i+1)%tabs.length;else if(e.key==="ArrowLeft")next=(i+tabs.length-1)%tabs.length;else if(e.key==="Home")next=0;else if(e.key==="End")next=tabs.length-1;else return;e.preventDefault();select(tabs[next].id);(e.currentTarget.parentElement!.querySelectorAll('button[role="tab"]')[next] as HTMLButtonElement).focus();}}
-     className={`min-h-11 px-3 text-sm whitespace-nowrap border-b-2 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${tab===item.id?"border-brand text-brand font-semibold":"border-transparent text-muted-foreground"}`}>{item.label}</button>)}
+     className={`min-h-11 px-3 text-sm whitespace-nowrap border-b-2 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${!picked&&tab===item.id?"border-brand text-brand font-semibold":"border-transparent text-muted-foreground"}`}>{item.label}</button>)}
    </div>
   </header>
   <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="flex flex-col gap-3 px-4 sm:px-5 py-4">
    {editing&&date!==requested&&<p className="text-xs text-warning" role="status">日付が変わりました。入力中の {date} に保存します。</p>}
+   {dashboard&&<Planned p={planner} date={date}/>}
    {tab==="yesterday"?<YesterdayIntentions key={date} date={date} today={today} onBusy={setBusy}/>:
     <TodayIntentions key={date} date={date} label={label} onEditing={onEditing} onBusy={setBusy} onNote={date===today?addSeed:undefined}/>}
   </div>
  </Card>
+ <div id="journal" className="ds-stack min-w-0 scroll-mt-16">
  <Card className="px-4 sm:px-5 pt-3 pb-4">
   {diaryEditing&&diaryDate!==today&&<p className="text-xs text-warning" role="status">日付が変わりました。一行日記は入力を始めた {diaryDate} に保存します。</p>}
+  {dashboard&&date!==today&&<p className="text-xs text-muted-foreground">一行日記の保存先は {diaryDate} です</p>}
   <QuickDiary key={diaryDate} date={diaryDate} onEditing={onDiaryEditing} seed={seed} onSeeded={()=>setSeed("")}/>
  </Card>
+ {dashboard&&<Wishes p={planner} choose={choose}/>}
+ </div>
  </>;
 }
 function useDailyFile(path:string) {
@@ -226,12 +241,12 @@ function TodayIntentions({date,label,onEditing,onBusy,onNote}:{date:string;label
    disabled={update.isPending||!!adding||drafts>0} onClick={edit}><Pencil size={17} aria-hidden="true"/></Button>
   <div aria-label={label+"の本文"} className="flex flex-col gap-2 min-w-0">
    {rows.tasks.length>0&&<div className="flex items-center gap-3">
-    <span className="tnum text-xs text-muted-foreground">{done} / {rows.tasks.length} 完了</span>
+    <span className="tnum text-xs text-muted-foreground">手帳　<span>{done} / {rows.tasks.length} 完了</span></span>
     <div role="progressbar" aria-label="予定の進捗" aria-valuemin={0} aria-valuemax={rows.tasks.length} aria-valuenow={done} className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
      <div className="bg-brand h-full" style={{width:100*done/rows.tasks.length+"%"}}/>
     </div></div>}
    {rows.rest&&<MarkdownView content={rows.rest}/>}
-   {rows.tasks.length>0&&<div className="divide-y divide-border">
+   {rows.tasks.length>0&&<div className="divide-y divide-border max-h-80 overflow-y-auto">
     {rows.tasks.slice().sort((a,b)=>Number(a.done)-Number(b.done)).map(t=>({t,...identity(t)})).map(({t,key,stable})=>
       <IntentionRow key={key} task={t} draftKey={stable?rowKey(key):undefined} onDraft={onDraft} disabled={update.isPending||recoverable} onToggle={()=>toggle(t)} onRemove={()=>remove(t.index,t.label,rowKey(key))}
        onToggleStep={index=>update.mutate({text:rows.toggle(index),added:false})}

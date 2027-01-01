@@ -58,6 +58,10 @@ export interface FeedAcknowledgement {
 }
 
 export interface Task {
+  day?: string;
+  for?: string;
+  memo?: string;
+  done?: string;
   id?: string;
   text: string; // 行内タグ込みの生テキスト（state/today/archive の照合に使う）
   display: string; // タグを除いた表示用テキスト
@@ -78,6 +82,7 @@ export interface Task {
 export type Band = "today" | "week" | "month" | "later";
 
 export interface Board {
+  completed?: Task[];
   today: Task[] | null;
   week: Task[] | null;
   month: Task[] | null;
@@ -380,7 +385,10 @@ export const api = {
   projectMetrics: (name: string) =>
     request<{ metrics: ProjectMetric[] }>(`/projects/${encodeURIComponent(name)}/metrics`),
 
-  // 行の @due(YYYY-MM-DD) を設定（空文字で除去）
+  // 予定日を設定。期限は省略で保持、空文字で解除。
+  setDay: (t: Task, day: string, due?: string) =>
+    request<{ task: Task }>("/tasks/day", { method: "POST", body: JSON.stringify({ file: t.file, line: t.line, text: t.text, day, due }) }),
+
   setDue: (t: Task, due: string) =>
     request<{ task: Task }>("/tasks/due", { method: "POST", body: JSON.stringify({ file: t.file, line: t.line, text: t.text, due }) }),
 

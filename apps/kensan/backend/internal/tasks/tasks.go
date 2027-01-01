@@ -84,6 +84,7 @@ type Task struct {
 // Week / Month = @week / @month（または @due≤今週末 / 月末で自動昇格）。
 // Later = バンドタグの無い未完了タスク（いつか）。## タスク と ## いつかやる の両方が対象。
 type Board struct {
+	Completed  []Task `json:"completed,omitempty"` // バンド外の完了分。予定の再表示と節目の集計に使う。
 	Today      []Task `json:"today"`
 	Week       []Task `json:"week"`
 	Month      []Task `json:"month"`
@@ -339,6 +340,9 @@ func collect(root, today string) (Board, error) {
 				if bd == bandToday {
 					b.Today = append(b.Today, t) // @today / @due≤今日 は今日やるへ（状態を問わず）
 					break
+				}
+				if t.State == "done" {
+					b.Completed = append(b.Completed, t)
 				}
 				if t.State != "todo" {
 					break // 完了・スキップ済みで today でないタスクは各バンドに出さない
