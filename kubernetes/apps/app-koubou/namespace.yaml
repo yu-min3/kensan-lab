@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-koubou
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-2"
+  labels:
+    istio-injection: disabled
+    kensan-lab.platform/app: koubou
+    kensan-lab.platform/environment: production
+    kensan-lab.platform/pss-level: restricted
+    kensan-lab.platform/team: platform-engineering
+    kensan-lab.platform/tier: application
+    pod-security.kubernetes.io/enforce: restricted
