@@ -10,14 +10,16 @@ Keep a recovery path to the cluster and database independent of Keycloak.
 2. Before sync, quiesce writes and take a protected PostgreSQL backup. Test restoring it
    into a separate database. Record the previous Git revision and image. Do not proceed
    without a working restore. Use a maintenance window with automatic sync suspended
-   if needed to coordinate the cutover.
+   if needed to coordinate the cutover. Suspend `platform-root` before `keycloak`,
+   because its selfHeal restores the child's sync policy. Resume in reverse order.
 3. Sync the configuration and Deployment together. Recreate stops the old server before
    the new one migrates the schema. Check startup, readiness and liveness on 9000,
    discovery over HTTPS, and admin access. PostgreSQL must retain its volume.
    A forced stop can leave a stale JDBC discovery record. Wait for the cluster
-   readiness check to recover. The production startup probe allows five minutes
-   before a retry. If it stays down, check for overlapping writers, database
-   connectivity and cluster health before proceeding. Keep the readiness gate.
+   readiness check to recover. The startup probe checks only that the server started,
+   so a slow database does not restart it; readiness gates traffic. If it stays down,
+   check for overlapping writers, database connectivity and cluster health before
+   proceeding. Keep the readiness gate.
 4. Once the Pod is ready, set `VAULT_ADDR` and authenticate to Vault with write
    access to the writer path. Provision the existing realm from a trusted terminal:
    `bash bootstrap/keycloak/setup.sh --session-only`. Confirm the target context.
@@ -33,9 +35,9 @@ Keep a recovery path to the cluster and database independent of Keycloak.
    and a protected request. Verify server-side logout prevents subsequent refresh.
    Check the external gate separately from a clean profile.
 
-If migration or login fails, stop reconciliation and all Keycloak writers, restore the
-pre-upgrade database and matching Git revision together, then resume sync and verify
-discovery and login. Do not start 23 on the migrated schema. Restoring discards changes
+If migration or login fails, suspend sync as in step 2 and stop all Keycloak writers.
+Restore the pre-upgrade database and matching Git revision together, then resume sync
+and verify discovery and login. Do not start 23 on the migrated schema. Restoring discards changes
 since backup. For a policy-only rollback, revert the policy ConfigMap in Git and
 verify the next full sync. Disabling Remember Me can invalidate
 remembered sessions.
