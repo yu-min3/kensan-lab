@@ -165,6 +165,7 @@ export function Work({
   return (
     <div
       className="py-2 text-sm"
+      data-plan-editing={open && t.state === "todo" || undefined}
       draggable={!p.busy && !open && t.state === "todo"}
       onDragStart={(e) => {
         e.dataTransfer.setData(

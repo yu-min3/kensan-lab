@@ -86,8 +86,8 @@
   }
 }
 
-/* Keep editors mounted while their rows move across the collapsed boundary. */
-.compact-plans > :nth-child(n + 6) {
+/* Only the edited row follows its draft past the five-row boundary. */
+.compact-plans > :nth-child(n + 6):not([data-plan-editing]) {
   display: none;
 }
 

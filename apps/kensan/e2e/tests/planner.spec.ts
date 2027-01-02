@@ -220,3 +220,75 @@ test("地図と目的別で節目を共有し、近い期限と未定を区別�
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
 });
+
+for (const width of [1470, 390]) {
+  test(`予定を1件開いても全件展開せず、並べ替え後も入力を保つ（${width}px）`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 956 });
+    await page.clock.install({ time: new Date("2039-02-02T06:00:00Z") });
+    const today = Array.from({ length: 13 }, (_, i) => ({
+      display: "資料の確認 " + (i + 1),
+      text: "資料の確認 " + (i + 1),
+      file: "todo.md",
+      line: i + 1,
+      state: "todo",
+      today: true,
+    }));
+    await page.route("**/api/v1/tasks", (r) => r.fulfill({ json: { today } }));
+    await page.route("**/api/v1/files/daily/2039/02/02.md", (r) =>
+      r.fulfill({
+        json: {
+          doc: { path: "daily/2039/02/02.md", mtime: "initial" },
+          content: "## 今日やりたいこと\n\n- [ ] 下書き\n\n## 日記\n",
+        },
+      }),
+    );
+    await page.goto("/");
+    const plans = page.locator(".plans");
+    const visible = plans.locator(":scope > :visible");
+    const title = plans.getByText("資料の確認 1", { exact: true });
+    const calendar = plans.getByLabel("資料の確認 1の予定日と期限");
+    const expand = page.getByRole("button", { name: /すべての予定を見る/ });
+    await expect(expand).toContainText("14件");
+    await expect(visible).toHaveCount(5);
+    await title.click();
+    const date = plans.getByLabel("予定日", { exact: true });
+    await date.fill("2039-02-04");
+    if (process.env.PLAN_CAPTURE && width === 1470) {
+      await page
+        .locator("#diary .week-sky")
+        .evaluate((el) =>
+          el.closest("header")!.parentElement!.setAttribute("data-capture", ""),
+        );
+      await page
+        .locator("[data-capture]")
+        .screenshot({ path: process.env.PLAN_CAPTURE });
+    }
+    await expect(visible).toHaveCount(5, { timeout: 1500 });
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await expect(
+      page.getByRole("tab", { name: "明日やりたいことを書く" }),
+    ).toBeDisabled();
+    await calendar.click();
+    await calendar.click();
+    await expect(visible).toHaveCount(5);
+    await calendar.click();
+    await plans.getByLabel("下書きの手順と引き継ぎ").click();
+    const memo = plans.getByLabel("引き継ぎ", { exact: true });
+    await memo.fill("あとで確認");
+    await expect(visible).toHaveCount(5);
+    // Restoring a draft outside the first five must not expand the other rows.
+    today.forEach((t) => Object.assign(t, { day: "2039-02-02" }));
+    await page.reload();
+    await expect(memo).toHaveValue("あとで確認");
+    await expect(memo).toBeVisible();
+    await expect(visible).toHaveCount(6);
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await memo.fill("");
+    await plans.getByLabel("下書きの手順と引き継ぎ").click();
+    await expect(visible).toHaveCount(5);
+    await expand.click();
+    await expect(visible).toHaveCount(14);
+  });
+}

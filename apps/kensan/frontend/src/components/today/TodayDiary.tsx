@@ -175,7 +175,7 @@ function TodayIntentions({onCalendar,planner,date,label,onEditing,onBusy,onNote}
  const assigned=planner.tasks.filter(t=>scheduled(t,planner.today)===date).sort(byDue);
  const [expanded,setExpanded]=useState(false);
  const total=assigned.length+rows.tasks.length;
- const showAll=expanded||drafts>0||total<=5;
+ const showAll=expanded||total<=5;
  const update=useMutation({
   mutationFn:async({text}:{text:string;added:boolean})=>{
    const content=writeIntentions(file.data?.content??dailySkeleton(date),text);
@@ -268,7 +268,7 @@ function TodayIntentions({onCalendar,planner,date,label,onEditing,onBusy,onNote}
      ...assigned.map(t=>({done:t.state==="done",priority:t.day?0:2,node:<Work key={keyOf(t)} t={t} p={planner} onDraft={trackCalendar}/>}))
     ].sort((a,b)=>Number(a.done)-Number(b.done)||a.priority-b.priority).map(item=>item.node)}
     </div>}
-  {total>5&&<Button variant="ghost" size="sm" className="self-center text-brand mt-auto" aria-expanded={showAll} disabled={drafts>0} onClick={()=>setExpanded(!expanded)}>{showAll?"折りたたむ":`すべての予定を見る（${total}件）`}</Button>}
+  {total>5&&<Button variant="ghost" size="sm" className="self-center text-brand mt-auto" aria-expanded={showAll} disabled={expanded&&drafts>0} onClick={()=>setExpanded(!expanded)}>{showAll?"折りたたむ":`すべての予定を見る（${total}件）`}</Button>}
   {!intentions&&!assigned.length&&!planner.loading&&<p className="text-sm text-muted-foreground">この日の予定はまだありません。</p>}
    {!recoverable&&<form className="flex items-center rounded-lg border border-border focus-within:border-brand focus-within:ring-2 focus-within:ring-ring/30" onSubmit={e=>{
     e.preventDefault();
