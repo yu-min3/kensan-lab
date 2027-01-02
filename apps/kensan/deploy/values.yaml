@@ -1,7 +1,7 @@
 team: yu
 image:
   repository: ghcr.io/yu-min3/kensan
-  tag: v0.3.30
+  tag: v0.3.31
 env:
   KENSAN_DATA_DIR: /data
   # daily と @due は現地時刻で日付を判定する。
